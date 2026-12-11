@@ -26,6 +26,8 @@ Choose Shape history during the first two eras. Plant forests 6 to 15 meters apa
 
 ### Falling Up
 
+Choose Follow the song to explore the abandoned mine beneath the colonies. Move with A and D or the touch stick. Press Space from a solid surface to switch gravity. Use Q to sing near a crystal, striped gate or ceiling switch. Avoid red coral. Press R to retry the chamber. Surface at any time and resume from the last lift. Your choice at the final lift affects orbital rescues or radio tuning. Find all four notes to open another ending.
+
 Select Pilot skiff. Use WASD to thrust. Press Space to brake. Approach a gold capsule below 5 meters per second. Return to the green dock below 4. Press Q to boost in flight or spend two cells on an engine upgrade at the dock. Each rescued crew can tune one transmitter.
 
 ### Afterlife

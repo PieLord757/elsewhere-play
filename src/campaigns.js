@@ -309,6 +309,8 @@ function broadcast(planets, loc, go) {
     ring(base, 0, 3, 0, 1.4 + k * 0.23, 0xffcb83).rotation.x = PI / 2;
 
   const scan = receivers(planets, loc);
+  const windowSize = () =>
+    ["deep", "duet"].includes(book.deep?.fate) ? 0.7 : 0.43;
   const hasCrew = () => (book.fleet?.jobs.length || 0) > (book.crewUsed || 0);
   let searching = false;
   function use() {
@@ -329,7 +331,7 @@ function broadcast(planets, loc, go) {
       needle = 0;
       return;
     }
-    let perfect = help || abs(sin(needle)) < 0.43;
+    let perfect = help || abs(sin(needle)) < windowSize();
     if (perfect) {
       charge++;
       note(17 + charge * 4);
@@ -445,9 +447,11 @@ function broadcast(planets, loc, go) {
     );
     if (locked) {
       needle += dt * (1.63 + current * 0.09);
-      tuner(sin(needle));
+      tuner(sin(needle), 0, windowSize());
       meter("Pulses    " + charge + " of " + (1 + Math.floor(current / 4)));
-      goal(abs(sin(needle)) < 0.43 ? "Pulse now!" : "Wait for the center.");
+      goal(
+        abs(sin(needle)) < windowSize() ? "Pulse now!" : "Wait for the center.",
+      );
     } else {
       goal(
         hasCrew() && angle < 0.28

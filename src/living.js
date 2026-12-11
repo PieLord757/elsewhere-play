@@ -329,7 +329,13 @@ function pilotSkiff(here, loc) {
           input,
           (8 + fleet.engine * 2) * (boost ? 3 : 1) * h,
         );
-        fuel = max(0, fuel - h * (input.length() * 2 + (brake ? 1 : 0)));
+        fuel = max(
+          0,
+          fuel -
+            h *
+              (["sky", "duet"].includes(book.deep?.fate) ? 0.6 : 1) *
+              (input.length() * 2 + (brake ? 1 : 0)),
+        );
         if (brake) vel.multiplyScalar(exp(-5 * h));
       }
       vel.clampLength(0, 21);

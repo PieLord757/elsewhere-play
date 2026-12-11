@@ -721,11 +721,13 @@ function gravity() {
       (book.fleet?.cells || 0) +
       ".",
   );
+  const mine = hollowStory(planets);
   const launch = tool("Pilot skiff", () => {
     if (!flying && !outing) pilotSkiff(here, loc);
   });
   update = (dt) => {
     if (outing) return outing.update(dt);
+    mine(here, flying);
     launch.hidden = !!flying;
     if (flying) {
       let a = flying;
