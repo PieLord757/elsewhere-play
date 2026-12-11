@@ -93,8 +93,10 @@ const wildlife = [
   "Ibex",
   "Raven",
   "Lynx",
+  ...fauna.map((a) => a[0]),
 ];
 function creature(id) {
+  if (id >= 12) return localAnimal(id);
   if (!id) return ranger();
   if (id === 1) {
     let a = animal(0, scene);
@@ -329,7 +331,7 @@ function soul(runInfo = null) {
     run = 0,
     roam = [],
     active = [],
-    flies = (i) => [3, 6, 8, 10].includes(i);
+    flies = (i) => [3, 6, 8, 10].includes(family(i));
   const region = (x, z) =>
     clamp(Math.floor((x + 900) / 600), 0, 2) +
     3 * clamp(Math.floor((z + 900) / 600), 0, 2);
@@ -555,6 +557,10 @@ function soul(runInfo = null) {
     "Stalk",
   ];
   const strides = [7, 13, 18, 37, 11, 10, 23, 19, 12, 17, 41, 21];
+  for (const [, base, , , stride] of fauna) {
+    abilities.push(abilities[base]);
+    strides.push(stride);
+  }
   const track = Array.from({ length: 18 }, () =>
     mesh(scene, ball, 0xffebb9, 0, 0, 0, 0.12, 0.09, 0.32, true),
   );
@@ -881,11 +887,12 @@ function soul(runInfo = null) {
     pulse = 1;
     note(16);
     run = 3;
-    if ([2, 4, 9].includes(form)) velocity = form === 9 ? 20 : 13;
-    if (form === 3 && !runInfo) alt = min(125, alt + 9);
-    if (form === 10) alt = 1;
-    if (form === 6 || form === 8) lightTime = 18;
-    if (form === 7 && roam.length < 798)
+    const type = family(form);
+    if ([2, 4, 9].includes(type)) velocity = type === 9 ? 20 : 13;
+    if (type === 3 && !runInfo) alt = min(125, alt + 9);
+    if (type === 10) alt = 1;
+    if (type === 6 || type === 8) lightTime = 18;
+    if (type === 7 && roam.length < 1260)
       spawn(7, p.x + sin(-yaw) * 10, p.z - cos(yaw) * 10);
     if (runInfo) return;
     let q = quests[stage];
@@ -910,7 +917,7 @@ function soul(runInfo = null) {
       );
       align();
     } else if (!form) tell("Click a nearby animal to borrow its body.");
-    else if (form === 1) tell("Follow the golden scent.");
+    else if (family(form) === 1) tell("Follow the golden scent.");
   }
   action("Call home", use);
   extraKey = (k) => {
@@ -924,6 +931,7 @@ function soul(runInfo = null) {
       if (n >= 0) choir.play(n);
       return;
     }
+    if (k === "KeyB") hunt?.attack();
     if (k === "KeyT" && !runInfo) detour.onclick();
     if (k === "KeyC" && convoy) convoy.call();
     if (k === "KeyH") inhabit(null);
@@ -931,8 +939,9 @@ function soul(runInfo = null) {
   };
   journal = () =>
     "<p>Click a nearby animal or its name. Walk to the gold circle in the indicated form and use its ability. Hold Shift to sprint. Fly with W and steer by looking up or down. F faces the trail. H returns you to human form.</p>" +
+    (hunt?.log() || "") +
     album(
-      "Field guide    " + seen.size + " of 11",
+      "Field guide    " + seen.size + " of " + (wildlife.length - 1),
       wildlife.slice(1).map((n, i) => n + ". " + abilities[i + 1]),
       (i) => seen.has(i + 1),
     ) +
@@ -958,6 +967,7 @@ function soul(runInfo = null) {
   let soulLight = new T.PointLight(0xffcd78, 0, 14);
   scene.add(soulLight);
   const bridge = spiritBridge(floor);
+  const hunt = runInfo ? null : wardens(floor, spawn, namesOfRegions);
   const den = runInfo ? null : lostCub(floor);
   if (runInfo) {
     lead.hidden = detour.hidden = true;
@@ -1011,7 +1021,7 @@ function soul(runInfo = null) {
     lightTime = max(0, lightTime - dt);
     if (!transfer) {
       let sprint =
-        keys.ShiftLeft || (run > 0 && [4, 5, 7, 10, 11].includes(form));
+        keys.ShiftLeft || (run > 0 && [4, 5, 7, 10, 11].includes(family(form)));
       p.addScaledVector(v, strides[form] * dt * (sprint ? 1.65 : 1));
       p.x = clamp(p.x, -994, 994);
       p.z = clamp(p.z, -994, 994);
@@ -1036,9 +1046,8 @@ function soul(runInfo = null) {
     body.position.copy(p);
     body.rotation.y = yaw;
     body.tick(t, moving);
-    if (form === 4 && run > 2) body.position.y -= 0.48;
-    if (form === 11 && run > 0) body.scale.y = 0.68;
-    else if (form === 11) body.scale.y = 1;
+    if (family(form) === 4 && run > 2) body.position.y -= 0.48;
+    if (family(form) === 11) body.scale.y = body.scale.x * (run > 0 ? 0.68 : 1);
     let dir = V(0, 0, -1).applyEuler(new T.Euler(pitch, yaw, 0, "YXZ")),
       focus = p.clone().add(V(0, flies(form) ? 0.5 : 1.46, 0));
     let camera = focus
@@ -1057,7 +1066,7 @@ function soul(runInfo = null) {
       );
     }
     wisp.visible = !!transfer;
-    soulLight.intensity = transfer ? 24 : form === 8 ? 14 : 0;
+    soulLight.intensity = transfer ? 24 : family(form) === 8 ? 14 : 0;
     soulLight.position.copy(focus);
     if (transfer) {
       let a = transfer;
@@ -1120,8 +1129,7 @@ function soul(runInfo = null) {
     sunshaft.material.opacity = 0.13 + 0.07 * sin(t * 2);
     for (let i = 0; i < track.length; i++) {
       let m = track[i];
-      m.visible =
-        !!q && (form === 1 || form === 6 || form === 8 || distance < 35);
+      m.visible = !!q && ([1, 6, 8].includes(family(form)) || distance < 35);
       if (m.visible) {
         m.position.lerpVectors(p, arch.position, (i + 0.5) / 19);
         m.position.y =
@@ -1185,5 +1193,6 @@ function soul(runInfo = null) {
       goal("Listen to the lanterns to bring the town back to life.");
       info(hearths[choir.nearby.id][0]);
     }
+    hunt?.tick(dt, form, !!transfer);
   };
 }

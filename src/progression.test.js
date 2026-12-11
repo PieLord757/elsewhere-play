@@ -56,7 +56,7 @@ for (let j = 0; j < 1300 && book.step !== 12; j++) {
 check("Gravity", book.step === 12);
 start(2);
 tick();
-for (let name of wildlife.slice(1).concat("Human")) {
+for (let name of wildlife.slice(1, 12).concat("Human")) {
   let target = scene.children.find(
     (m) =>
       m.children.length > 12 &&
@@ -137,8 +137,8 @@ for (let path of [
     }
     tap(["", "rain", "glass", "ember", "star nursery"][i]);
     tick(1.5);
-    if (!marble) tools()[0].onclick();
-    driveCourse();
+    if (!outing) tools()[0].onclick();
+    driveCity();
     tick(0.1);
   }
   while (!btn.hidden) {

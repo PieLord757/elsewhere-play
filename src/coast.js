@@ -425,11 +425,19 @@ function coast() {
     save();
     shot(
       "The last ferry",
-      choice === "stay"
-        ? "We light two lanterns on the pier. In the dark, a third answers."
-        : held.length === 4
-          ? "The ferry is full of familiar voices. For the first time in years, my brother sleeps."
-          : "Ivo steps aboard. For miles we hear the wind calling out the names of those still lost.",
+      book.passages?.length === 3
+        ? choice === "stay"
+          ? book.passages.includes(0)
+            ? "Ada, Sol and Kit marked a new route between the lamps. Ivo and I take the first watch."
+            : "All three travelers sailed. Ivo and I keep the lamps burning in the empty harbor."
+          : book.passages.includes(1)
+            ? "Our friends kept two seats on the ferry. Ivo falls asleep before the shore disappears."
+            : "Three households wave us off. For once Ivo lets the islanders tend the lighthouse."
+        : choice === "stay"
+          ? "We light two lanterns on the pier. In the dark, a third answers."
+          : held.length === 4
+            ? "The ferry is full of familiar voices. For the first time in years, my brother sleeps."
+            : "Ivo steps aboard. For miles we hear the wind calling out the names of those still lost.",
       brother.position.clone(),
       7,
       10,
@@ -489,10 +497,12 @@ function coast() {
   );
   const forward = V();
   const harbor = harborWatch();
+  const watch = nightWatch(pos);
   update = (dt) => {
     let t = elapsed;
     animate(t);
     if (harbor(dt, riding || ending)) {
+      watch(dt, true);
       guide.hidden = true;
       ride.enabled = false;
       talk.enabled = false;
@@ -629,21 +639,22 @@ function coast() {
     } else brother.position.copy(target);
     brother.tick(t, book.fate === "sail" && moving);
     brother.wave(t, book.fate !== "sail");
-    talk.enabled = !riding && !ending && p.distanceTo(target) < 18;
+    talk.enabled =
+      !watch.active && !riding && !ending && p.distanceTo(target) < 18;
     let near = talk.enabled ? talk : null,
       nearest = Infinity;
     objective = target;
     for (let [i, h] of homes.entries()) {
       let d = p.distanceTo(h.origin),
         done = held.includes(i),
-        active = focus === i;
+        active = !watch.active && focus === i;
       h.host.tick(t, false);
       h.host.wave(t, !done);
       h.host.rotation.y = Math.atan2(h.origin.x - p.x, h.origin.z - p.z);
       h.lamp.rotation.y = t;
       h.lamp.position.y = h.origin.y + 4 + 0.35 * sin(t * 2);
       h.lamp.visible = !done;
-      h.mark.enabled = !riding && !done && !active && d < 17;
+      h.mark.enabled = !watch.active && !riding && !done && !active && d < 17;
       if (h.mark.enabled) near = h.mark;
       if (!done && focus === null && d < nearest) {
         objective = h.origin;
@@ -716,7 +727,11 @@ function coast() {
         : headingTo(objective) + "    " + held.length + " of 4 stories",
     );
     stay.hidden = home.hidden = leave.hidden = !ending;
-    guide.hidden = ending || riding;
+    guide.hidden = ending || riding || watch.active;
+    if (watch.active) {
+      assist = false;
+      meter("");
+    }
     action(
       riding
         ? "Jump off"
@@ -729,6 +744,7 @@ function coast() {
               : "Spread wings",
       near ? near.fn : change,
     );
+    watch(dt, ending || riding);
     let distance = (riding ? 19 : fly ? 10 : 6) * zoom;
     cam.position.copy(p).addScaledVector(forward, -distance * cos(pitch));
     cam.position.y += 2.3 - distance * sin(pitch);

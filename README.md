@@ -2,21 +2,35 @@
 
 Five short 3D campaigns in a WebGL 2 browser. Progress saves in local storage per browser and origin. The journal shows what you have learned. Retry reloads the last objective. Choose New story in the journal to start over.
 
-- [Soulshift](https://sathwik.com/elsewhere-play/soulshift/) — Inhabit nearby wildlife by clicking the animal or its name. Follow the gold beacon, pass the jade trials and recover your sister’s voice. Seek the nine blue town embers off the main trail.
-- [Eons](https://sathwik.com/elsewhere-play/eons/) — Follow a letter through four eras. Pin a tree and choose the city's fate.
-- [Falling Up](https://sathwik.com/elsewhere-play/falling-up/) — Walk on five planets and restore the radio network. Pulse at the middle of the dial.
-- [Worlds Within](https://sathwik.com/elsewhere-play/worlds-within/) Roll a glass marble through 15 courses to build five objects.
-- [Afterlife](https://sathwik.com/elsewhere-play/afterlife/) — Explore eight islands on foot, on wings or on a migrating sky ray. Meet Ivo beneath the eclipse.
+- [Soulshift](https://sathwik.com/elsewhere-play/soulshift/) Inhabit nearby wildlife by clicking the animal or its name. Follow the gold beacon, pass the jade trials and recover your sister’s voice. Seek the nine blue town embers off the main trail.
+- [Eons](https://sathwik.com/elsewhere-play/eons/) Follow a letter through four eras. Pin a tree and choose the city's fate.
+- [Falling Up](https://sathwik.com/elsewhere-play/falling-up/) Walk on five planets and restore the radio network. Pulse at the middle of the dial.
+- [Worlds Within](https://sathwik.com/elsewhere-play/worlds-within/) Walk on the mirror sea. Become a giant to tow floating neighborhoods into port.
+- [Afterlife](https://sathwik.com/elsewhere-play/afterlife/) Explore eight islands on foot, on wings or on a migrating sky ray. Meet Ivo beneath the eclipse.
 
 Drag to look. Use WASD or the touch pad to move where supported. Use J for the journal. Press 1–5 to switch games. In Soulshift, press F to face the trail, H to return human, Shift to sprint and Space to use an ability. Look up or down while flying forward to change altitude.
 
-## Worlds Within
+## New adventures
 
-Enter Rain garden to start Dewfall. Steer with WASD or the arrows. Hold Shift to brake. Use Q to slip under the blue arch, then grow to break the red wall. Press Space to jump. Press R to return to the last brass circle. Backspace leaves the course. Enter it again to resume.
+### Worlds Within
 
-Jump to the rose islands for memories. The first memory gives you an air jump until the course ends. Bank three memories across your best runs to keep the ability. The journal holds a letter from each course where you banked a memory. Find all 45 for the final scene.
+Enter Rain garden. Walk to Pip with WASD. Press Space to speak, Q to grow and Space again to tow. Pull the island through a harbor ring. Gold makes towing faster. Blue gives more time after a tide beast cuts your line. Stay for more rescues or take the material back. Use the Town atlas to revisit a settlement.
 
-Use the Course book to play any course for records and memories. Only the current story route gives you a material. Install each finished object at the observatory.
+### Soulshift
+
+Find 56 forms across nine habitats. The field guide lists the regional species. Choose Hunt shades to face the nearest uncleared den. Strike with B and dodge the red circle. Heavy forms hit hard up close. Cats recover faster. Birds can strike from the air. Collect amber and spend it on power or health.
+
+### Eons
+
+Choose Shape history during the first two eras. Plant forests 6 to 15 meters apart. Place orchards near forests to support villages. Select See flood to see how the water level changes. Return to the planting era to clear land. Four linked forests and two villages unlock the orchard ending.
+
+### Falling Up
+
+Select Pilot skiff. Use WASD to thrust. Press Space to brake. Approach a gold capsule below 5 meters per second. Return to the green dock below 4. Press Q to boost in flight or spend two cells on an engine upgrade at the dock. Each rescued crew can tune one transmitter.
+
+### Afterlife
+
+Choose Night watch. Follow the lantern and escort its traveler home or to the gate. Violet rain drains your light. Rest at a lantern to recharge it. A homecoming slows light loss. A passage through the gate clears a storm. Complete three passages to change the final conversation.
 
 ## Development
 

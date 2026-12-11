@@ -117,7 +117,7 @@ function chronicle(ground, lake, city, grove, ages) {
   function finish(text, line) {
     book.ending = text;
     save();
-    if (book.orchard === 6) {
+    if (book.orchard === 6 && text !== "The orchard republic") {
       book.ending = "The living archive";
       save();
       text = book.ending;
@@ -166,6 +166,18 @@ function chronicle(ground, lake, city, grove, ages) {
       tell("This tree will survive the flood.");
     }
   });
+  const republic = tool("Found the orchard republic", () => {
+    if (
+      n !== route.length ||
+      book.ending ||
+      !(book.basin?.groves >= 4 && book.basin?.villages >= 2)
+    )
+      return;
+    finish(
+      "The orchard republic",
+      "The water stops below the school steps. The orchard keepers carry the books home by hand. The last ferry becomes a market stall.",
+    );
+  });
   const groves = orchard(ground, lake, ages);
   journal = () =>
     album(
@@ -199,7 +211,12 @@ function chronicle(ground, lake, city, grove, ages) {
       (n === 5 && near && era === 2 && !frozen) ||
       (!q && !book.ending)
     );
+    republic.hidden =
+      !!q ||
+      !!book.ending ||
+      !(book.basin?.groves >= 4 && book.basin?.villages >= 2);
     if (groves.tick(era)) {
+      republic.hidden = true;
       other.hidden = label.enabled = item.visible = false;
       return;
     }
@@ -292,6 +309,7 @@ function broadcast(planets, loc, go) {
     ring(base, 0, 3, 0, 1.4 + k * 0.23, 0xffcb83).rotation.x = PI / 2;
 
   const scan = receivers(planets, loc);
+  const hasCrew = () => (book.fleet?.jobs.length || 0) > (book.crewUsed || 0);
   let searching = false;
   function use() {
     if (searching || current >= 12 || moving) return;
@@ -300,13 +318,18 @@ function broadcast(planets, loc, go) {
       auto = !auto;
       return;
     }
-    if (!locked) {
+    const help = hasCrew();
+    if (help) {
+      book.crewUsed = (book.crewUsed || 0) + 1;
+      charge = 3;
+    }
+    if (!locked && !help) {
       locked = true;
       charge = 0;
       needle = 0;
       return;
     }
-    let perfect = abs(sin(needle)) < 0.43;
+    let perfect = help || abs(sin(needle)) < 0.43;
     if (perfect) {
       charge++;
       note(17 + charge * 4);
@@ -401,13 +424,16 @@ function broadcast(planets, loc, go) {
     if (angle > 0.28) locked = false;
     let az = Math.atan2(dir.dot(forward.clone().cross(up)), dir.dot(forward));
 
-    btn.textContent = locked
-      ? "Pulse"
-      : angle < 0.28
-        ? "Tune transmitter"
-        : auto
-          ? "Stop"
-          : "Follow bearing";
+    btn.textContent =
+      hasCrew() && angle < 0.28
+        ? "Call crew"
+        : locked
+          ? "Pulse"
+          : angle < 0.28
+            ? "Tune transmitter"
+            : auto
+              ? "Stop"
+              : "Follow bearing";
 
     info(
       loc[i][5] +
@@ -423,7 +449,11 @@ function broadcast(planets, loc, go) {
       meter("Pulses    " + charge + " of " + (1 + Math.floor(current / 4)));
       goal(abs(sin(needle)) < 0.43 ? "Pulse now!" : "Wait for the center.");
     } else {
-      goal("Walk around the planet to reach the transmitter.");
+      goal(
+        hasCrew() && angle < 0.28
+          ? "Call a rescued crew to tune this station."
+          : "Reach the transmitter or pilot the skiff to rescue a crew.",
+      );
       meter(
         angle < 0.28
           ? "Signal locked"
@@ -499,7 +529,7 @@ function glassworks(rooms, titles) {
     lock = false;
   function beginRun() {
     if (
-      marble ||
+      outing ||
       lock ||
       garden.active ||
       step === 3 ||
@@ -507,14 +537,14 @@ function glassworks(rooms, titles) {
       recipes[n][4][step] !== current
     )
       return;
-    playMarble(current, n * 3 + step, () => craft(true));
+    floatCity(current, n * 3 + step, () => craft(true));
   }
   function craft(won = false) {
     if (garden.active) return;
     let r = recipes[n];
     if (lock) return;
     if (current && current !== r?.[4][step]) {
-      return playMarble(current, localCourse(current), null);
+      return floatCity(current, localCourse(current), null);
     }
     if (!r || current !== r[4][step]) return;
     if (step < 3 && won !== true) return beginRun();
@@ -549,18 +579,18 @@ function glassworks(rooms, titles) {
   function localCourse(stage) {
     let first = crossingsGlass.findIndex((c) => c[1] === stage);
     const open = crossingsGlass.findIndex(
-      (c, i) => c[1] === stage && (book.prisms?.[i] || 0) < 3,
+      (c, i) => c[1] === stage && (book.boroughs?.[i] || 0) < 3,
     );
     return open < 0 ? first : open;
   }
   const button = tool("Gather", craft);
   const garden = winterGarden(rooms[0], titles);
-  const replay = tool("Course book", () => {
+  const replay = tool("Town atlas", () => {
     showBook();
     $("#courseList")?.scrollIntoView?.({ block: "start" });
   });
   journal = () =>
-    "<p>Enter the named miniature. Roll to the gold gate to earn the material. Jump gaps with Space. Press Q to shrink through blue arches or grow to break red walls. Hold Shift to brake. Backspace leaves a course. The crystal lets you resume it. Take each finished piece to the observatory. The last portal opens after you build the cradle.</p>" +
+    "<p>Walk on the mirror sea. Talk to the island keeper at human size. Grow into a giant with Q. Press Space to tow the island to a harbor. A gold harbor feeds the city. A blue harbor preserves the glass library. Rescue a second or third neighborhood for its letter. Install each finished piece at the observatory.</p>" +
     glassNotes() +
     album(
       "Winter garden",
@@ -614,10 +644,10 @@ function glassworks(rooms, titles) {
       });
       const visit = stage > 0 && stage !== target;
       const entry = visit
-        ? "Practice " + crossingsGlass[localCourse(stage)][0]
+        ? "Visit " + crossingsGlass[localCourse(stage)][0]
         : step === 3
           ? text()
-          : "Enter course";
+          : "Visit town";
       globes.forEach(({ pedestal, t }, i) => {
         pedestal.rotation.y = time;
         pedestal.visible = t.enabled =

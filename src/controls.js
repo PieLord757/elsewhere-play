@@ -8,7 +8,7 @@ if (typeof window !== "undefined") {
   });
 }
 function start(i) {
-  if (marble) marble.leave(false, true);
+  if (outing) outing.leave(false, true);
   localClock.flush();
   lastActivity = -Infinity;
   canvas.style.cursor = "";
@@ -67,7 +67,7 @@ function start(i) {
     "WASD to explore    Drag to look    Scroll to change time",
     "WASD to walk    Drag to look    Click to fall",
     "WASD move    Drag to look    Click wildlife    Space ability",
-    "WASD to move    Click a miniature to enter    Space jumps    Q changes size    Shift brakes    Backspace returns",
+    "WASD to move    Click a miniature to enter    Space talks or tows    Q changes size    Backspace returns",
     "WASD to move    Drag to look    Space to rewind",
   ][i];
   if (onCoast())
@@ -84,7 +84,7 @@ function start(i) {
   if (i === 2 && !skyChapter)
     $("#keys").textContent +=
       "\nE   Inhabit the highlighted animal\nWheel   Zoom\nH   Return to human form\nF   Face the trail\nShift   Sprint" +
-      (expedition ? "\nC   Call herd" : "\nT   Lost towns");
+      (expedition ? "\nC   Call herd" : "\nT   Lost towns\nB   Strike a shade");
   atmosphere();
   update(0);
   if (skyChapter) {
@@ -168,7 +168,7 @@ onkeydown = (e) => {
   }
   if (
     e.code === "KeyX" &&
-    !marble &&
+    !outing &&
     !document.body.classList.contains("listening")
   ) {
     openAtlas();
@@ -185,16 +185,16 @@ onkeydown = (e) => {
   if (document.body.classList.contains("conversation")) return;
   keys[e.code] = true;
   if (e.repeat) return;
-  if (marble) {
+  if (outing) {
     if (e.code === "Space") {
       e.preventDefault();
-      marble.jump();
+      outing.use();
     }
-    if (e.code === "KeyQ") marble.change();
-    if (e.code === "KeyR") marble.retry();
+    if (e.code === "KeyQ") outing.change();
+    if (e.code === "KeyR") outing.retry();
     if (e.key === "Backspace") {
       e.preventDefault();
-      marble.leave(false);
+      outing.leave(false);
     }
     return;
   }
@@ -236,7 +236,12 @@ onblur = () => {
 };
 canvas.oncontextmenu = (e) => e.preventDefault();
 canvas.onpointerdown = (e) => {
-  if (film || shifting || document.body.classList.contains("conversation"))
+  if (
+    outing ||
+    film ||
+    shifting ||
+    document.body.classList.contains("conversation")
+  )
     return;
   if (locked || edgeLook) {
     if (e.button === 0) chooseAt(e);
@@ -278,7 +283,7 @@ canvas.onpointerup = (e) => {
 };
 canvas.onpointercancel = () => (drag = null);
 onwheel = (e) => {
-  if (film || !$("#book").hidden || shifting) return;
+  if (outing || film || !$("#book").hidden || shifting) return;
   if (mode === 2 || skyChapter || onCoast())
     zoomTarget = clamp(
       zoomTarget * Math.exp(clamp(e.deltaY, -150, 150) * 0.0015),
@@ -328,14 +333,14 @@ function frame(now) {
     !document.body.classList.contains("switching") &&
     !document.hidden
   ) {
-    if (!marble) steer(dt);
+    if (!outing) steer(dt);
     elapsed += dt;
     update(dt);
   }
   sky.position.copy(cam.position);
   sky.material.uniforms.time.value = time;
   cam.updateMatrixWorld();
-  if (!film && !marble && $("#book").hidden) showTargets();
+  if (!film && !outing && $("#book").hidden) showTargets();
   toastTime -= dt;
   $("#toast").style.opacity = toastTime > 0 ? 1 : 0;
   veil = max(0, veil - dt * 1.6);

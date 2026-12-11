@@ -589,6 +589,7 @@ function eons() {
   const festival = riverFestival(city, lake);
   let chron = chronicle(ground, lake, city, grove, ages);
   const canal = waterworks(ground, lake);
+  const roots = riverRoots(ground, lake, city);
   update = (dt) => {
     age = mix(age, +slider.value / 1000, 1 - exp(-4 * dt));
     let v = age * 3,
@@ -611,11 +612,13 @@ function eons() {
     grove.visible = forest > 0.03;
     disk.rotation.y = time * 0.28;
     dust.rotation.y = time * 0.012;
+    roots.before(v);
     walk(dt, (x, z) => max(ground(x, z), lake.position.y - 0.54), 8, 35);
     festival(time);
     market(elapsed);
     chron(v, age);
     canal(dt, v);
+    roots.after();
   };
 }
 function gravity() {
@@ -709,7 +712,21 @@ function gravity() {
   pitch = 0.18;
   let radio = broadcast(planets, loc, go);
   const orbital = spacePort(planets, loc, go);
+  fieldNote(
+    "Lifeboat",
+    () =>
+      "Choose Pilot skiff on each planet. Steer with WASD. Brake with Space to collect a crew below 5 m per second. Dock below 4. Each crew can tune one transmitter for you. Spend two cells at the green dock with Q to improve thrust. " +
+      (book.fleet?.jobs.length || 0) +
+      " of 15 crews. Cells " +
+      (book.fleet?.cells || 0) +
+      ".",
+  );
+  const launch = tool("Pilot skiff", () => {
+    if (!flying && !outing) pilotSkiff(here, loc);
+  });
   update = (dt) => {
+    if (outing) return outing.update(dt);
+    launch.hidden = !!flying;
     if (flying) {
       let a = flying;
       a.t = min(1, a.t + dt * 0.49);
@@ -1028,8 +1045,8 @@ function worlds() {
   });
   p.set(0, 2.65, 6.2);
   update = (dt) => {
-    if (marble) {
-      marble.update(dt);
+    if (outing) {
+      outing.update(dt);
       return;
     }
     sky.material.uniforms.high.value.set(hues[stage]);

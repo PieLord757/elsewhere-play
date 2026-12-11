@@ -8,9 +8,11 @@ require("esbuild").buildSync({
       "coast.js",
       "encounters.js",
       "landscape.js",
-      "marble.js",
+      "isles.js",
+      "living.js",
       "scenes.js",
       "story.js",
+      "wilds.js",
       "valley.js",
       "campaigns.js",
       "cinema.js",
@@ -86,6 +88,6 @@ for (let [i, n] of [
       "<style>",
       `<meta property="og:type" content="website"><meta property="og:title" content="${title}"><meta property="og:description" content="${desc}"><meta name="description" content="${desc}"><meta property="og:image" content="${image}"><meta property="og:url" content="${root + (n ? n + "/" : "")}"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:image" content="${image}"><meta name="twitter:title" content="${title}"><meta name="twitter:description" content="${desc}"><style>`,
     )
-    .replace('game.js"', 'game.js?v=28"');
+    .replace('game.js"', 'game.js?v=29"');
   fs.writeFileSync(path + "index.html", html);
 }
