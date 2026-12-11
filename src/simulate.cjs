@@ -1,0 +1,29 @@
+const fs = require("node:fs"),
+  read = (f) => fs.readFileSync(f, "utf8");
+let source = ["prototype", "story", "valley", "campaigns", "controls"]
+  .map((x) => read(x + ".js"))
+  .join("\n");
+source = source.slice(0, source.lastIndexOf("start("));
+source = source.replace(
+  /new T\.WebGLRenderer\([^)]*\)/,
+  "{shadowMap:{},setPixelRatio(){},setSize(){}}",
+);
+
+const mock = `
+var innerWidth=1200,innerHeight=720,devicePixelRatio=1,onresize,onkeydown,onkeyup,onblur,onwheel
+let list={},store={}
+function mockEl(){return {children:[],style:{},classList:{toggle(){},remove(){},add(){}},append(el){this.children.push(el)},replaceChildren(){this.children=[]}}}
+let document={body:mockEl(),querySelector(q){return list[q]??=mockEl()},querySelectorAll(){return []},createElement:mockEl}
+let localStorage={getItem(k){return store[k]},setItem(k,v){store[k]=v}}
+`;
+const result = require("esbuild").buildSync({
+  stdin: {
+    contents: mock + source + read("progression.test.js"),
+    resolveDir: process.cwd(),
+  },
+  bundle: true,
+  platform: "node",
+  write: false,
+});
+
+new Function(result.outputFiles[0].text)();
