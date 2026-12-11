@@ -255,7 +255,7 @@ function archipelago(solids) {
   batch(scene, new T.CylinderGeometry(0.13, 1, 2, 7), ridge, false);
   batch(scene, ball, needles, false);
   batch(scene, ball, rock, false);
-  batch(scene, cube, tile);
+  dress(batch(scene, cube, tile), 1, 1.5, 2, 0.065);
   batch(scene, cone, pine);
   batch(scene, rod, bark);
   batch(scene, ball, flowers, false);
@@ -488,9 +488,27 @@ function coast() {
     mesh(scene, ball, 0xffdfa1, 0, 0, 0, 0.08, 0.08, 0.08, true),
   );
   const forward = V();
+  const harbor = harborWatch();
   update = (dt) => {
     let t = elapsed;
     animate(t);
+    if (harbor(dt, riding || ending)) {
+      guide.hidden = true;
+      ride.enabled = false;
+      talk.enabled = false;
+      stay.hidden = leave.hidden = home.hidden = true;
+      for (let h of homes) h.mark.enabled = false;
+      fly = false;
+      assist = false;
+      speed.set(0, 0, 0);
+      player.position.copy(p).add(V(0, 0, -2).applyAxisAngle(V(0, 1, 0), yaw));
+      player.rotation.set(0, yaw, 0);
+      player.tick(t, false);
+      for (let a of [...wings, ...trail]) a.visible = false;
+      return;
+    }
+    for (let a of wings) a.visible = true;
+
     // Wait by the landing until the player leaves or boards.
     if (riding || along > 0 || p.lengthSq() > 245)
       along = (along + dt / 82) % 1;

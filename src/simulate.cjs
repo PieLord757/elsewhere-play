@@ -4,6 +4,8 @@ let source = [
   "prototype",
   "ferryman",
   "coast",
+  "encounters",
+  "landscape",
   "scenes",
   "story",
   "valley",
@@ -48,6 +50,7 @@ const result = require("esbuild").buildSync({
       read("skies.test.js") +
       read("scenes.test.js") +
       read("coast.test.js") +
+      read("encounters.test.js") +
       (process.argv.includes("--full")
         ? read("stress.test.js")
         : read("expeditions.test.js")),

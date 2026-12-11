@@ -66,7 +66,7 @@ function start(i) {
     "WASD to explore    Drag to look    Scroll to change time",
     "WASD to walk    Drag to look    Click to fall",
     "WASD move    Drag to look    Click wildlife    Space ability",
-    "Drag to look    Click a miniature to enter    Backspace to return",
+    "WASD to walk    Drag to look    Click a miniature to enter    Backspace to return",
     "WASD to move    Drag to look    Space to rewind",
   ][i];
   if (onCoast())

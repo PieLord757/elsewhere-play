@@ -71,3 +71,15 @@ Afterlife opens on the ferry landing. Click Ride the sky ray to take a tour. Pre
 Meet four islanders in any order or fly straight to the eclipse. Choose to keep the lighthouse to see night fall. Sail together to bring Ivo along on your travels. You can revisit the gate after either choice.
 
 Select Echo chambers from the menu to load the original [chamber campaign](https://sathwik.com/elsewhere-play/afterlife/?chapter=chambers). It has a separate save.
+
+## Stories off the main path
+
+The main journal now lists a second story in each game. Progress saves locally. Open it with J.
+
+* In Worlds Within, read the timetable to the left of the portals. Follow the clues through Rain garden, Glass winter and Ember city. Walk the galleries with WASD. Ride the repaired train and drag to look around. Return to the observatory for the last stop.
+* In Eons, meet Nara by the waterwheel during the Sun dynasty. Make a choice in the Dune sea. Read the orange sail in the Inland sea.
+* In Falling Up, hail Aru from Home. Catch the shuttle within 13 metres. Tow it to Jade and bring its passengers back.
+* In Soulshift, inhabit the first fox and whistle near the cub. Follow the green tracks to the den. The cub waits if you leave fox form.
+* In Afterlife, select the red ferry near the landing. Steer with A and D and sail with W. Follow channel offers guided steering. Leave the ferry with Space.
+
+The simulation in src/encounters.test.js checks all five paths, alternate flood decisions, travel and reloads. It moves the player directly to the den during one test. It does not measure real play duration.

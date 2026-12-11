@@ -124,6 +124,7 @@ function chronicle(ground, lake, city, grove, ages) {
       line =
         "The hive floats the archive above the water. At dawn the swifts return to the roof.";
     }
+    slider.value = book.ending === "The high city" ? 333 : 1000;
     shot(text, line, item.position.clone(), 6);
     btn.hidden = other.hidden = true;
   }
@@ -210,8 +211,7 @@ function chronicle(ground, lake, city, grove, ages) {
       btn.hidden = !!book.ending;
       btn.textContent = "Save the archive";
       other.textContent = "Let the river run";
-      if (book.ending)
-        slider.value = book.ending === "The high city" ? 333 : 1000;
+
       return;
     }
     let [epoch, x, z, job] = q;
@@ -493,7 +493,7 @@ function glassworks(rooms, titles) {
       [0xffbf70, 0x9bf79c, 0xb7ecff, 0xff8359, 0xffe0a2][i],
     );
     pedestal.scale.setScalar(0.56);
-    globes.push({ pedestal, t: tag(pedestal, "Work", craft, 0.98) });
+    globes.push({ pedestal, t: tag(pedestal, "Work", craft, 0.04) });
   }
   let current = 0,
     lock = false;

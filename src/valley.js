@@ -958,6 +958,7 @@ function soul(runInfo = null) {
   let soulLight = new T.PointLight(0xffcd78, 0, 14);
   scene.add(soulLight);
   const bridge = spiritBridge(floor);
+  const den = runInfo ? null : lostCub(floor);
   if (runInfo) {
     lead.hidden = detour.hidden = true;
     convoy = caravan(runInfo, floor, spawn, arch, flies, abilities);
@@ -1024,6 +1025,7 @@ function soul(runInfo = null) {
       }
       p.y = mix(p.y, floor(p.x, p.z) + alt, 1 - exp(-dt * 15));
     }
+    den?.(dt, form, transfer);
     trialTick();
     sway();
     cinders.position.copy(arch.position);

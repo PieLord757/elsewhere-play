@@ -167,7 +167,12 @@ function showTargets() {
       }
     }
     if (a.el.hidden) a.el.hidden = false;
-    a.el.style.left = clamp(centerX * (1 + pos.x), 48, innerWidth - 48) + "px";
+    const inset = Math.min(
+      centerX,
+      Math.max(48, 12 + a.el.textContent.length * 3.8),
+    );
+    a.el.style.left =
+      clamp(centerX * (1 + pos.x), inset, innerWidth - inset) + "px";
     a.el.style.top =
       clamp(
         a.el.classList.contains("bell")
@@ -192,7 +197,11 @@ function showTargets() {
     const hint = matchMedia("(pointer:coarse)").matches
       ? "Drag to look. Tap an animal to switch."
       : hover || selected
-        ? "E   Inhabit " + (hover || selected).el.textContent
+        ? "E   " +
+          ((hover || selected).el.classList.contains("bell")
+            ? ""
+            : "Inhabit ") +
+          (hover || selected).el.textContent
         : edgeLook
           ? "Move from center to turn. Esc to exit"
           : locked

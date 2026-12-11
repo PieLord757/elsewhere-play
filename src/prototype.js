@@ -378,6 +378,7 @@ function terrain(height, palette, size = 170, res = 156) {
     new T.MeshStandardMaterial({ flatShading: true, vertexColors: true }),
   );
   m.castShadow = false;
+  dress(m, 0, size / 6, size / 6, 0.12);
   return m;
 }
 function trees(parent, points, colors) {
@@ -389,7 +390,7 @@ function trees(parent, points, colors) {
       y + 1.8 * s,
       z,
       0.32 * s,
-      4 * s,
+      4.5 * s,
       0.31 * s,
       0x543839,
       0,
@@ -540,7 +541,7 @@ function eons() {
       mesh(city, cone, 0x168388, x, h + 1.3, z, s * 0.68, 2.8, s * 0.68);
   }
   batch(city, cube, windows);
-  batch(city, cube, walls);
+  dress(batch(city, cube, walls), 1, 0.66, 1.7, 0.06);
   batch(city, cube, caps);
   for (let x of [-1, 1]) {
     for (let j = 0; j < 7; j++) {
@@ -584,8 +585,10 @@ function eons() {
   pitch = -0.156;
   slider.hidden = false;
   slider.value = 330;
+  const market = quayDetails(city, ground);
   const festival = riverFestival(city, lake);
   let chron = chronicle(ground, lake, city, grove, ages);
+  const canal = waterworks(ground, lake);
   update = (dt) => {
     age = mix(age, +slider.value / 1000, 1 - exp(-4 * dt));
     let v = age * 3,
@@ -610,7 +613,9 @@ function eons() {
     dust.rotation.y = time * 0.012;
     walk(dt, (x, z) => max(ground(x, z), lake.position.y - 0.54), 8, 35);
     festival(time);
+    market(elapsed);
     chron(v, age);
+    canal(dt, v);
   };
 }
 function gravity() {
@@ -703,6 +708,7 @@ function gravity() {
   p.set(0, 1.7, 20);
   pitch = 0.18;
   let radio = broadcast(planets, loc, go);
+  const orbital = spacePort(planets, loc, go);
   update = (dt) => {
     if (flying) {
       let a = flying;
@@ -767,6 +773,7 @@ function gravity() {
     }
     tags.slice(0, 5).forEach((a, i) => (a.enabled = i !== here && !flying));
     radio(dt, here, up, forward, flying);
+    orbital(dt, here, flying);
   };
 }
 function animal(type, parent) {
@@ -918,9 +925,29 @@ function worlds() {
     let room = group();
     rooms.push(room);
     room.visible = !i;
-    mesh(room, rod, hues[i], 0, -1, 0, 20, 1.9, 20);
-    for (let j = 0; j < 7; j++)
-      ring(room, 0, 0.02, 0, 4 + j * 2.2).rotation.x = PI / 2;
+    dress(
+      mesh(
+        room,
+        rod,
+        new T.MeshStandardMaterial({
+          color: hues[i],
+          roughness: 0.56,
+          metalness: 0.24,
+        }),
+        0,
+        -1,
+        0,
+        20,
+        1.9,
+        20,
+      ),
+      1,
+      4,
+      4,
+      0.046,
+    );
+    for (let j = 0; j < 5; j++)
+      annulus(room, 3.92 + j * 2.84, 0.02, 0.032, 0x975d39);
     for (let j = 0; j < 33; j++) {
       let a = (j * tau) / 33,
         x = sin(a) * 17,
@@ -928,12 +955,9 @@ function worlds() {
         h = r(5, 18);
       if (i === 1) {
         mesh(room, rod, 0x423439, x, h * 0.33, z, 0.6, h, 0.6);
-        mesh(room, round, 0x619557, x, h * 0.84, z, 3, 3, 3);
+        mesh(room, round, 0x416842, x, h * 0.84, z, 2.4, 1.5, 2.4);
       } else if (i === 2) mesh(room, cone, 0xbbebff, x, 2, z, 2.7, h, 2.7);
-      else if (i === 3) {
-        box(room, 0xe5955a, x, h * 0.33, z, 2, h, 2);
-        mesh(room, cone, 0x942c37, x, h * 0.83, z, 1.5, 3, 1.5);
-      } else {
+      else if (i !== 3) {
         mesh(room, rod, 0x292440, x, h * 0.25, z, 0.45, h, 0.45);
         mesh(room, round, 0xffdb97, x, h * 0.75, z, 0.53, 0.53, 0.53, true);
       }
@@ -966,6 +990,7 @@ function worlds() {
         portals.push({ a, from: i, to: dest });
       }
   }
+  const districts = glassDistricts(rooms);
   let workshop = glassworks(rooms, titles);
   function enter(q) {
     if (anim || !workshop.allowed(q)) return;
@@ -987,6 +1012,7 @@ function worlds() {
   function back() {
     if (anim || !path.length) return;
     stage = path.pop();
+    p.set(0, 2.65, 6.2);
     veil = 1;
     yaw = 0;
     pitch = 0;
@@ -995,6 +1021,8 @@ function worlds() {
   }
   let sunGem = gem(rooms[0], 0, 4, -6);
   action("Return", back);
+  const railway = clockRail(rooms);
+  p.set(0, 2.65, 6.2);
   update = (dt) => {
     sky.material.uniforms.high.value.set(hues[stage]);
     sky.material.uniforms.low.value.set(lows[stage]);
@@ -1014,7 +1042,19 @@ function worlds() {
     btn.hidden = path.length === 0 || !!anim;
     btn.textContent = "↑ Return to " + titles[path.at(-1)];
     unlocks = workshop.tick(dt, stage, path, anim);
-    look(V(0, 3.1, 6.2));
+    districts(elapsed);
+    if (railway(dt, stage, anim)) {
+      for (const tag of tags) tag.enabled = false;
+    }
+    if (!anim) {
+      p.addScaledVector(inputs(), dt * (keys.ShiftLeft ? 8 : 5));
+      let d = Math.hypot(p.x, p.z);
+      if (d > 14) {
+        p.x *= 14 / d;
+        p.z *= 14 / d;
+      }
+      look(p);
+    }
     if (anim) {
       let f = anim;
       f.t += dt * 0.86;
@@ -1024,6 +1064,7 @@ function worlds() {
       if (f.t >= 1) {
         path.push(stage);
         stage = f.q.to;
+        p.set(0, 2.65, 6.2);
         anim = null;
         yaw = pitch = 0;
         veil = 1;

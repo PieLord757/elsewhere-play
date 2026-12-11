@@ -98,7 +98,7 @@ function atmosphere() {
           .replace(
             "#include <opaque_fragment>",
             `
- float grazing=pow(1.-abs(dot(normal,normalize(vViewPosition))),4.);
+ float grazing=pow(clamp(1.-abs(dot(normal,normalize(vViewPosition))),0.,1.),4.);
  outgoingLight+=vec3(.23,.126,.054)*grazing;
  #include <opaque_fragment>`,
           );
@@ -219,7 +219,7 @@ function filmPass() {
  vec3 c=vec3(0.);
  for(int i=-5;i<=5;i++){
  float f=float(i);vec3 rgb=texture2D(src,coord+f*axis).rgb;
- if(axis.x>0.)rgb=max(vec3(0.),rgb-.53)*.8;
+ if(axis.x>0.)rgb=max(vec3(0.),rgb-.64)*.78;
  c+=rgb*exp(-.105*f*f);
  }
  gl_FragColor=vec4(c*.185,1.);}`);
@@ -236,8 +236,8 @@ function filmPass() {
  scatter+=texture2D(lightMap,samp).rgb;
  }
  rgb*=1.-.048*ao;
- rgb+=.061*haze+.5*texture2D(lightMap,uv).rgb;
- rgb+=scatter*.046*flare.z*max(0.,1.-length(uv-flare.xy));
+ rgb+=.038*haze+.36*texture2D(lightMap,uv).rgb;
+ rgb+=scatter*.032*flare.z*max(0.,1.-length(uv-flare.xy));
  rgb*=vec3(1.03,.984,1.015);
  rgb=mix(vec3(.004,.012,.022),rgb,1.-.085*exp(-rgb.g*3.));
  rgb=(rgb*(2.02*rgb+.11))/(rgb*(1.88*rgb+.57)+.145);
@@ -284,6 +284,7 @@ function planetSurface(a, s, c) {
   let globe = mesh(a, new T.IcosahedronGeometry(1, 5), c, 0, 0, 0, s);
   globe.material = globe.material.clone();
   globe.material.flatShading = false;
+  dress(globe, 0, 16, 8, 0.14);
   globe.material.onBeforeCompile = (shader) => {
     shader.vertexShader =
       "varying vec3 globePosition;\n" +
