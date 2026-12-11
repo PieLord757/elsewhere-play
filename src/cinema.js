@@ -249,7 +249,7 @@ function filmPass() {
     const f = V(0.48, 0.34, -1).add(cam.position).project(cam);
     u.flare.value.set(f.x * 0.5 + 0.5, f.y * 0.5 + 0.5, f.z < 1 ? 1 : 0);
     renderer.setRenderTarget(target);
-    renderer.render(scene, cam);
+    renderer.render(film?.stage?.set || scene, cam);
     quad.material = soften;
     u.src.value = target.texture;
     u.axis.value.set(3 / w, 0);
@@ -267,7 +267,7 @@ function filmPass() {
 }
 function drawScene() {
   artTick();
-  if (!quality) return renderer.render(scene, cam);
+  if (!quality) return renderer.render(film?.stage?.set || scene, cam);
   if (!cinema) cinema = filmPass();
   cinema();
 }

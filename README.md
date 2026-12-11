@@ -55,3 +55,11 @@ Use W and S to fly forward and back. Use A and D to turn. Drag to aim or press L
 Each optional time trial has ten gates. Manual flight is required. Press Space to face the next gate. Enter the marked area within 8.5 metres of its centre. The fastest completed flight leaves a local pace trail, sampled eight times per second for up to 375 seconds. The trial clock uses simulation time.
 
 The journal estimates active time for this browser. It excludes hidden tabs, loss of focus, cinematics, the journal, menu and long idle periods. It includes replays and guided play. Progression tests use programmatic input and cannot establish human play time or enjoyment. No telemetry leaves the device.
+
+## Openings and choices
+
+Each main story plays a three shot opening on the first visit after a page load. Existing saves resume after the film. Use Space to pause, R to restart or Escape to skip. Select Watch opening in the menu to replay it. Press J to see the journal, controls and active play time.
+
+In Afterlife, talk to Ivo before recording the first echo in a chamber. He can hold the first seal or give you five extra seconds on each loop. Choose Decide later to keep both options open. Check the journal for your decisions. Playing again after the ending clears these choices.
+
+Run `node simulate.cjs --full` from `src` to check story progression, opening playback, chamber choices and expedition stages. This tests game logic with a mock renderer. Assess animation quality and pacing separately in a browser.

@@ -81,8 +81,9 @@ function start(i) {
   atmosphere();
   update(0);
   if (skyChapter) {
-    if (!flightState.leg)
-      shot(crossings[i].name, crossings[i].start, null, 5, 12);
+    if (!flightState.leg || !visitedStories.has("sky" + i))
+      shot(crossings[i].name, crossings[i].start, null, 8, 12);
+    visitedStories.add("sky" + i);
   } else missionIntro();
   const query = skyChapter
     ? "?chapter=sky"
@@ -126,7 +127,17 @@ $("#reset").onclick = () => start(mode);
 onkeydown = (e) => {
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   if (film) {
-    if (["Escape", "Space", "Enter"].includes(e.code)) {
+    if (e.repeat) return;
+    if (e.code === "Space") {
+      e.preventDefault();
+      pauseScene();
+      return;
+    }
+    if (e.code === "KeyR") {
+      $("#rewatch").onclick();
+      return;
+    }
+    if (["Escape", "Enter"].includes(e.code)) {
       e.preventDefault();
       skip();
     }
@@ -155,7 +166,8 @@ onkeydown = (e) => {
     else setOptions(true);
     return;
   }
-  if (!$("#book").hidden) return;
+  if (!$("#book").hidden || !$("#options").hidden) return;
+  if (document.body.classList.contains("conversation")) return;
   keys[e.code] = true;
   if (e.repeat) return;
   if (document.body.classList.contains("listening")) {
@@ -196,7 +208,8 @@ onblur = () => {
 };
 canvas.oncontextmenu = (e) => e.preventDefault();
 canvas.onpointerdown = (e) => {
-  if (film || shifting) return;
+  if (film || shifting || document.body.classList.contains("conversation"))
+    return;
   if (locked || edgeLook) {
     if (e.button === 0) chooseAt(e);
     else if (e.button === 2) stopLook();
@@ -279,9 +292,14 @@ function frame(now) {
       !document.body.classList.contains("switching"),
   );
   if (film) {
-    skyMotion?.(elapsed + film.t);
+    if (!film.stage) skyMotion?.(elapsed + film.t);
     direct(dt);
-  } else if ($("#book").hidden) {
+  } else if (
+    $("#book").hidden &&
+    $("#options").hidden &&
+    !document.body.classList.contains("switching") &&
+    !document.hidden
+  ) {
     steer(dt);
     elapsed += dt;
     update(dt);
@@ -289,12 +307,12 @@ function frame(now) {
   sky.position.copy(cam.position);
   sky.material.uniforms.time.value = time;
   cam.updateMatrixWorld();
-  showTargets();
+  if (!film && $("#book").hidden) showTargets();
   toastTime -= dt;
   $("#toast").style.opacity = toastTime > 0 ? 1 : 0;
   veil = max(0, veil - dt * 1.6);
   $("#veil").style.opacity = veil;
-  if (sounding && time > beat) {
+  if (sounding && !film && time > beat) {
     beat = time + 1.8;
     note([0, 7, 12, 16, 19, 24][Math.floor(r(0, 6))], 5);
   }

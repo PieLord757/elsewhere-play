@@ -68,7 +68,7 @@ if (typeof window !== "undefined") {
   $("#menu").onclick = () => setOptions($("#options").hidden);
   $("#guide").onclick = () => {
     showBook();
-    $("#manual").scrollIntoView({ block: "center" });
+    bookTab("input");
   };
   document.addEventListener("pointerlockchange", () => {
     edgeLook = false;
@@ -109,7 +109,7 @@ function steer(dt) {
   zoom = mix(zoom, zoomTarget, 1 - exp(-12 * dt));
 }
 function showTargets() {
-  const wild = mode === 2&&!skyChapter,
+  const wild = mode === 2 && !skyChapter,
     centerX = innerWidth / 2,
     centerY = innerHeight / 2;
   const sight = $("#sight");
@@ -120,16 +120,23 @@ function showTargets() {
   selected = null;
   let dir = cam.getWorldDirection(V());
   for (let a of tags) {
-    a.el.hidden = true;
-    if (!a.enabled || !a.obj.visible) continue;
+    if (!a.enabled || !a.obj.visible) {
+      if (!a.el.hidden) a.el.hidden = true;
+      continue;
+    }
     if (
       document.body.classList.contains("listening") &&
       !a.el.classList.contains("bell")
-    )
+    ) {
+      a.el.hidden = true;
       continue;
+    }
     const pos = a.obj.getWorldPosition(V()),
       rel = pos.clone().sub(cam.position);
-    if (rel.dot(dir) <= 0 || rel.length() >= a.range) continue;
+    if (rel.dot(dir) <= 0 || rel.length() >= a.range) {
+      a.el.hidden = true;
+      continue;
+    }
     const point = pos.clone();
     point.y +=
       wild && !a.el.classList.contains("bell")
@@ -140,7 +147,10 @@ function showTargets() {
     point.project(cam);
     pos.y += a.dy;
     pos.project(cam);
-    if (abs(pos.x) > 0.99 || abs(point.y) > 0.98) continue;
+    if (abs(pos.x) > 0.99 || abs(point.y) > 0.98) {
+      a.el.hidden = true;
+      continue;
+    }
     const x = centerX * (1 + point.x),
       y = centerY * (1 - point.y),
       d = Math.hypot(x - centerX, y - centerY);
@@ -156,7 +166,7 @@ function showTargets() {
         nearest = delta;
       }
     }
-    a.el.hidden = false;
+    if (a.el.hidden) a.el.hidden = false;
     a.el.style.left = clamp(centerX * (1 + pos.x), 48, innerWidth - 48) + "px";
     a.el.style.top =
       clamp(
@@ -179,7 +189,7 @@ function showTargets() {
       a.el.classList.toggle("focused", focus);
     }
     canvas.style.cursor = drag ? "grabbing" : hover ? "pointer" : "grab";
-    $("#hint").textContent = matchMedia("(pointer:coarse)").matches
+    const hint = matchMedia("(pointer:coarse)").matches
       ? "Drag to look. Tap an animal to switch."
       : hover || selected
         ? "E   Inhabit " + (hover || selected).el.textContent
@@ -188,6 +198,7 @@ function showTargets() {
           : locked
             ? "Aim at wildlife to switch"
             : "Drag to look. Press L for free look.";
+    if ($("#hint").textContent !== hint) $("#hint").textContent = hint;
   }
   return hover;
 }

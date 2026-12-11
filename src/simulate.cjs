@@ -2,6 +2,8 @@ const fs = require("node:fs"),
   read = (f) => fs.readFileSync(f, "utf8");
 let source = [
   "prototype",
+  "ferryman",
+  "scenes",
   "story",
   "valley",
   "campaigns",
@@ -43,6 +45,7 @@ const result = require("esbuild").buildSync({
       read("progression.test.js") +
       read("branches.test.js") +
       read("skies.test.js") +
+      read("scenes.test.js") +
       (process.argv.includes("--full")
         ? read("stress.test.js")
         : read("expeditions.test.js")),

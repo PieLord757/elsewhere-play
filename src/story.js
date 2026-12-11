@@ -45,13 +45,15 @@ function shot(title, line, focus = null, duration = 5.6, wide = 0) {
     focus,
     wide,
   };
-  if (mode === 2 && !expedition && title === intros[2][0] && !book.step) {
-    const fox = tags.find((a) => a.enabled && a.el.textContent === "Fox");
-    if (fox) {
-      film.fox = fox.obj;
-      film.duration = 7.8;
-    }
-  }
+  film.up = cam.up.clone();
+  film.paused = false;
+  film.lastBeat = -1;
+  $("#hold").textContent = "Pause";
+  $("#filmSound").textContent = sounding ? "Sound on" : "Sound off";
+  $("#elapsed").style.transform = "scaleX(0)";
+  document.body.classList.remove("switching");
+  Object.keys(keys).forEach((k) => (keys[k] = false));
+  joy = [0, 0];
   $("#subtitle").textContent = line;
   $("#sceneName").textContent = title;
   document.body.classList.add("movie");
@@ -60,6 +62,28 @@ function shot(title, line, focus = null, duration = 5.6, wide = 0) {
 }
 function skip() {
   if (!film) return;
+  cam.up.copy(film.up);
+  if (film.stage) {
+    const shared = new Set([
+      cube,
+      ball,
+      round,
+      rod,
+      cone,
+      ...Object.values(mats),
+    ]);
+    const resources = new Set();
+    film.stage.set.traverse((a) => {
+      if (a.geometry) resources.add(a.geometry);
+      if (a.material) resources.add(a.material);
+      if (a.isInstancedMesh) a.dispose();
+    });
+    resources.forEach((a) => {
+      if (!shared.has(a)) a.dispose();
+    });
+    book.seen = true;
+    save();
+  }
   cam.position.copy(film.pos);
   cam.quaternion.copy(film.q);
   film = null;
@@ -67,28 +91,22 @@ function skip() {
 }
 function direct(dt) {
   const f = film;
+  if (f.paused || document.hidden) return;
   f.t += dt;
   let k = clamp(f.t / f.duration),
     q = smooth(0, 1, k),
     side = 1 - q;
-  if (f.fox) {
-    const fox = f.fox,
-      head = fox.position.clone().add(V(0, 1, 0));
-    fox.tick(time, false);
-    if (k < 0.32) {
-      cam.position.copy(p).add(V(25 - 44 * k, 36 - 57 * k, 48 - 74 * k));
-      cam.lookAt(p.clone().add(V(0, 3, -16)));
-    } else {
-      let dolly = smooth(0.59, 1, k);
-      const eye = V(2.8, 1.63, -3.55)
-        .applyAxisAngle(V(0, 1, 0), fox.rotation.y + (k - 0.41) * 0.9)
-        .add(fox.position);
-      cam.position.copy(eye).lerp(f.pos, dolly);
-      cam.position.y += sin(dolly * PI) * 1.6;
-      cam.lookAt(head);
-      cam.quaternion.slerp(f.q, smooth(0.72, 1, k));
+  $("#elapsed").style.transform = "scaleX(" + k + ")";
+  if (f.stage) {
+    const n = f.stage.frame(f.t);
+    if (n !== f.lastBeat) {
+      f.lastBeat = n;
+      $("#subtitle").textContent = prologues[mode][n];
+      $("#sceneName").textContent = n === 0 ? intros[mode][0] : "";
+      note([14, 22, 19][n]);
+      note([21, 26, 31][n]);
     }
-    if (k === 1) skip();
+    if (k >= 1) skip();
     return;
   }
   let dir = V(0, 0, -1).applyQuaternion(f.q),
@@ -120,10 +138,11 @@ function headingTo(q) {
   );
 }
 function info(s) {
-  $("#status").textContent = s;
+  if ($("#status").textContent !== s) $("#status").textContent = s;
 }
 function storyStart(i) {
   skip();
+  document.body.classList.remove("conversation");
   $("#book").hidden = true;
   $("#status").textContent = "";
   $("#tools").replaceChildren();
@@ -142,30 +161,50 @@ function tool(text, fn) {
   $("#tools").append(a);
   return a;
 }
+function bookTab(id) {
+  $("#entries").hidden = id !== "log";
+  $("#manual").hidden = id !== "input";
+  $("#session").hidden = id !== "time";
+  $("#replay").hidden = id !== "log";
+  $("#fresh").hidden = id !== "log" || !!expedition || skyChapter;
+  for (let tab of ["log", "input", "time"])
+    $("#" + tab + "Tab").setAttribute?.("aria-pressed", String(id === tab));
+  $("#book").scrollTop = 0;
+}
+for (let tab of ["log", "input", "time"])
+  $("#" + tab + "Tab").onclick = () => bookTab(tab);
 function showBook() {
   if (film) skip();
   setOptions(false);
   stopLook();
-  $("#manual").hidden = false;
-  $("#cameraSettings").hidden = isBoardView();
-  let b = $("#book");
+  const b = $("#book");
   b.hidden = !b.hidden;
   if (b.hidden) return;
-  $("#replay").hidden = $("#fresh").hidden = !!expedition || skyChapter;
-  b.scrollTop = 0;
+  $("#cameraSettings").hidden = isBoardView();
+  $("#tabs").hidden = false;
+  bookTab("log");
+  $("#session").innerHTML = localClock.report();
+  const label = skyChapter
+    ? crossings[mode].name
+    : expedition
+      ? stories[mode][0]
+      : intros[mode][0];
+  const lead = skyChapter
+    ? crossings[mode].start
+    : expedition
+      ? stories[mode][1]
+      : intros[mode][1];
   $("#entries").innerHTML =
-    "<small>Elsewhere    " +
+    "<small>" +
     names[mode] +
     "</small><h2>" +
-    (skyChapter ? crossings[mode].name : intros[mode][0]) +
+    label +
     "</h2><p>" +
-    (skyChapter ? crossings[mode].start : intros[mode][1]) +
-    "</p><hr>" +
-    localClock.report() +
-    (journal?.() || "") +
-    "<hr><p>" +
+    lead +
+    "</p><div id='objective'><small>Current task</small><p>" +
     $("#mission").textContent +
-    "</p>";
+    "</p></div>" +
+    (journal?.() || "");
 }
 $("#journal").onclick = showBook;
 $("#close").onclick = showBook;
@@ -182,17 +221,41 @@ $("#fresh").onclick = () => {
   }
 };
 
-$("#replay").onclick = () => {
+const visitedStories = new Set();
+function opening() {
+  if (film) skip();
   $("#book").hidden = true;
-  shot(...intros[mode]);
-};
+  const before = seed;
+  shot(...intros[mode], null, 15.9);
+  film.stage = prologueSet(mode);
+  seed = before;
+  direct(0);
+}
 function intro() {
-  if (!book.seen) {
-    book.seen = true;
-    save();
-    shot(...intros[mode], null, 6.2, mode === 2 ? 14 : 0);
+  if (!visitedStories.has(mode) || !book.seen) {
+    visitedStories.add(mode);
+    opening();
   }
 }
+function pauseScene() {
+  if (!film) return;
+  film.paused = !film.paused;
+  $("#hold").textContent = film.paused ? "Resume" : "Pause";
+}
+$("#hold").onclick = pauseScene;
+$("#filmSound").onclick = () => {
+  $("#sound").onclick();
+  $("#filmSound").textContent = sounding ? "Sound on" : "Sound off";
+};
+$("#rewatch").onclick = () => {
+  if (!film) return;
+  film.t = 0;
+  film.lastBeat = -1;
+  film.paused = false;
+  $("#hold").textContent = "Pause";
+  direct(0);
+};
+$("#replay").onclick = $("#opening").onclick = opening;
 function album(title, lines, done) {
   return (
     "<h3>" +

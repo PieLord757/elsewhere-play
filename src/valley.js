@@ -1,16 +1,40 @@
-function ranger() {
+function ranger(ivo = false) {
   let a = group(),
     body = group(a, 0, 1.03, 0),
     limbs = [];
-  const coat = 0x1c5057,
+  const coat = ivo ? 0xd77925 : 0x1c5057,
     shoe = 0x241934,
     skin = 0xa66348,
     hair = 0x2d1c25;
   mesh(body, rod, coat, 0, 0.27, 0, 0.33, 0.76, 0.24);
   mesh(body, round, skin, 0, 0.92, -0.035, 0.248, 0.298, 0.24);
   mesh(body, round, hair, 0, 1, 0.034, 0.285, 0.296, 0.27);
-  mesh(body, round, hair, 0, 1.27, 0.13, 0.169, 0.17, 0.16);
-  mesh(body, rod, 0xdf4822, 0, 0.68, 0, 0.345, 0.17, 0.31);
+  if (!ivo) mesh(body, round, hair, 0, 1.27, 0.13, 0.169, 0.17, 0.16);
+  if (ivo) {
+    mesh(body, round, 0x23465e, 0, 1.17, 0, 0.32, 0.23, 0.32);
+    mesh(body, rod, 0x386781, 0, 1.07, 0, 0.34, 0.09, 0.34);
+    a.scale.setScalar(0.91);
+  }
+  const eyes = [];
+  for (let side of [-1, 1]) {
+    eyes.push(
+      mesh(
+        body,
+        round,
+        0x251820,
+        side * 0.108,
+        0.927,
+        -0.25,
+        0.027,
+        0.046,
+        0.018,
+      ),
+    );
+    mesh(body, round, skin, side * 0.235, 0.925, 0, 0.053, 0.082, 0.05);
+    box(body, hair, side * 0.105, 0.998, -0.243, 0.077, 0.018, 0.017);
+  }
+  mesh(body, round, 0x6b3324, 0, 0.825, -0.251, 0.045, 0.012, 0.012);
+  mesh(body, rod, ivo ? 0x438aa0 : 0xdf4822, 0, 0.68, 0, 0.345, 0.17, 0.31);
   mesh(body, rod, 0xdf9949, 0, 0.026, 0, 0.346, 0.083, 0.245);
   box(body, 0x703923, 0, 0.34, 0.275, 0.49, 0.51, 0.18);
   box(body, 0xc87f41, 0, 0.46, 0.33, 0.52, 0.23, 0.16);
@@ -28,10 +52,20 @@ function ranger() {
   let scarf = group(body, -0.19, 0.64, 0.3);
   for (let i = 0; i < 8; i++) {
     let n = group(scarf, 0, 0, 0.15);
-    box(n, 0xef4519, 0, 0, 0, 0.16, 0.025, 0.185);
+    box(n, ivo ? 0x55bbd0 : 0xef4519, 0, 0, 0, 0.16, 0.025, 0.185);
     scarf = n;
   }
+  a.wave = (t, active) => {
+    if (active) {
+      limbs[1].rotation.x = 2.36 + 0.25 * sin(t * 4);
+      limbs[1].rotation.z = -0.32 + 0.17 * cos(4 * t);
+    } else limbs[1].rotation.z = 0;
+  };
   a.tick = (t, move) => {
+    for (let eye of eyes)
+      eye.scale.y = 0.046 * (1 - 0.94 * smooth(0.988, 1, cos(t * 1.9)));
+    body.rotation.y = move ? 0.084 * sin(10 * t) : 0.08 * sin(t * 1.1);
+    body.rotation.z = 0.021 * sin(t * (move ? 10 : 1.7));
     let w = move ? sin(t * 10) : 0.035 * sin(t * 2);
     body.position.y = 1.03 + abs(w) * 0.06;
     limbs.forEach(

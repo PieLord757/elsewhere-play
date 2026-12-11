@@ -297,6 +297,7 @@ function openAtlas() {
   showBook();
   $("#replay").hidden = $("#fresh").hidden = true;
   $("#manual").hidden = true;
+  $("#tabs").hidden = true;
   let recent = journey.recent || 0;
   const list = Object.values(journey.runs);
   const completed = list.filter((r) => r.best != null).length;
@@ -378,7 +379,9 @@ function missionIntro() {
     intro();
     return;
   }
-  if (roundState.seen) return;
+  const arrival = "arrival" + mode;
+  if (roundState.seen && visitedStories.has(arrival)) return;
+  visitedStories.add(arrival);
   roundState.seen = true;
   storeRun();
   shot(

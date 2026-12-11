@@ -100,14 +100,14 @@ function tell(text) {
   note(31);
 }
 function goal(text) {
-  $("#mission").textContent = text;
+  if ($("#mission").textContent !== text) $("#mission").textContent = text;
 }
 function meter(text) {
-  $("#meter").textContent = text;
+  if ($("#meter").textContent !== text) $("#meter").textContent = text;
 }
 function action(text, fn) {
   btn.hidden = !text;
-  btn.textContent = text;
+  if (btn.textContent !== text) btn.textContent = text;
   act = fn;
 }
 btn.onclick = () => act?.();
@@ -1039,13 +1039,25 @@ function echo() {
     ordered = [2, 4, 5].includes(level),
     limit = [20, 19, 18, 16, 15, 14][level];
   journal = () =>
+    (!book.promises?.[level] && book.step !== 6
+      ? "<p>Talk to Ivo before recording an echo. He can hold the first seal or lend you five seconds on every loop in that room.</p>"
+      : "") +
     "<p>Click a seal to walk there. Rewind while standing on it. A replay holds the last position you recorded. In a numbered room, record the seals in order. Your body must be free to exit.</p>" +
     "<p>Open a gate to start a spirit rescue. Collect three pink lights before time runs out. You have saved " +
     (book.rescued?.length || 0) +
     " of 6 spirits.</p>" +
     album(
       "Six chambers",
-      chambers.map((q, i) => q[0] + (i < (book.step || 0) ? ". " + q[1] : "")),
+      chambers.map(
+        (q, i) =>
+          q[0] +
+          (i < (book.step || 0) ? ". " + q[1] : "") +
+          (book.promises?.[i] === "lead"
+            ? " Ivo holds the first seal."
+            : book.promises?.[i] === "lend"
+              ? " Ivo lends you five seconds each loop."
+              : ""),
+      ),
       (i) => i < (book.step || 0),
     );
 
@@ -1170,6 +1182,7 @@ function echo() {
     }
   });
   let undo = tool("Undo echo", () => {
+    if (records.length <= pact.first) return;
     let r = records.pop();
     if (r) {
       scene.remove(r.a);
@@ -1190,16 +1203,24 @@ function echo() {
     [0x081443, 0x264250, 0x61243d, 0x18483c, 0x451941, 0xa04642][level],
   );
 
-  function ghost() {
+  function ghost(ivo = false) {
     let a = group(),
       m = new T.MeshBasicMaterial({
         color: 0x7cfaff,
         transparent: true,
         opacity: 0.7,
       });
-    mesh(a, round, m, 0, 1.85, 0, 0.32, 0.37, 0.32);
-    mesh(a, cone, m, 0, 0.92, 0, 0.58, 1.92, 0.58);
-    ring(a, 0, 2.33, 0, 0.43, 0x96faff).rotation.x = PI / 2;
+    if (ivo) m.color.set(0xffb55a);
+    let figure = ranger(ivo);
+    a.add(figure);
+    figure.traverse((o) => {
+      if (o.isMesh) o.material = m;
+    });
+    a.pose = (t, moving) => {
+      figure.tick(t, moving);
+      if (ivo) figure.wave(t, !moving);
+    };
+    ring(a, 0, 2.62, 0, 0.37, ivo ? 0xffc487 : 0x96faff).rotation.x = PI / 2;
     return a;
   }
   const souls = bellSouls(level, (point) => {
@@ -1211,15 +1232,18 @@ function echo() {
     walkingOut = false;
     timer = 0;
     trail = [];
+    records.forEach((q) => (q.index = 0));
     p.set(0, 1.85, 13);
     yaw = 0;
     pitch = -0.13;
     destination = null;
   }
   function rewind() {
+    if (pact.talking) return;
     if (won) {
       if (book.step >= 6) {
         book.step = 0;
+        delete book.promises;
         save();
       }
       start(4);
@@ -1227,6 +1251,7 @@ function echo() {
     }
     if (timer < 0.1) return;
     if (trail.every((q) => q.p.distanceToSquared(p) < 0.02)) {
+      records.forEach((r) => (r.index = 0));
       reset();
       return;
     }
@@ -1258,6 +1283,8 @@ function echo() {
     tell("Echo " + records.length + " awakens");
   }
   reset();
+  const landscape = shoreSet(level);
+  const pact = brotherPact(level, sites, records, ghost, reset);
   action("Rewind", rewind);
   if (won) {
     souls.tick(false, true);
@@ -1272,7 +1299,18 @@ function echo() {
     stars.rotation.y = time * 0.018;
     treasure.rotation.y = time;
     portal.rotation.z = time;
-    if (won) return;
+    if (won) {
+      pact.tick(elapsed, true);
+      return;
+    }
+    landscape(elapsed);
+    pact.tick(elapsed, won);
+    if (pact.talking) {
+      btn.hidden = true;
+      route.hidden = undo.hidden = true;
+      return;
+    }
+    btn.hidden = route.hidden = false;
     timer += dt;
     let v = inputs();
     if (v.length()) {
@@ -1332,7 +1370,19 @@ function echo() {
       let i = q.index || 0;
       while (i + 1 < q.trail.length && q.trail[i + 1].t < timer) i++;
       q.index = i;
-      q.a.position.copy(q.trail[i].p);
+      const current = q.trail[i],
+        next = q.trail[i + 1] || current;
+      const delta = next.p.clone().sub(current.p);
+      if (delta.lengthSq() > 0.00001)
+        q.a.rotation.y = Math.atan2(-delta.x, -delta.z);
+      q.a.pose(timer, delta.lengthSq() > 0.00001);
+      q.a.position.lerpVectors(
+        current.p,
+        next.p,
+        clamp((timer - current.t) / max(0.0001, next.t - current.t)),
+      );
+      q.a.visible = timer > 0.21 || q.brother;
+
       q.a.position.y = 0.12 * sin(4 * time);
     });
     let active = 0;
@@ -1353,18 +1403,18 @@ function echo() {
     let standing = sites.findIndex((a) => Math.hypot(p.x - a.x, p.z - a.z) < 2);
     look(p);
     meter(
-      max(0, limit - timer).toFixed(1) +
+      max(0, limit + pact.bonus - timer).toFixed(1) +
         " s    " +
         active +
         " of " +
         count +
         " seals    " +
         records.length +
-        " echoes",
+        (records.length === 1 ? " echo" : " echoes"),
     );
     info("Chamber " + (level + 1) + " of 6    " + chapter[0]);
     route.textContent = records.length === count ? "Enter gate" : "Next seal";
-    undo.hidden = !records.length;
+    undo.hidden = records.length <= pact.first;
     goal(
       open
         ? "Enter the sanctum."
@@ -1387,7 +1437,7 @@ function echo() {
         chapter[0],
         level === 5 && book.rescued?.length === 6
           ? "Seven shadows stretch across the pier. Your brother steps aboard last. No one is left behind."
-          : chapter[1],
+          : pact.finalLine(chapter[1]),
         treasure.position.clone(),
         5,
       );
@@ -1400,7 +1450,7 @@ function echo() {
       route.hidden = undo.hidden = true;
       btn.textContent = level === 5 ? "Play again" : "Next chamber";
     }
-    if (timer >= limit && !won) {
+    if (timer >= limit + pact.bonus && !won) {
       records.forEach((r) => (r.index = 0));
       reset();
       tell("The bell turns back time.");
