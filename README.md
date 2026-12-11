@@ -39,3 +39,19 @@ Drag to turn the camera. Press L in a story or migration to enter free look. Pre
 * Afterlife has six spirits. Open the gate and select Rescue a spirit. Touch the three pink lights before time expires.
 
 The optional paths save completed objectives with each story. The headless tests in branches.test.js exercise those paths. They place the player at some locations, use perfect timing for the scanner and test the spirit chase separately from gate timing.
+
+## Sky stories
+
+Choose Sky story in the menu to open the flight chapter for the current game. You can also share a game link with `?chapter=sky`. Each game has a separate flight save. Fly five crossings, choose a course after the third and replay to see the second ending. Choose Main story from the menu to return.
+
+Use W and S to fly forward and back. Use A and D to turn. Drag to aim or press L for free look. Point up to climb. Hold Shift for speed. Press F to face the beacon. Space also starts a guided flight and activates the local objective when in range.
+
+* The drowned meridian in Eons uses the clock to change the tide.
+* The long return in Falling Up has docking stops and an optional heavy tow.
+* The wind nursery in Soulshift uses calls to guide a lost calf.
+* The glass ocean in Worlds Within has prism locks. Select Seal colour or press Q to confirm each colour.
+* The last crossing in Afterlife splits off an echo. Fly away and return to it.
+
+Each optional time trial has ten gates. Manual flight is required. Press Space to face the next gate. Enter the marked area within 8.5 metres of its centre. The fastest completed flight leaves a local pace trail, sampled eight times per second for up to 375 seconds. The trial clock uses simulation time.
+
+The journal estimates active time for this browser. It excludes hidden tabs, loss of focus, cinematics, the journal, menu and long idle periods. It includes replays and guided play. Progression tests use programmatic input and cannot establish human play time or enjoyment. No telemetry leaves the device.

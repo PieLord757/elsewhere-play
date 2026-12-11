@@ -8,17 +8,22 @@ if (typeof window !== "undefined") {
   });
 }
 function start(i) {
+  localClock.flush();
+  lastActivity = -Infinity;
   canvas.style.cursor = "";
   stopLook();
   setShift(false);
   setOptions(false);
   zoom = zoomTarget = 1;
   pointer = null;
-  document.body.classList.toggle("wild", i === 2);
+  document.body.classList.toggle("wild", i === 2 && !skyChapter);
   $("#hint").textContent = "";
   document.body.classList.remove("listening");
   $("#tuner").hidden = true;
   holdingRadio = false;
+  skyMotion = flightState = null;
+  if (expedition) skyChapter = false;
+  $("#flight").textContent = skyChapter ? "Main story" : "Sky story";
   storyStart(i);
   document.body.classList.toggle("board", !!expedition && i !== 2);
   document.body.classList.toggle("helm", !!expedition && i === 1);
@@ -61,23 +66,35 @@ function start(i) {
     "Drag to look    Click a miniature to enter    Backspace to return",
     "WASD to move    Drag to look    Space to rewind",
   ][i];
-  launchStory(i);
+  if (skyChapter) {
+    journey = readAtlas(i);
+    journey.runs ??= {};
+    makeFlight(i);
+  } else launchStory(i);
   $("#keys").textContent =
     $("#keys").textContent.replace(/ {3,}/g, "\n") +
     "\nJ   Journal\nX   Expeditions";
-  if (i === 2)
+  if (i === 2 && !skyChapter)
     $("#keys").textContent +=
       "\nE   Inhabit the highlighted animal\nWheel   Zoom\nH   Return to human form\nF   Face the trail\nShift   Sprint" +
       (expedition ? "\nC   Call herd" : "\nT   Lost towns");
   atmosphere();
   update(0);
-  missionIntro();
+  if (skyChapter) {
+    if (!flightState.leg)
+      shot(crossings[i].name, crossings[i].start, null, 5, 12);
+  } else missionIntro();
+  const query = skyChapter
+    ? "?chapter=sky"
+    : expedition
+      ? "?route=" + expedition
+      : "";
   try {
     if (location.protocol === "file:")
       history.replaceState(
         null,
         "",
-        "?variant=" + (i + 1) + (expedition ? "&route=" + expedition : ""),
+        "?variant=" + (i + 1) + query.replace("?", "&"),
       );
     else if (document.body.dataset.start)
       history.replaceState(
@@ -86,13 +103,13 @@ function start(i) {
         "../" +
           ["eons", "falling-up", "soulshift", "worlds-within", "afterlife"][i] +
           "/" +
-          (expedition ? "?route=" + expedition : ""),
+          query,
       );
     else
       history.replaceState(
         null,
         "",
-        "?variant=" + (i + 1) + (expedition ? "&route=" + expedition : ""),
+        "?variant=" + (i + 1) + query.replace("?", "&"),
       );
   } catch {}
 }
@@ -159,7 +176,7 @@ onkeydown = (e) => {
     e.preventDefault();
     act?.();
   }
-  if (e.key === "Backspace" && mode === 3) {
+  if (e.key === "Backspace" && mode === 3 && !skyChapter) {
     e.preventDefault();
     act?.();
   }
@@ -221,13 +238,13 @@ canvas.onpointerup = (e) => {
 canvas.onpointercancel = () => (drag = null);
 onwheel = (e) => {
   if (film || !$("#book").hidden || shifting) return;
-  if (mode === 2)
+  if (mode === 2 || skyChapter)
     zoomTarget = clamp(
       zoomTarget * Math.exp(clamp(e.deltaY, -150, 150) * 0.0015),
       0.62,
       2.6,
     );
-  if (mode === 0 && !expedition)
+  if (mode === 0 && !expedition && !skyChapter)
     slider.value = clamp(+slider.value + e.deltaY * 0.7, 0, 1000);
 };
 let pad = $("#pad");
@@ -249,8 +266,22 @@ function frame(now) {
   let dt = min(0.06, now * 0.001 - time);
   time = now * 0.001;
   wind.value = time;
-  if (film) direct(dt);
-  else if ($("#book").hidden) {
+  localClock.frame(
+    time,
+    time - lastActivity < 15 ||
+      Object.values(keys).some(Boolean) ||
+      joy.some(Boolean),
+    document.hasFocus() &&
+      !document.hidden &&
+      !film &&
+      $("#book").hidden &&
+      $("#options").hidden &&
+      !document.body.classList.contains("switching"),
+  );
+  if (film) {
+    skyMotion?.(elapsed + film.t);
+    direct(dt);
+  } else if ($("#book").hidden) {
     steer(dt);
     elapsed += dt;
     update(dt);
@@ -271,6 +302,8 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 expedition = Number(new URLSearchParams(location.search).get("route"));
+skyChapter =
+  !expedition && new URLSearchParams(location.search).get("chapter") === "sky";
 if (!Number.isInteger(expedition) || expedition < 1 || expedition > 144)
   expedition = 0;
 start(

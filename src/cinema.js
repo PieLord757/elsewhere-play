@@ -106,7 +106,7 @@ function atmosphere() {
     scene.add(a);
     lamps.push(a);
   }
-  if (!expedition && (mode === 4 || mode === 3)) {
+  if (!skyChapter && !expedition && (mode === 4 || mode === 3)) {
     for (let side of [-1, 1])
       lamp(
         side * (mode === 4 ? 7 : 3),

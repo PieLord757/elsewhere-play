@@ -136,6 +136,7 @@ function storeRun() {
 }
 function changeRun(i) {
   if (expedition) storeRun();
+  skyChapter = false;
   expedition = i;
   start(mode);
 }
@@ -325,7 +326,8 @@ function openAtlas() {
       "#quick",
       expedition ? "Back to story" : "Keep playing story",
       () => {
-        if (expedition) changeRun(0);
+        if (skyChapter) switchFlight(false);
+        else if (expedition) changeRun(0);
         else showBook();
       },
     );
@@ -363,7 +365,8 @@ function openAtlas() {
 $("#trips").onclick = openAtlas;
 $("#choose").onclick = () => {
   setOptions(false);
-  if (expedition) changeRun(0);
+  if (skyChapter) switchFlight(false);
+  else if (expedition) changeRun(0);
   else document.body.classList.toggle("switching");
 };
 $("#quality").onclick = () => {

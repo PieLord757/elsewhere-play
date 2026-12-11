@@ -151,16 +151,17 @@ function showBook() {
   let b = $("#book");
   b.hidden = !b.hidden;
   if (b.hidden) return;
-  $("#replay").hidden = $("#fresh").hidden = !!expedition;
+  $("#replay").hidden = $("#fresh").hidden = !!expedition || skyChapter;
   b.scrollTop = 0;
   $("#entries").innerHTML =
     "<small>Elsewhere    " +
     names[mode] +
     "</small><h2>" +
-    intros[mode][0] +
+    (skyChapter ? crossings[mode].name : intros[mode][0]) +
     "</h2><p>" +
-    intros[mode][1] +
+    (skyChapter ? crossings[mode].start : intros[mode][1]) +
     "</p><hr>" +
+    localClock.report() +
     (journal?.() || "") +
     "<hr><p>" +
     $("#mission").textContent +

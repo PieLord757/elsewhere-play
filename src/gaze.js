@@ -109,7 +109,7 @@ function steer(dt) {
   zoom = mix(zoom, zoomTarget, 1 - exp(-12 * dt));
 }
 function showTargets() {
-  const wild = mode === 2,
+  const wild = mode === 2&&!skyChapter,
     centerX = innerWidth / 2,
     centerY = innerHeight / 2;
   const sight = $("#sight");
