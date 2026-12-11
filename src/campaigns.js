@@ -497,11 +497,27 @@ function glassworks(rooms, titles) {
   }
   let current = 0,
     lock = false;
-  function craft() {
+  function beginRun() {
+    if (
+      marble ||
+      lock ||
+      garden.active ||
+      step === 3 ||
+      !recipes[n] ||
+      recipes[n][4][step] !== current
+    )
+      return;
+    playMarble(current, n * 3 + step, () => craft(true));
+  }
+  function craft(won = false) {
     if (garden.active) return;
     let r = recipes[n];
-    if (!r || lock) return;
-    if (current !== r[4][step]) return tell("You need " + titles[r[4][step]]);
+    if (lock) return;
+    if (current && current !== r?.[4][step]) {
+      return playMarble(current, localCourse(current), null);
+    }
+    if (!r || current !== r[4][step]) return;
+    if (step < 3 && won !== true) return beginRun();
     step++;
     note(14 + step * 3);
     if (step === 4) {
@@ -530,10 +546,22 @@ function glassworks(rooms, titles) {
           ? "Install " + r[3]
           : "Make " + r[step + 1];
   }
+  function localCourse(stage) {
+    let first = crossingsGlass.findIndex((c) => c[1] === stage);
+    const open = crossingsGlass.findIndex(
+      (c, i) => c[1] === stage && (book.prisms?.[i] || 0) < 3,
+    );
+    return open < 0 ? first : open;
+  }
   const button = tool("Gather", craft);
   const garden = winterGarden(rooms[0], titles);
+  const replay = tool("Course book", () => {
+    showBook();
+    $("#courseList")?.scrollIntoView?.({ block: "start" });
+  });
   journal = () =>
-    "<p>Carry one material between worlds. Use the center crystal to change it. Return through the same portals to install your work. The last portal opens after you build the cradle.</p>" +
+    "<p>Enter the named miniature. Roll to the gold gate to earn the material. Jump gaps with Space. Press Q to shrink through blue arches or grow to break red walls. Hold Shift to brake. Backspace leaves a course. The crystal lets you resume it. Take each finished piece to the observatory. The last portal opens after you build the cradle.</p>" +
+    glassNotes() +
     album(
       "Winter garden",
       seedTours.map(([name, , line], i) =>
@@ -559,7 +587,15 @@ function glassworks(rooms, titles) {
     return a;
   });
   return {
+    next() {
+      return garden.active ? null : recipes[n]?.[4][step];
+    },
     enter: garden.enter,
+    arrived(stage) {
+      current = stage;
+      lock = false;
+      beginRun();
+    },
     allowed: (q) => {
       if (q.to === 4 && n < 4) {
         tell("Build the cradle first");
@@ -576,13 +612,21 @@ function glassworks(rooms, titles) {
         a.visible = i < n;
         a.rotation.y = time;
       });
+      const visit = stage > 0 && stage !== target;
+      const entry = visit
+        ? "Practice " + crossingsGlass[localCourse(stage)][0]
+        : step === 3
+          ? text()
+          : "Enter course";
       globes.forEach(({ pedestal, t }, i) => {
         pedestal.rotation.y = time;
-        pedestal.visible = t.enabled = i === stage && i === target && !lock;
-        t.el.textContent = text();
+        pedestal.visible = t.enabled =
+          i === stage && (visit || i === target) && !lock;
+        t.el.textContent = entry;
       });
-      button.hidden = lock || !r || current !== target;
-      button.textContent = text();
+      replay.hidden = lock || garden.active;
+      button.hidden = lock || (!visit && current !== target);
+      button.textContent = entry;
       goal(
         !r
           ? "The sun is home. Every world is open."

@@ -30,6 +30,10 @@
   ]) {
     tap(portal);
     tick(1.6);
+    if (marble) {
+      marble.leave(false);
+      tick();
+    }
     tap(task);
     tick();
   }

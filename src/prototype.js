@@ -1022,8 +1022,16 @@ function worlds() {
   let sunGem = gem(rooms[0], 0, 4, -6);
   action("Return", back);
   const railway = clockRail(rooms);
+  const play = tool("Play", () => {
+    let q = portals.find((a) => a.from === stage && a.to === workshop.next());
+    if (q) enter(q);
+  });
   p.set(0, 2.65, 6.2);
   update = (dt) => {
+    if (marble) {
+      marble.update(dt);
+      return;
+    }
     sky.material.uniforms.high.value.set(hues[stage]);
     sky.material.uniforms.low.value.set(lows[stage]);
     scene.fog.color.set(lows[stage]);
@@ -1042,6 +1050,11 @@ function worlds() {
     btn.hidden = path.length === 0 || !!anim;
     btn.textContent = "↑ Return to " + titles[path.at(-1)];
     unlocks = workshop.tick(dt, stage, path, anim);
+    const route = portals.find(
+      (a) => a.from === stage && a.to === workshop.next(),
+    );
+    play.hidden = !!anim || !route;
+    if (route) play.textContent = "Enter " + titles[route.to];
     districts(elapsed);
     if (railway(dt, stage, anim)) {
       for (const tag of tags) tag.enabled = false;
@@ -1069,6 +1082,7 @@ function worlds() {
         yaw = pitch = 0;
         veil = 1;
         note(24);
+        workshop.arrived(stage);
       }
     }
   };

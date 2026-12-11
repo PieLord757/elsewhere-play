@@ -8,6 +8,7 @@ require("esbuild").buildSync({
       "coast.js",
       "encounters.js",
       "landscape.js",
+      "marble.js",
       "scenes.js",
       "story.js",
       "valley.js",
@@ -75,7 +76,7 @@ for (let [i, n] of [
     "Scroll through 9,000 years and recover three lost relics in a changing valley.",
     "Click a planet to fall into its gravity. Can you walk on all five worlds?",
     "Start human. Inhabit wild animals and follow your missing sister through the valley.",
-    "Enter a world inside a world. Bring a star back to the observatory.",
+    "Roll through miniature worlds, change size and rebuild the sun.",
     "Fly across the drowned coast, hear the dead and bring your brother home.",
   ][i];
   let root = "https://sathwik.com/elsewhere-play/";
@@ -85,6 +86,6 @@ for (let [i, n] of [
       "<style>",
       `<meta property="og:type" content="website"><meta property="og:title" content="${title}"><meta property="og:description" content="${desc}"><meta name="description" content="${desc}"><meta property="og:image" content="${image}"><meta property="og:url" content="${root + (n ? n + "/" : "")}"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:image" content="${image}"><meta name="twitter:title" content="${title}"><meta name="twitter:description" content="${desc}"><style>`,
     )
-    .replace('game.js"', 'game.js?v=27"');
+    .replace('game.js"', 'game.js?v=28"');
   fs.writeFileSync(path + "index.html", html);
 }

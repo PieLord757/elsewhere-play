@@ -8,6 +8,7 @@ if (typeof window !== "undefined") {
   });
 }
 function start(i) {
+  if (marble) marble.leave(false, true);
   localClock.flush();
   lastActivity = -Infinity;
   canvas.style.cursor = "";
@@ -66,7 +67,7 @@ function start(i) {
     "WASD to explore    Drag to look    Scroll to change time",
     "WASD to walk    Drag to look    Click to fall",
     "WASD move    Drag to look    Click wildlife    Space ability",
-    "WASD to walk    Drag to look    Click a miniature to enter    Backspace to return",
+    "WASD to move    Click a miniature to enter    Space jumps    Q changes size    Shift brakes    Backspace returns",
     "WASD to move    Drag to look    Space to rewind",
   ][i];
   if (onCoast())
@@ -165,7 +166,11 @@ onkeydown = (e) => {
     e.preventDefault();
     return;
   }
-  if (e.code === "KeyX" && !document.body.classList.contains("listening")) {
+  if (
+    e.code === "KeyX" &&
+    !marble &&
+    !document.body.classList.contains("listening")
+  ) {
     openAtlas();
     return;
   }
@@ -180,6 +185,19 @@ onkeydown = (e) => {
   if (document.body.classList.contains("conversation")) return;
   keys[e.code] = true;
   if (e.repeat) return;
+  if (marble) {
+    if (e.code === "Space") {
+      e.preventDefault();
+      marble.jump();
+    }
+    if (e.code === "KeyQ") marble.change();
+    if (e.code === "KeyR") marble.retry();
+    if (e.key === "Backspace") {
+      e.preventDefault();
+      marble.leave(false);
+    }
+    return;
+  }
   if (document.body.classList.contains("listening")) {
     if (e.code === "Space") {
       e.preventDefault();
@@ -310,14 +328,14 @@ function frame(now) {
     !document.body.classList.contains("switching") &&
     !document.hidden
   ) {
-    steer(dt);
+    if (!marble) steer(dt);
     elapsed += dt;
     update(dt);
   }
   sky.position.copy(cam.position);
   sky.material.uniforms.time.value = time;
   cam.updateMatrixWorld();
-  if (!film && $("#book").hidden) showTargets();
+  if (!film && !marble && $("#book").hidden) showTargets();
   toastTime -= dt;
   $("#toast").style.opacity = toastTime > 0 ? 1 : 0;
   veil = max(0, veil - dt * 1.6);

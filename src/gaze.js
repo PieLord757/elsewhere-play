@@ -82,6 +82,7 @@ if (typeof window !== "undefined") {
   });
 }
 function turn(dx, dy) {
+  if (marble) return;
   if (
     shifting ||
     film ||
@@ -212,6 +213,7 @@ function showTargets() {
   return hover;
 }
 function chooseAt(e) {
+  if (marble) return;
   if (shifting || film || !$("#book").hidden) return;
   if (!locked && !edgeLook) pointer = { x: e.clientX, y: e.clientY };
   let hover = showTargets();

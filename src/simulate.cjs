@@ -6,6 +6,7 @@ let source = [
   "coast",
   "encounters",
   "landscape",
+  "marble",
   "scenes",
   "story",
   "valley",
@@ -45,12 +46,14 @@ const result = require("esbuild").buildSync({
     contents:
       mock +
       source +
+      read("marble.test.js") +
       read("progression.test.js") +
       read("branches.test.js") +
       read("skies.test.js") +
       read("scenes.test.js") +
       read("coast.test.js") +
       read("encounters.test.js") +
+      read("marble.paths.test.js") +
       (process.argv.includes("--full")
         ? read("stress.test.js")
         : read("expeditions.test.js")),

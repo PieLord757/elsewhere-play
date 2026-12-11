@@ -213,6 +213,7 @@ function showBook() {
     $("#mission").textContent +
     "</p></div>" +
     (journal?.() || "");
+  if (mode === 3 && !expedition && !skyChapter && !marble) courseList();
 }
 $("#journal").onclick = showBook;
 $("#close").onclick = showBook;

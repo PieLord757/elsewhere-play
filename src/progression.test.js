@@ -137,7 +137,8 @@ for (let path of [
     }
     tap(["", "rain", "glass", "ember", "star nursery"][i]);
     tick(1.5);
-    tools()[0].onclick();
+    if (!marble) tools()[0].onclick();
+    driveCourse();
     tick(0.1);
   }
   while (!btn.hidden) {
@@ -148,7 +149,7 @@ for (let path of [
   tick(0.1);
 }
 check("Worlds", book.step === 5);
-chambersMode=true;
+chambersMode = true;
 start(4);
 tick();
 for (let l = 0; l < 6; l++) {
