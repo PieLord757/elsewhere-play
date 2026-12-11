@@ -282,6 +282,16 @@ gl_FragColor=vec4(c,1.);
   sky.castShadow = false;
   sky.receiveShadow = false;
 }
+function glimmers(mat) {
+  mat.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace(
+      "#include <color_fragment>",
+      "#include <color_fragment>\n diffuseColor.a *= 1.-smoothstep(.06,.5,length(gl_PointCoord-.5));",
+    );
+  };
+  mat.depthWrite = false;
+  return mat;
+}
 function mote(count = 1200, color = 0xffedab, size = 0.082) {
   let g = new T.BufferGeometry(),
     arr = [];
@@ -289,7 +299,14 @@ function mote(count = 1200, color = 0xffedab, size = 0.082) {
   g.setAttribute("position", new T.Float32BufferAttribute(arr, 3));
   let a = new T.Points(
     g,
-    new T.PointsMaterial({ size, color, transparent: true, opacity: 0.83 }),
+    glimmers(
+      new T.PointsMaterial({
+        size: size * 1.32,
+        color,
+        transparent: true,
+        opacity: 0.83,
+      }),
+    ),
   );
   scene.add(a);
   return a;
@@ -956,6 +973,7 @@ function worlds() {
       tell("Return one level to make room");
       return;
     }
+    workshop.enter(q.to);
     anim = { q, t: 0, from: cam.position.clone() };
     note(16);
   }
@@ -1022,9 +1040,12 @@ function echo() {
     limit = [20, 19, 18, 16, 15, 14][level];
   journal = () =>
     "<p>Click a seal to walk there. Rewind while standing on it. A replay holds the last position you recorded. In a numbered room, record the seals in order. Your body must be free to exit.</p>" +
+    "<p>Open a gate to start a spirit rescue. Collect three pink lights before time runs out. You have saved " +
+    (book.rescued?.length || 0) +
+    " of 6 spirits.</p>" +
     album(
       "Six chambers",
-      chambers.map((q, i) => q[0] + (i < (book.step || 0) ? " — " + q[1] : "")),
+      chambers.map((q, i) => q[0] + (i < (book.step || 0) ? ". " + q[1] : "")),
       (i) => i < (book.step || 0),
     );
 
@@ -1181,7 +1202,12 @@ function echo() {
     ring(a, 0, 2.33, 0, 0.43, 0x96faff).rotation.x = PI / 2;
     return a;
   }
+  const souls = bellSouls(level, (point) => {
+    walkingOut = false;
+    destination = point;
+  });
   function reset() {
+    souls.reset();
     walkingOut = false;
     timer = 0;
     trail = [];
@@ -1232,11 +1258,12 @@ function echo() {
     tell("Echo " + records.length + " awakens");
   }
   reset();
-  action("Rewind  ·  Space", rewind);
+  action("Rewind", rewind);
   if (won) {
+    souls.tick(false, true);
     look(p);
     goal("Your brother is free.");
-    meter("6 / 6");
+    meter("6 of 6");
     btn.textContent = "Play again";
     route.hidden = undo.hidden = true;
     door.position.y = 10;
@@ -1327,15 +1354,15 @@ function echo() {
     look(p);
     meter(
       max(0, limit - timer).toFixed(1) +
-        " s   ·   " +
+        " s    " +
         active +
-        " / " +
+        " of " +
         count +
-        " seals   ·   " +
+        " seals    " +
         records.length +
         " echoes",
     );
-    info("Chamber " + (level + 1) + " / 6   ·   " + chapter[0]);
+    info("Chamber " + (level + 1) + " of 6    " + chapter[0]);
     route.textContent = records.length === count ? "Enter gate" : "Next seal";
     undo.hidden = !records.length;
     goal(
@@ -1350,11 +1377,20 @@ function echo() {
                 : "Stand on a seal and rewind. ") +
               (level ? "Dodge the sweeping beams." : ""),
     );
+    souls.tick(open, won);
     if (p.z < -11 && abs(p.x) < 3) {
+      souls.tick(false, true);
       won = true;
       book.step = level + 1;
       save();
-      shot(chapter[0], chapter[1], treasure.position.clone(), 5);
+      shot(
+        chapter[0],
+        level === 5 && book.rescued?.length === 6
+          ? "Seven shadows stretch across the pier. Your brother steps aboard last. No one is left behind."
+          : chapter[1],
+        treasure.position.clone(),
+        5,
+      );
       goal(
         level === 5
           ? "Your brother is free."

@@ -7,6 +7,10 @@ let source = [
   "campaigns",
   "cinema",
   "voyages",
+  "gaze",
+  "spirit",
+  "hearth",
+  "branches",
   "controls",
 ]
   .map((x) => read(x + ".js"))
@@ -35,6 +39,7 @@ const result = require("esbuild").buildSync({
       mock +
       source +
       read("progression.test.js") +
+      read("branches.test.js") +
       (process.argv.includes("--full")
         ? read("stress.test.js")
         : read("expeditions.test.js")),

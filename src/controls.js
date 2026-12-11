@@ -8,6 +8,17 @@ if (typeof window !== "undefined") {
   });
 }
 function start(i) {
+  canvas.style.cursor = "";
+  stopLook();
+  setShift(false);
+  setOptions(false);
+  zoom = zoomTarget = 1;
+  pointer = null;
+  document.body.classList.toggle("wild", i === 2);
+  $("#hint").textContent = "";
+  document.body.classList.remove("listening");
+  $("#tuner").hidden = true;
+  holdingRadio = false;
   storyStart(i);
   document.body.classList.toggle("board", !!expedition && i !== 2);
   document.body.classList.toggle("helm", !!expedition && i === 1);
@@ -42,15 +53,22 @@ function start(i) {
     .querySelectorAll("nav button")
     .forEach((b, j) => b.classList.toggle("on", j === i));
   $("h1").textContent = names[i];
-  $("#chapter").textContent = "Elsewhere   /   0" + (i + 1) + "   —   05";
+  $("#chapter").textContent = intros[i][0];
   $("#keys").textContent = [
-    "WASD to explore   ·   Drag to look   ·   Scroll to change time",
-    "WASD to walk   ·   Drag to look   ·   Click to fall",
-    "WASD move   ·   Drag to look   ·   Click wildlife   ·   Space ability   ·   J journal",
-    "Drag to look   ·   Click a miniature to enter   ·   Backspace to return",
-    "WASD to move   ·   Drag to look   ·   Space to rewind",
+    "WASD to explore    Drag to look    Scroll to change time",
+    "WASD to walk    Drag to look    Click to fall",
+    "WASD move    Drag to look    Click wildlife    Space ability",
+    "Drag to look    Click a miniature to enter    Backspace to return",
+    "WASD to move    Drag to look    Space to rewind",
   ][i];
   launchStory(i);
+  $("#keys").textContent =
+    $("#keys").textContent.replace(/ {3,}/g, "\n") +
+    "\nJ   Journal\nX   Expeditions";
+  if (i === 2)
+    $("#keys").textContent +=
+      "\nE   Inhabit the highlighted animal\nWheel   Zoom\nH   Return to human form\nF   Face the trail\nShift   Sprint" +
+      (expedition ? "\nC   Call herd" : "\nT   Lost towns");
   atmosphere();
   update(0);
   missionIntro();
@@ -97,18 +115,45 @@ onkeydown = (e) => {
     }
     return;
   }
-  if (e.code === "KeyX") {
+  if (e.code === "Escape" && (locked || edgeLook)) {
+    stopLook();
+    return;
+  }
+  if (e.code === "Escape" && !$("#options").hidden) {
+    setOptions(false);
+    return;
+  }
+  if (e.repeat && ["KeyX", "KeyJ", "Escape", "Space"].includes(e.code)) {
+    e.preventDefault();
+    return;
+  }
+  if (e.code === "KeyX" && !document.body.classList.contains("listening")) {
     openAtlas();
     return;
   }
   if (e.code === "KeyJ" || e.code === "Escape") {
     if (e.code === "KeyJ" || !$("#book").hidden) showBook();
-    else document.body.classList.toggle("switching");
+    else if (document.body.classList.contains("switching"))
+      document.body.classList.remove("switching");
+    else setOptions(true);
     return;
   }
   if (!$("#book").hidden) return;
   keys[e.code] = true;
   if (e.repeat) return;
+  if (document.body.classList.contains("listening")) {
+    if (e.code === "Space") {
+      e.preventDefault();
+      act?.();
+    } else extraKey?.(e.code);
+    return;
+  }
+  if (e.code === "KeyL") return freeLook();
+  if (e.code === "KeyE" && !isBoardView() && !shifting) {
+    const hover = showTargets();
+    (hover || selected)?.fn();
+    return;
+  }
   extraKey?.(e.code);
   if (e.code === "Space") {
     e.preventDefault();
@@ -128,25 +173,61 @@ onkeyup = (e) => (keys[e.code] = false);
 onblur = () => {
   Object.keys(keys).forEach((k) => (keys[k] = false));
   joy = [0, 0];
+  holdingRadio = false;
   drag = null;
+  stopLook();
 };
+canvas.oncontextmenu = (e) => e.preventDefault();
 canvas.onpointerdown = (e) => {
-  if (film) return;
+  if (film || shifting) return;
+  if (locked || edgeLook) {
+    if (e.button === 0) chooseAt(e);
+    else if (e.button === 2) stopLook();
+    return;
+  }
   canvas.setPointerCapture(e.pointerId);
-  drag = [e.clientX, e.clientY, yaw, pitch];
+  drag = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: false };
 };
 canvas.onpointermove = (e) => {
-  if (!drag) return;
-  yaw = drag[2] - (e.clientX - drag[0]) * 0.005;
-  pitch = clamp(drag[3] - (e.clientY - drag[1]) * 0.004, -1.42, 1.42);
+  if (edgeLook) {
+    edgeX = (e.clientX * 2) / innerWidth - 1;
+    edgeY = (e.clientY * 2) / innerHeight - 1;
+    return;
+  }
+  if (locked) {
+    turn(e.movementX, e.movementY);
+    return;
+  }
+  if (e.pointerType === "mouse") pointer = { x: e.clientX, y: e.clientY };
+  if (!drag || drag.id !== e.pointerId) return;
+  let dx = e.clientX - drag.x,
+    dy = e.clientY - drag.y;
+  if (!drag.moved && Math.hypot(dx, dy) < 5) return;
+  drag.moved = true;
+  turn(dx, dy);
+  drag.x = e.clientX;
+  drag.y = e.clientY;
+};
+canvas.onpointerleave = () => {
+  pointer = null;
+  edgeX = edgeY = 0;
 };
 canvas.onpointerup = (e) => {
-  if (drag && Math.hypot(e.clientX - drag[0], e.clientY - drag[1]) < 6) pick(e);
+  if (locked || drag?.id !== e.pointerId) return;
+  const click = !drag.moved && e.button === 0;
   drag = null;
+  if (click) chooseAt(e);
 };
 canvas.onpointercancel = () => (drag = null);
 onwheel = (e) => {
-  if (mode === 0 && !film && !expedition && $("#book").hidden)
+  if (film || !$("#book").hidden || shifting) return;
+  if (mode === 2)
+    zoomTarget = clamp(
+      zoomTarget * Math.exp(clamp(e.deltaY, -150, 150) * 0.0015),
+      0.62,
+      2.6,
+    );
+  if (mode === 0 && !expedition)
     slider.value = clamp(+slider.value + e.deltaY * 0.7, 0, 1000);
 };
 let pad = $("#pad");
@@ -170,30 +251,14 @@ function frame(now) {
   wind.value = time;
   if (film) direct(dt);
   else if ($("#book").hidden) {
+    steer(dt);
     elapsed += dt;
     update(dt);
   }
   sky.position.copy(cam.position);
   sky.material.uniforms.time.value = time;
   cam.updateMatrixWorld();
-  let dir = cam.getWorldDirection(V());
-  for (let a of tags) {
-    let v = a.obj.getWorldPosition(V()),
-      rel = v.clone().sub(cam.position),
-      show =
-        a.enabled &&
-        a.obj.visible &&
-        rel.dot(dir) > 0 &&
-        rel.length() < a.range;
-    v.y += a.dy;
-    v.project(cam);
-    a.el.hidden = !show || abs(v.x) > 0.99 || abs(v.y) > 0.92;
-    if (!a.el.hidden) {
-      a.el.style.left =
-        clamp(50 + 50 * v.x, 5000 / innerWidth, 100 - 5000 / innerWidth) + "%";
-      a.el.style.top = 50 - 50 * v.y + "%";
-    }
-  }
+  showTargets();
   toastTime -= dt;
   $("#toast").style.opacity = toastTime > 0 ? 1 : 0;
   veil = max(0, veil - dt * 1.6);

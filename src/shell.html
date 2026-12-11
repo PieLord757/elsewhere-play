@@ -1,4 +1,4 @@
-<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no"><title>Elsewhere • Five playable worlds</title>
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no"><title>Elsewhere    Five playable worlds</title>
 <style>
 @font-face{font-family:Display;src:url(data:font/ttf;base64,FONTDATA)}
 [hidden]{display:none!important}*{box-sizing:border-box}body{margin:0;overflow:hidden;background:#132936;color:ivory;font:15px system-ui;user-select:none;touch-action:none}canvas{position:fixed;inset:0;cursor:grab}canvas:active{cursor:grabbing}
@@ -10,7 +10,7 @@ nav{position:fixed;bottom:3%;left:50%;transform:translateX(-50%);display:flex;bo
 #pad{display:none}#veil{position:fixed;inset:0;pointer-events:none;background:#ffefca;opacity:0}
 @media(max-width:900px){nav button{font-size:9px;padding:10px 8px;letter-spacing:.4px}nav b{display:none}#keys{font-size:11px}#mission{max-width:60vw;font-size:13px}aside{padding:4px}aside button{font-size:9px;padding:4px}#dashboard{bottom:13%}}
 @media(pointer:coarse){#pad{display:block;position:fixed;left:3%;bottom:25%;border:1px solid #fff8;border-radius:100%;width:74px;height:74px;background:#18213360}#pad:after{content:"✥";font-size:32px;line-height:72px;display:block;text-align:center}#keys{display:none}}
-@media(max-width:510px){nav{width:96%;white-space:normal}nav button{flex:1;padding:6px 2px}#meter{font-size:10px}input{width:75vw}#toast{font-size:17px}#chapter{letter-spacing:1px}#mission{max-width:87vw}#tags button{padding:5px 8px;letter-spacing:1px;font-size:9px}#action{font-size:11px}#pad{width:58px;height:58px;bottom:20%}#pad:after{line-height:58px}h1{font-size:25px}small{font-size:8px}#dashboard{bottom:14%}}
+@media(max-width:510px){nav{width:96%;white-space:normal}nav button{flex:1;padding:6px 2px}#meter{font-size:10px}input{width:75vw}#toast{font-size:17px}#chapter{letter-spacing:1px}#mission{max-width:87vw}#action{font-size:11px}#pad{width:58px;height:58px;bottom:20%}#pad:after{line-height:58px}h1{font-size:25px}small{font-size:8px}#dashboard{bottom:14%}}
 </style>
 <style>
 nav{display:none;z-index:9}.switching nav{display:flex}.switching #dashboard{bottom:calc(4% + 78px)}
@@ -39,8 +39,82 @@ h1{font-size:clamp(24px,2.7vw,44px)}#status{margin-top:8px;letter-spacing:1px;co
 @media(max-width:720px){.board #dashboard{bottom:8%}.board #keys{display:none}.board header{pointer-events:none}.board #mission{font-size:12px}#trips{padding:4px 6px}.board #action{font-size:10px;padding:7px 10px}.board #tools{max-width:98vw}.board #tools button{font-size:8px;letter-spacing:.45px}.board h1{font-size:22px}.board #meter{font-size:10px}}
 @media(max-height:560px){#chapter,#keys{display:none}header{top:2%}h1{font-size:19px}#mission{font-size:12px;max-width:27vw}#status{font-size:10px}aside{top:2%;right:2%;bottom:auto;transform:none}#dashboard{bottom:2%}.board #dashboard{left:auto;right:1%;max-width:23%;bottom:5%}.board #tools{flex-wrap:wrap}.board #tools button{font-size:8px;letter-spacing:.5px}input{max-width:100%}#meter{font-size:11px}}
 </style>
-<canvas></canvas><div id="film"></div><header><small id="chapter"></small><h1></h1><div id="mission"></div><div id="status"></div></header><div id="tags"></div><aside><button id="trips">Expeditions</button><button id="quality">FX on</button><button id="choose">Games</button><button id="journal">Journal</button><button id="sound">Sound off</button><button id="reset">↻ Retry</button></aside><div id="toast"></div><div id="pad"></div>
-<div id="dashboard"><div id="meter"></div><input type="range" min="0" max="1000" value="330" aria-label="Time"><button id="action"></button><div id="tools"></div><div id="keys"></div></div><nav></nav><div id="veil"></div>
+<style>
+body{color:#fff9e9}#film{background:linear-gradient(150deg,#0815208c,transparent 30%),linear-gradient(0deg,#08111fa8,transparent 22%,transparent 83%,#101d314f)}
+header,aside,button,#dashboard,.tag{text-shadow:0 1px 4px #08131e,0 1px 12px #08131eab}
+#chapter,#status,#keys,#meter,#tools{white-space:pre-wrap}
+#chapter{letter-spacing:2px;font-size:10px;color:#ffe5aa}
+h1{font-size:clamp(21px,2vw,34px);letter-spacing:1px}
+aside,#trips,#tools button,#action,.tag,nav,nav button,#book article,#book button,.utility{border:none;border-radius:0;background:transparent;backdrop-filter:none}
+aside{padding:0;display:flex;gap:14px;align-items:center}
+aside button,#trips,#action,#tools button,.tag,#menu{font:500 14px/1.4 system-ui;letter-spacing:.2px;text-transform:none;padding:7px 6px}
+#menu:before{content:"☰";margin-right:8px}
+#options,nav{position:absolute;display:grid;text-align:left;right:0;top:100%;min-width:164px;padding:10px;background:#0b1826ed;box-shadow:0 9px 40px #02050c30}
+#options button{text-align:left;padding:9px 14px}
+nav{display:none;position:fixed;left:50%;top:50%;right:auto;bottom:auto;transform:translate(-50%,-50%);width:min(320px,95vw)}
+.switching nav{display:grid}nav button{text-align:left}nav .on,#entries button.active,#entries button:hover{text-shadow:none}
+#book article{background:#0f1d29}#book button{padding:10px;color:#ffe4aa}#atlasGrid button{border-top:1px solid #ffe9c045}#book #keys{display:block;white-space:pre-line}#manual input{margin:12px 0;width:80%}
+#meter{font:500 14px/1.5 system-ui;text-transform:none;letter-spacing:.4px;margin-bottom:2px;color:#ffeac1}
+#action{font-weight:650;font-size:16px;color:#ffdf9d;margin:0}#action:before,.wild #tools button:before{font:600 11px system-ui;letter-spacing:.5px;margin-right:8px;color:#ffdfa4;text-transform:uppercase}
+#action:before{content:"Space"}.wild #tools button:before{content:attr(data-key)}
+#tools{gap:12px;flex-wrap:wrap}#tools button:hover,#action:hover,.board #tools button:hover{color:#ffdc96;background:none;text-decoration:underline;text-underline-offset:5px}
+.tag{font:600 13px system-ui;color:#fff7dc;padding:9px 15px}.tag:after{top:97%;width:5px;height:5px;border:0;background:#ffde95}
+#sight{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);pointer-events:none;width:4px;height:4px;background:white;box-shadow:0 0 4px black;border-radius:100%}
+#sight.ready{width:14px;height:14px;background:none;border:2px solid #ffe194;box-shadow:0 0 12px #ffb23b}
+.movie #sight,.shifting #sight,.shifting #dashboard,.shifting #tags,.shifting header,.shifting aside{visibility:hidden}
+#dashboard,header,aside{transition:opacity .25s}
+.wild #hint{font:13px system-ui;letter-spacing:.25px;margin-top:4px;color:#fff9ed}
+@media(min-width:850px) and (min-height:560px){
+.wild #dashboard{display:grid;grid-template-columns:1fr auto;align-items:end;text-align:left;padding:0 4%;gap:2px}
+.wild #meter,.wild #hint{margin:0;grid-column:1;max-width:46vw}
+.wild #tools{grid-column:2;grid-row:2;margin:0 0 -7px auto}
+.wild #action{grid-column:2;grid-row:1;justify-self:end}
+}
+@media(max-width:849px){aside{top:2%;right:3%;bottom:auto;transform:none;gap:6px}#options{right:0;top:100%}#chapter{display:none}#mission{margin-top:10px;max-width:80vw;font-size:13px}#menu,#trips,#tools button,#action,.tag{font-size:12px;padding:6px 4px}#tools{gap:5px}#meter{font-size:12px}#dashboard,.board #dashboard{bottom:2%}#pad{bottom:28%}.wild #hint{font-size:11px}}
+@media(pointer:coarse){.wild #tools button:before,#action:before{display:none}#tags .tag:not(.point){font-size:12px;padding:9px}#cameraSettings{display:none}}
+@media(max-height:560px){#mission{max-width:42vw}#hint{display:none}}
+</style>
+<style>
+.wild .tag.point{font-size:0;padding:13px;transform:translate(-50%,0)}.wild .tag.point:after{top:10px;left:10px;background:#fff5d9;box-shadow:0 1px 5px #041420}
+.wild .tag.focused{color:#ffedaf}.wild .tag.focused:after{width:7px;height:7px}
+#manual #keys{white-space:pre-line}#manual[hidden]{display:none}
+</style>
+<style>
+.listening #action,.listening #tools button:not(.song),.listening #hint,.listening #sight,.listening .tag:not(.bell),.listening #pad{display:none!important}
+.listening .tag.bell{padding:12px;font-size:15px;transform:translate(-50%,0);color:white}
+.listening .tag.bell:after{display:none}.listening #meter{letter-spacing:3px}
+.wild #hint{white-space:pre-wrap}
+</style>
+<style>
+#tuner{position:relative;width:min(76vw,370px);height:46px;transform:translateX(-50%);pointer-events:auto;cursor:pointer;overflow:hidden;background:linear-gradient(transparent 46%,#fff9 46%,#fff9 53%,transparent 53%)}
+#band,#needle{position:absolute;top:10%;height:80%;background:#68e4bc80;border-inline:1px solid #afffea}
+#needle{width:4px;box-shadow:0 0 9px white;transform:translateX(-50%)}
+</style>
+<style>
+#book #close{z-index:2;background:#0f1d29}
+#book #entries button.active,#book #entries button:hover{color:#16222c;background:#ffe3a5}
+#options,aside{z-index:8}
+#options button:hover{color:#ffda91}
+#dashboard #tools{max-width:96vw}
+@media(max-width:520px){
+header{width:92vw}h1,.board h1{font-size:17px;letter-spacing:0;max-width:48vw}
+#mission{max-width:91vw;font-size:12px}
+#tools button,#action{min-height:35px}
+#tools{gap:2px 8px}#tools button{font-size:11px}
+#atlasGrid button{letter-spacing:0;padding:9px 3px}
+#book #entries .row button{font-size:10px;letter-spacing:0;padding:10px 6px}
+}
+</style>
+<style>
+@media(max-width:720px){
+.wild #tags .point{padding:10px;font-size:0}
+.wild #tags .point:after{top:7px;left:7px}
+.wild #tags .focused{text-shadow:0 0 5px #000,0 1px 3px #000}
+#tools button,#action{padding-inline:7px}
+}
+</style>
+<canvas></canvas><div id="film"></div><header><small id="chapter"></small><h1></h1><div id="mission"></div><div id="status"></div></header><div id="tags"></div><div id="sight" hidden></div><aside><button id="trips">Expeditions</button><button id="menu" aria-expanded="false">Menu</button><section id="options" hidden><button id="guide">Controls</button><button id="quality">FX on</button><button id="choose">Games</button><button id="journal">Journal</button><button id="sound">Sound off</button><button id="reset">↻ Retry</button></section></aside><div id="toast"></div><div id="pad"></div>
+<div id="dashboard"><div id="tuner" hidden><div id="band"></div><div id="needle"></div></div><div id="meter"></div><div id="hint"></div><input type="range" min="0" max="1000" value="330" aria-label="Time"><button id="action"></button><div id="tools"></div></div><nav></nav><div id="veil"></div>
 <section id="movie"><button id="skip">Skip ›</button><section><div id="sceneName"></div><div id="subtitle"></div></section></section>
-<section id="book" hidden><article><button class="utility" id="close">Resume</button><div id="entries"></div><button id="replay">Replay opening</button> <button id="fresh">New story</button></article></section>
+<section id="book" hidden><article><button class="utility" id="close">Resume</button><div id="entries"></div><section id="manual" hidden><h3>Controls</h3><p id="keys"></p><div id="cameraSettings"><p>Drag to look around. Press L for free look. Press Escape to release the mouse. Aim at a target and press E or click.</p><label>Mouse sensitivity <input id="sensitivity" type="range" min="25" max="200" value="100"></label></div></section><button id="replay">Replay opening</button> <button id="fresh">New story</button></article></section>
 <script>GAMECODE</script></html>

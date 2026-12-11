@@ -117,9 +117,15 @@ for (let id = 0; id < 144; id++) {
     );
     for (let [x, z] of points) {
       p.set(x, 0, z);
-      herd.call();
-      for (let step = 0; step < 50; step++)
+      // The keyboard and the button now share the 11 second cooldown.
+      // Call as soon as it recharges and wait for the same prompt as the player.
+      for (let step = 0; step < 155; step++) {
+        herd.call();
         herd.tick(0.2, species, false, 0, 2, {});
+        if ($("#mission").textContent.startsWith("Use ")) break;
+      }
+      if (!$("#mission").textContent.startsWith("Use "))
+        throw Error("Herd failed to arrive " + [id, leg, x, z]);
       herd.tick(0.05, species, false, 1, 2, {});
       springsChecked++;
     }

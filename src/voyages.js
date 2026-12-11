@@ -187,7 +187,7 @@ function launchStory(i) {
     code: 1 + id * 37 + leg + mode * 100003,
   };
   run.random = seeded(run.code);
-  const prefix = run.name + "   /   " + (index + 1);
+  const prefix = run.name + "    Route " + (index + 1);
   $("#chapter").textContent = prefix;
   let title = stories[i];
   let won = false;
@@ -224,15 +224,15 @@ function launchStory(i) {
     meter(
       done
         ? "Expedition complete"
-        : roundState.leg + " / " + count + " complete",
+        : roundState.leg + " of " + count + " complete",
     );
     info(
       prefix +
-        "  ·  " +
+        "    " +
         stamp(roundState.seconds) +
-        "  ·  " +
+        "    " +
         roundState.errors +
-        " misses · " +
+        " misses    " +
         (roundState.assists || 0) +
         " assists",
     );
@@ -243,7 +243,7 @@ function launchStory(i) {
     });
     if (done) shot(run.name, title[2], null, 4.4);
   };
-  run.status = (text) => info(leg + 1 + " / " + count + "   ·   " + text);
+  run.status = (text) => info(leg + 1 + " of " + count + "    " + text);
   [irrigation, orbit, migration, prisms, labyrinth][i](run);
   const advanceWorld = update;
   update = (dt) => {
@@ -275,11 +275,11 @@ function launchStory(i) {
     (leg + 1) +
     " of " +
     count +
-    " · " +
+    "    " +
     stamp(roundState.seconds) +
-    " in this expedition · " +
+    " in this expedition    " +
     roundState.errors +
-    " misses · " +
+    " misses    " +
     (roundState.assists || 0) +
     " assists</p>" +
     (original?.() || "");
@@ -295,6 +295,7 @@ function openAtlas() {
   }
   showBook();
   $("#replay").hidden = $("#fresh").hidden = true;
+  $("#manual").hidden = true;
   let recent = journey.recent || 0;
   const list = Object.values(journey.runs);
   const completed = list.filter((r) => r.best != null).length;
@@ -302,15 +303,15 @@ function openAtlas() {
     $("#entries").innerHTML =
       "<small>" +
       names[mode] +
-      " / Expeditions</small><h2>" +
+      " expeditions</small><h2>" +
       stories[mode][0] +
       "</h2><p>" +
       stories[mode][1] +
       "</p><p>" +
       completed +
-      " / 144 finished · " +
+      " of 144 finished    " +
       list.filter((r) => r.clean).length +
-      " flawless · " +
+      " flawless    " +
       stamp(journey.active || 0) +
       ' active</p><div class="row" id="quick"></div><hr><div class="row" id="region"></div><div id="atlasGrid"></div><p>Choose any route. Each leg saves automatically when you finish it. Your story has a separate save.</p>';
     function insert(id, text, fn) {
@@ -336,16 +337,16 @@ function openAtlas() {
         () => changeRun(recent + 1),
       ).className = "active";
     insert("#region", "‹ Prev", () => draw((region + 11) % 12));
-    insert("#region", region + 1 + " · " + regions[mode][region], () => {});
+    insert("#region", region + 1 + "    " + regions[mode][region], () => {});
     insert("#region", "Next ›", () => draw((region + 1) % 12));
     for (let i = 0; i < 12; i++) {
       let id = region * 12 + i,
         data = journey.runs[id],
         length = 6 + Math.floor(i / 3) + Math.floor(region / 4);
       let label = data?.done
-        ? "Replay  ·  " + stamp(data.best)
+        ? "Replay    " + stamp(data.best)
         : data?.leg
-          ? "Resume · " + data.leg + "/" + length
+          ? "Resume    " + data.leg + " of " + length
           : length + " legs";
       let a = insert("#atlasGrid", "", () => changeRun(id + 1));
       a.innerHTML =
@@ -361,6 +362,7 @@ function openAtlas() {
 }
 $("#trips").onclick = openAtlas;
 $("#choose").onclick = () => {
+  setOptions(false);
   if (expedition) changeRun(0);
   else document.body.classList.toggle("switching");
 };
@@ -585,7 +587,7 @@ function irrigation(run) {
   journal = () =>
     "<p>Turn tiles to connect every channel to the crystal. Blue channels carry water. In later regions each era unlocks a different set of raised tiles. All three eras share one network.</p>";
   $("#keys").textContent =
-    "Click a tile to turn it clockwise   ·   Space undoes one turn";
+    "Click a tile to turn it clockwise    Space undoes one turn";
   function draw() {
     boardView(n * 2.88, 1.12);
     for (let [i, q] of pieces.entries()) {
@@ -606,8 +608,8 @@ function irrigation(run) {
         ? "Turn the aqueducts. Supply every tile with blue water."
         : "Turn raised tiles. Change era to reach the others.",
     );
-    run.status(watered + " / " + n * n + " irrigated");
-    meter(["Dawn", "Noon", "Dusk"][era] + "  ·  " + moves + " turns");
+    run.status(watered + " of " + n * n + " irrigated");
+    meter(["Dawn", "Noon", "Dusk"][era] + "    " + moves + " turns");
   }
   update = draw;
   draw();
@@ -740,7 +742,7 @@ function prisms(run) {
   });
   journal = () =>
     "<p>A click changes the selected globe and its neighbors in the indicated pattern. Turn every globe gold. The late puzzles add pink between blue and gold. The raised hint always has a route back to gold.</p>";
-  $("#keys").textContent = "Click to change a group   ·   Space to undo";
+  $("#keys").textContent = "Click to change a group    Space to undo";
   update = () => {
     boardView(n * 3.94, 1.1);
     let lit = 0;
@@ -756,12 +758,12 @@ function prisms(run) {
     goal(
       "Turn every globe gold. Each move affects a " + shape.toLowerCase() + ".",
     );
-    run.status(lit + " / " + values.length + " restored");
+    run.status(lit + " of " + values.length + " restored");
     meter(
       shape +
-        "   ·   " +
+        "    " +
         moves +
-        " turns   ·   " +
+        " turns    " +
         (base === 2 ? "Blue → gold" : "Blue → pink → gold"),
     );
   };
@@ -966,7 +968,7 @@ function orbit(run) {
   journal = () =>
     "<p>Set your heading and thrust to cross the gates from left to right. Dots preview the first part of your trajectory. Heavy worlds bend the route. Later routes dock at each ring. Set a new heading and speed before you leave. Navigator flies a valid route and counts as an assist.</p>";
   $("#keys").textContent =
-    "A / D heading   ·   W / S thrust   ·   Space launch or abort";
+    "A and D heading    W and S thrust    Space launch or abort";
   predict();
   update = (dt) => {
     boardView(24, 1.38);
@@ -1022,8 +1024,8 @@ function orbit(run) {
             gates.length +
             " rings. Avoid the planets.",
     );
-    run.status(gate + " / " + gates.length + " gates");
-    meter(Math.round(angle) + "°  ·  " + power.toFixed(1) + " thrust");
+    run.status(gate + " of " + gates.length + " gates");
+    meter(Math.round(angle) + "°    " + power.toFixed(1) + " thrust");
     btn.textContent = flying ? "Abort" : "Launch";
   };
 }
@@ -1199,7 +1201,7 @@ function labyrinth(run) {
   }
   extraKey = (k) => stride(["KeyW", "KeyD", "KeyS", "KeyA"].indexOf(k));
   $("#keys").textContent =
-    "Click a floor tile to walk   ·   WASD step   ·   Space rewind";
+    "Click a floor tile to walk    WASD step    Space rewind";
   tool("Freeze sentries", () => {
     if (watch.length) {
       run.hint();
@@ -1272,11 +1274,11 @@ function labyrinth(run) {
           : "Walk to each cyan seal and rewind." +
             (watch.length ? " Dodge red sentries." : ""),
     );
-    run.status(lit + " / " + marks.length + " seals");
+    run.status(lit + " of " + marks.length + " seals");
     meter(trajectoryText());
   };
   function trajectoryText() {
-    return trail.length - 1 + " steps  ·  " + echoes.length + " echoes";
+    return trail.length - 1 + " steps    " + echoes.length + " echoes";
   }
 }
 function migrationPlan(run) {
@@ -1353,7 +1355,7 @@ function caravan(run, floor, spawn, arch, flies, abilities) {
   function face() {
     let v = !joined ? guide.position : to;
     yaw = Math.atan2(p.x - v.x, p.z - v.z);
-    pitch = -0.13;
+    pitch = joined ? -0.13 : clamp(Math.atan2(v.y - p.y - 5, 11), -0.8, 0.5);
   }
   function attract() {
     let x = p.x + 2,
@@ -1365,19 +1367,20 @@ function caravan(run, floor, spawn, arch, flies, abilities) {
   face();
   groupies.forEach((a, i) => a.position.copy(p).add(V((i - 1) * 2, 0, 4)));
   let lead = tool("Face trail", face);
+  lead.dataset && (lead.dataset.key = "F");
   let whistle = tool("Call herd", () => {
     if (rest > 0) return;
     calling = 6;
     rest = 11;
     note(24);
   });
+  if (whistle.dataset) whistle.dataset.key = "C";
   journal = () =>
     "<p>Storms slow the herd. Whistle when they fall behind, then let your call recharge. In bird form, descend before using your ability. Inhabit the animal beneath the blue light. Cross the valley with all three young animals. Lost animals follow your whistle. Use your ability at each spring when all three have caught up. Shift sprints. F faces the spring.</p>";
   return {
     face,
-    call: () => {
-      calling = 6;
-    },
+    species,
+    call: () => whistle.onclick(),
     tick(dt, form, transfer, pulse, alt, returnBtn) {
       if (win) return;
       lead.hidden = false;
@@ -1386,7 +1389,6 @@ function caravan(run, floor, spawn, arch, flies, abilities) {
       if (!transfer && form === species && !joined) {
         joined = true;
         guide.visible = false;
-        face();
         tell("Three young follow your footsteps");
       }
       if (joined && form !== species) {
@@ -1464,20 +1466,20 @@ function caravan(run, floor, spawn, arch, flies, abilities) {
       run.status(
         "Spring " +
           (j + 1) +
-          " / " +
+          " of " +
           points.length +
-          "   ·   " +
+          "    " +
           headingTo(joined ? to : guide.position),
       );
       meter(
         wildlife[form] +
-          "   ·   " +
+          "    " +
           (joined
-            ? (wet ? "Storm   ·   " : "") +
+            ? (wet ? "Storm    " : "") +
               "Herd distance " +
               Math.ceil(far) +
               " m" +
-              (bird ? " · Height " + Math.ceil(alt) + " m" : "")
+              (bird ? "    Height " + Math.ceil(alt) + " m" : "")
             : "Seeking " + wildlife[species]),
       );
       if (ready && !high && (!jump || alt > 1.1) && pulse > 0.51 && !transfer) {

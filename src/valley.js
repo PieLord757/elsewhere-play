@@ -530,7 +530,8 @@ function soul(runInfo = null) {
     return b;
   }
   for (let q of quests)
-    if (q[0]) spawn(q[0], q[1] + (q[0] === 1 ? 0 : 8), q[2] + 3);
+    if (q[0])
+      spawn(q[0], q[0] === 1 ? 0 : q[1] + 8, q[0] === 1 ? -6 : q[2] + 3);
   for (let i = 0; i < 720; i++) spawn(1 + (i % 11), r(-966, 966), r(-966, 966));
   for (let [i, x, z] of [
     [2, 8, -16],
@@ -638,6 +639,7 @@ function soul(runInfo = null) {
       y = floor(x, z);
     let stone = gem(scene, x, y + 9, z, 0x8fffee);
     stone.scale.setScalar(3.5);
+    const windows = [];
     let mark = { stone, id: i };
     landmarks.push(mark);
     for (let j = 0; j < 9; j++) {
@@ -658,8 +660,23 @@ function soul(runInfo = null) {
         0,
         a,
       ]);
+      for (let face of [-1, 1]) {
+        const wx = cx + face * 2.53 * sin(a),
+          wz = cz + face * 2.53 * cos(a);
+        windows.push([wx, cy + 2, wz, 1.12, 1.57, 0.09, 0xffc259, 0, a]);
+        if (height > 8)
+          windows.push([wx, cy + 5, wz, 1.6, 1.2, 0.09, 0xffde95, 0, a]);
+      }
       islands.push([cx, cy + height + 1.5, cz, 4, 5, 4, 0x944831, 0, a]);
     }
+    mark.windows = batch(
+      scene,
+      cube,
+      windows,
+      false,
+      new T.MeshBasicMaterial(),
+    );
+    mark.windows.visible = false;
   }
   batch(scene, cube, houses);
   batch(scene, cone, islands);
@@ -741,7 +758,7 @@ function soul(runInfo = null) {
     veil = 0.25;
     tell(
       trailStep < 3
-        ? "Memory " + trailStep + " / 3"
+        ? "Memory " + trailStep + " of 3"
         : "Return to the golden circle",
     );
     align();
@@ -754,11 +771,23 @@ function soul(runInfo = null) {
   }
   let convoy = null;
   function align() {
+    pendingX = pendingY = 0;
     if (convoy) return convoy.face();
     let q = quests[stage];
     if (q) {
       arch.position.set(q[1], floor(q[1], q[2]), q[2]);
     } else arch.visible = false;
+    let animal = active.find((b) => b.id === q?.[0] && b.label.enabled);
+    if (!wandering && animal) {
+      let v = animal.model.position;
+      yaw = Math.atan2(p.x - v.x, p.z - v.z);
+      pitch = clamp(
+        Math.atan2(v.y - p.y - 1, Math.hypot(p.x - v.x, p.z - v.z)),
+        -0.72,
+        0.6,
+      );
+      return;
+    }
     let a =
       (wandering && nearestBeacon()) || trialGoal() || (q && arch.position);
     if (a) {
@@ -767,7 +796,10 @@ function soul(runInfo = null) {
     }
   }
   align();
-  if (!stage) yaw = 0;
+  if (!stage) {
+    yaw = 0;
+    pitch = -0.1;
+  }
   let detour = tool("Lost towns", () => {
       wandering = !wandering;
       align();
@@ -776,14 +808,28 @@ function soul(runInfo = null) {
       align();
       pitch = -0.14;
     }),
-    returnBtn = tool("Return human", () => inhabit(null));
+    returnBtn = tool("Return to human", () => inhabit(null));
+  if (lead.dataset) {
+    lead.dataset.key = "F";
+    returnBtn.dataset.key = "H";
+    detour.dataset.key = "T";
+  }
+  const choir = runInfo
+    ? null
+    : townChoir(landmarks, routes, namesOfRegions, floor, () => {
+        wandering = routes.size < 9;
+        align();
+      });
   function inhabit(b) {
+    if (choir?.active) return;
     if (
       transfer ||
       film ||
       (b && (!b.model || b.id === form || b.model.position.distanceTo(p) > 48))
     )
       return;
+    if (!b && !form) return;
+    setShift(true);
     transfer = {
       b,
       from: p.clone(),
@@ -796,6 +842,7 @@ function soul(runInfo = null) {
     pulse = 0;
   }
   function use() {
+    if (choir?.active) return choir.listen();
     if (transfer) return;
     pulse = 1;
     note(16);
@@ -818,29 +865,53 @@ function soul(runInfo = null) {
       stage++;
       book.step = stage;
       save();
-      shot(q[3], q[5], arch.position.clone().add(V(0, 3, 0)), 5.4, 9);
+      shot(
+        q[3],
+        stage === 12 && routes.size === 9
+          ? "She sings one note. Nine towns sing it back. By morning every window in the valley burns gold."
+          : q[5],
+        arch.position.clone().add(V(0, 3, 0)),
+        5.4,
+        9,
+      );
       align();
     } else if (!form) tell("Click a nearby animal to borrow its body.");
     else if (form === 1) tell("Follow the golden scent.");
   }
   action("Call home", use);
   extraKey = (k) => {
+    if (transfer) return;
+    if (k === "KeyQ") {
+      choir?.toggle();
+      return;
+    }
+    if (choir?.active) {
+      let n = ["KeyZ", "KeyX", "KeyC"].indexOf(k);
+      if (n >= 0) choir.play(n);
+      return;
+    }
+    if (k === "KeyT" && !runInfo) detour.onclick();
+    if (k === "KeyC" && convoy) convoy.call();
     if (k === "KeyH") inhabit(null);
     if (k === "KeyF") align();
   };
   journal = () =>
     "<p>Click a nearby animal or its name. Walk to the gold circle in the indicated form and use its ability. Hold Shift to sprint. Fly with W and steer by looking up or down. F faces the trail. H returns you to human form.</p>" +
     album(
-      "Field guide · " + seen.size + " / 11",
-      wildlife.slice(1).map((n, i) => n + " — " + abilities[i + 1]),
+      "Field guide    " + seen.size + " of 11",
+      wildlife.slice(1).map((n, i) => n + ". " + abilities[i + 1]),
       (i) => seen.has(i + 1),
     ) +
-    album("Lost towns · " + routes.size + " / 9", namesOfRegions, (i) =>
-      routes.has(i),
+    album(
+      "Lost towns    " + routes.size + " of 9",
+      namesOfRegions.map(
+        (n, i) => n + (routes.has(i) ? ". " + hearths[i][2] : ""),
+      ),
+      (i) => routes.has(i),
     ) +
     album(
       "The lost voice",
-      quests.map((q, i) => q[3] + (stage > i ? " — " + q[5] : "")),
+      quests.map((q, i) => q[3] + (stage > i ? ". " + q[5] : "")),
       (i) => i < stage,
     );
   let nextScan = 0;
@@ -852,15 +923,17 @@ function soul(runInfo = null) {
   sister.position.set(2, floor(2, 0), 0);
   let soulLight = new T.PointLight(0xffcd78, 0, 14);
   scene.add(soulLight);
-  const strands = Array.from({ length: 22 }, () =>
-    mesh(scene, ball, 0xfff4c1, 0, 0, 0, 0.064, 0.064, 0.064, true),
-  );
-
+  const bridge = spiritBridge(floor);
   if (runInfo) {
     lead.hidden = detour.hidden = true;
     convoy = caravan(runInfo, floor, spawn, arch, flies, abilities);
   }
   update = (dt) => {
+    if (choir?.active) {
+      choir.tick(dt);
+      return;
+    }
+    $("h1").textContent = "Soulshift";
     let t = elapsed,
       q = quests[stage],
       v = inputs(),
@@ -883,7 +956,7 @@ function soul(runInfo = null) {
     for (let b of active) {
       let a = b.model,
         phase = b.offset + t * (flies(b.id) ? 0.44 : 0.25),
-        s = b.id === 1 ? 2.4 : 5;
+        s = b.id === 1 ? 1.15 : 4;
       let x = b.x + cos(phase) * s,
         z = b.z + sin(phase) * s;
       a.position.set(
@@ -894,6 +967,7 @@ function soul(runInfo = null) {
       );
       a.rotation.y = PI - phase;
       a.tick(t + b.offset, true);
+      b.label.priority = b.id === (convoy?.species || q?.[0]);
       b.label.enabled =
         !transfer && b.id !== form && a.position.distanceTo(p) < 43;
     }
@@ -920,29 +994,8 @@ function soul(runInfo = null) {
     sway();
     cinders.position.copy(arch.position);
     cinders.rotation.y = 0.09 * t;
-    for (let town of landmarks) {
-      town.stone.visible = !runInfo && !routes.has(town.id);
-      if (!town.stone.visible) continue;
-      town.stone.rotation.y = t * 0.6;
-      if (
-        Math.hypot(p.x - town.stone.position.x, p.z - town.stone.position.z) <
-        12
-      ) {
-        routes.add(town.id);
-        book.routes = [...routes];
-        save();
-        shot(
-          namesOfRegions[town.id],
-          "A blue ember returns to the sky. " +
-            routes.size +
-            " of nine settlements remembered.",
-          town.stone.position.clone(),
-          4,
-          11,
-        );
-        if (routes.size === 9) wandering = false;
-      }
-    }
+    if (choir) choir.check();
+    else for (let site of landmarks) site.stone.visible = false;
     let distance = q ? Math.hypot(q[1] - p.x, q[2] - p.z) : 0;
     body.position.copy(p);
     body.rotation.y = yaw;
@@ -952,10 +1005,13 @@ function soul(runInfo = null) {
     else if (form === 11) body.scale.y = 1;
     let dir = V(0, 0, -1).applyEuler(new T.Euler(pitch, yaw, 0, "YXZ")),
       focus = p.clone().add(V(0, flies(form) ? 0.5 : 1.46, 0));
-    let camera = focus.clone().addScaledVector(dir, flies(form) ? -8 : -5.8);
+    let camera = focus
+      .clone()
+      .addScaledVector(dir, (flies(form) ? -8 : -5.8) * zoom);
+    camera.addScaledVector(V(cos(yaw), 0, -sin(yaw)), 0.98);
     camera.y = max(camera.y + 0.65, floor(camera.x, camera.z) + 1.1);
     cam.position.copy(camera);
-    cam.lookAt(focus.clone().addScaledVector(dir, 4));
+    cam.lookAt(focus.clone().addScaledVector(dir, 6));
     sister.visible = stage >= 11;
     if (sister.visible) {
       sister.tick(t, false);
@@ -967,30 +1023,13 @@ function soul(runInfo = null) {
     wisp.visible = !!transfer;
     soulLight.intensity = transfer ? 24 : form === 8 ? 14 : 0;
     soulLight.position.copy(focus);
-    strands.forEach((a, i) => {
-      a.visible = !!transfer;
-      if (!transfer) return;
-      let f = clamp(transfer.u - i * 0.014);
-      a.position.lerpVectors(transfer.from, transfer.to, smooth(0, 1, f));
-      a.position.y += 1 + sin(f * PI) * 2.4 + cos(t * 11 + i * 0.64) * 0.22;
-      a.position.x += sin(t * 11 + i * 0.64) * 0.31;
-    });
-
     if (transfer) {
       let a = transfer;
-      a.u = clamp(a.u + dt * 0.8);
-      let k = smooth(0, 1, a.u),
-        arc = sin(k * PI);
+      a.u = clamp(a.u + dt / 1.36);
       if (a.b) a.to.copy(a.b.model.position);
-      let point = a.from.clone().lerp(a.to, k);
-      point.y += 1 + arc * 2.4;
-      wisp.position.copy(point);
-      soulLight.position.copy(point);
-      wisp.scale.setScalar(0.13 + 0.33 * arc);
-      cam.position.add(a.to.clone().sub(a.from).multiplyScalar(k));
-      cam.position.y += arc * 2.6;
-      cam.lookAt(point.clone().addScaledVector(dir, 4));
-      if (k === 1) {
+      bridge(a, dir, wisp, soulLight, flies(a.b?.id));
+      if (a.u === 1) {
+        setShift(false);
         let id = a.b?.id || 0;
         replaceBody(id);
         p.copy(a.to);
@@ -1008,7 +1047,7 @@ function soul(runInfo = null) {
         transfer = null;
         note(31);
         body.position.copy(p);
-        tell(wildlife[id] + "  /  " + abilities[id]);
+        tell(wildlife[id]);
       }
     }
     flash.visible = pulse > 0;
@@ -1055,6 +1094,7 @@ function soul(runInfo = null) {
       }
     }
     btn.textContent = abilities[form];
+    btn.hidden = !form && (!!runInfo || stage !== 11);
     returnBtn.hidden = !form;
     if (convoy) {
       track.forEach((m) => (m.visible = false));
@@ -1064,14 +1104,8 @@ function soul(runInfo = null) {
     lead.hidden = !q && !wandering;
     detour.hidden = routes.size >= 9;
     detour.textContent = wandering ? "Story" : "Lost towns";
-    meter(
-      wildlife[form] +
-        "   ·   " +
-        namesOfRegions[region(p.x, p.z)] +
-        "   ·   " +
-        stage +
-        " / 12",
-    );
+    $("#chapter").textContent = namesOfRegions[region(p.x, p.z)];
+    meter(wildlife[form]);
     goal(
       !q
         ? "Your sister is home. Explore the valley."
@@ -1098,16 +1132,22 @@ function soul(runInfo = null) {
       info(
         "Memory " +
           (trailStep + 1) +
-          " / 3  ·  " +
+          " of 3    " +
           headingTo(target) +
           (stage === 2
-            ? "  ·  " + Math.round(target.y - p.y) + " m vertical"
+            ? "    " + Math.round(target.y - p.y) + " m vertical"
             : ""),
       );
     }
     if (wandering && nearestBeacon()) {
-      goal("Recover a blue ember at the nearest lost town.");
-      info(routes.size + " / 9 towns  ·  " + headingTo(nearestBeacon()));
+      goal("Find the blue ember and listen to the town’s song.");
+      info(routes.size + " of 9 towns    " + headingTo(nearestBeacon()));
+      arch.visible = false;
+      track.forEach((a) => (a.visible = false));
+    }
+    if (choir.nearby && !transfer) {
+      goal("Listen to the lanterns to bring the town back to life.");
+      info(hearths[choir.nearby.id][0]);
     }
   };
 }

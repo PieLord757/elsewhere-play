@@ -105,7 +105,7 @@ for (let m of [0, 1, 2, 3, 4]) {
           ) {
             act();
             tick(0.01);
-            ok = $("#meter").textContent.split("·")[1] !== before.split("·")[1];
+            ok = $("#meter").textContent.split("    ")[1] !== before.split("    ")[1];
           }
         }
         assertGame(ok, "failed seal " + tile);

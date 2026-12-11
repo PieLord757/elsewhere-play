@@ -117,11 +117,18 @@ function chronicle(ground, lake, city, grove, ages) {
   function finish(text, line) {
     book.ending = text;
     save();
+    if (book.orchard === 6) {
+      book.ending = "The living archive";
+      save();
+      text = book.ending;
+      line =
+        "The hive floats the archive above the water. At dawn the swifts return to the roof.";
+    }
     shot(text, line, item.position.clone(), 6);
     btn.hidden = other.hidden = true;
   }
   function use() {
-    if (book.ending) return;
+    if (groves.use(era) || book.ending) return;
     if (n === route.length) {
       finish(
         "The high city",
@@ -158,11 +165,17 @@ function chronicle(ground, lake, city, grove, ages) {
       tell("This tree will survive the flood.");
     }
   });
+  const groves = orchard(ground, lake, ages);
   journal = () =>
+    album(
+      "River bees",
+      orchardPlan.map((r, i) => (i < (book.orchard || 0) ? r[4] : r[3])),
+      (i) => i < (book.orchard || 0),
+    ) +
     album(
       "Letters from the flood",
       route.map(
-        (q, i) => ages[q[0]] + " · " + q[3] + (i < n ? " — " + q[4] : ""),
+        (q, i) => ages[q[0]] + "    " + q[3] + (i < n ? ". " + q[4] : ""),
       ),
       (i) => i < n,
     );
@@ -185,11 +198,15 @@ function chronicle(ground, lake, city, grove, ages) {
       (n === 5 && near && era === 2 && !frozen) ||
       (!q && !book.ending)
     );
+    if (groves.tick(era)) {
+      other.hidden = label.enabled = item.visible = false;
+      return;
+    }
     if (!q) {
       item.visible = label.enabled = false;
       goal(book.ending || "Choose what survives when the water returns.");
       meter("The keeper’s choice");
-      info("12 / 12  ·  " + ages[era]);
+      info("12 of 12    " + ages[era]);
       btn.hidden = !!book.ending;
       btn.textContent = "Save the archive";
       other.textContent = "Let the river run";
@@ -214,7 +231,7 @@ function chronicle(ground, lake, city, grove, ages) {
       : "Face the trail";
     meter(
       ages[era] +
-        "   ·   " +
+        "    " +
         Math.round(-5000 + v * 3000).toLocaleString("en-US") +
         " yr",
     );
@@ -227,9 +244,9 @@ function chronicle(ground, lake, city, grove, ages) {
     );
     info(
       headingTo(item.position) +
-        "  ·  " +
+        "    " +
         n +
-        " / 12  ·  " +
+        " of 12    " +
         (n >= 7
           ? "Brass bell"
           : frozen
@@ -274,8 +291,10 @@ function broadcast(planets, loc, go) {
   for (let k = 0; k < 3; k++)
     ring(base, 0, 3, 0, 1.4 + k * 0.23, 0xffcb83).rotation.x = PI / 2;
 
+  const scan = receivers(planets, loc);
+  let searching = false;
   function use() {
-    if (current >= 12 || moving) return;
+    if (searching || current >= 12 || moving) return;
     if (here !== stops[current]) return go(stops[current]);
     if (angle > 0.28) {
       auto = !auto;
@@ -303,8 +322,10 @@ function broadcast(planets, loc, go) {
       book.step = current;
       save();
       shot(
-        loc[here][5] + " • " + (i + 1),
-        logs[i],
+        loc[here][5] + "    Transmission " + (i + 1),
+        i === 11 && book.signals?.length === 5
+          ? "Five rescue ships turn toward home. A gardener finally hears his daughter sing."
+          : logs[i],
         target.getWorldPosition(V()),
         4.6,
         3,
@@ -315,6 +336,11 @@ function broadcast(planets, loc, go) {
   journal = () =>
     "<p>Walk around the planet or use Follow bearing. Start tuning beside the station. Pulse when the cursor crosses the middle of the dial. Later transmitters need consecutive pulses.</p>" +
     album(
+      "Passengers",
+      distress.map((s, i) => (book.signals?.includes(i) ? s : loc[i][5])),
+      (i) => book.signals?.includes(i),
+    ) +
+    album(
       "Radio log",
       logs.map((s, i) => (i < current ? s : loc[stops[i]][5])),
       (i) => i < current,
@@ -324,9 +350,16 @@ function broadcast(planets, loc, go) {
     here = index;
     let i = stops[current];
     base.visible = marker.enabled = false;
+    $("#tuner").hidden = true;
+    searching = scan(dt, here, moving);
+    if (searching) {
+      auto = locked = false;
+      return;
+    }
+    btn.hidden = false;
     if (i === undefined) {
       goal("Radio link restored. Explore the five colonies.");
-      info("12 / 12");
+      info("12 of 12");
       meter(loc[here][5]);
       btn.hidden = true;
       return;
@@ -334,7 +367,7 @@ function broadcast(planets, loc, go) {
     if (moving || i !== here) {
       locked = auto = false;
       goal("Take the signal to " + loc[i][5] + ".");
-      info(current + " / 12");
+      info(current + " of 12");
       btn.textContent = "Fall to " + loc[i][5];
       meter(moving ? "Free fall" : loc[here][5]);
       return;
@@ -378,23 +411,16 @@ function broadcast(planets, loc, go) {
 
     info(
       loc[i][5] +
-        "   ·   " +
+        "    " +
         current +
-        " / 12   ·   " +
+        " of 12    " +
         Math.ceil(angle * loc[i][3]) +
         " m",
     );
     if (locked) {
       needle += dt * (1.63 + current * 0.09);
-      meter(
-        "─".repeat(10 + Math.round(sin(needle) * 10)) +
-          "◆" +
-          "─".repeat(10 - Math.round(sin(needle) * 10)) +
-          "  " +
-          charge +
-          " / " +
-          (1 + Math.floor(current / 4)),
-      );
+      tuner(sin(needle));
+      meter("Pulses    " + charge + " of " + (1 + Math.floor(current / 4)));
       goal(abs(sin(needle)) < 0.43 ? "Pulse now!" : "Wait for the center.");
     } else {
       goal("Walk around the planet to reach the transmitter.");
@@ -472,6 +498,7 @@ function glassworks(rooms, titles) {
   let current = 0,
     lock = false;
   function craft() {
+    if (garden.active) return;
     let r = recipes[n];
     if (!r || lock) return;
     if (current !== r[4][step]) return tell("You need " + titles[r[4][step]]);
@@ -480,7 +507,14 @@ function glassworks(rooms, titles) {
     if (step === 4) {
       n++;
       step = 0;
-      shot(r[0], r[5], globes[current].pedestal.position.clone(), 4.6);
+      shot(
+        r[0],
+        n === 5 && book.garden === 4
+          ? "Your grandfather steps out of the night garden. The sun rises for both of you."
+          : r[5],
+        globes[current].pedestal.position.clone(),
+        4.6,
+      );
     } else tell(r[step] + " acquired");
     book.step = n;
     book.craft = step;
@@ -497,11 +531,19 @@ function glassworks(rooms, titles) {
           : "Make " + r[step + 1];
   }
   const button = tool("Gather", craft);
+  const garden = winterGarden(rooms[0], titles);
   journal = () =>
     "<p>Carry one material between worlds. Use the center crystal to change it. Return through the same portals to install your work. The last portal opens after you build the cradle.</p>" +
     album(
+      "Winter garden",
+      seedTours.map(([name, , line], i) =>
+        i < (book.garden || 0) ? line : name,
+      ),
+      (i) => i < (book.garden || 0),
+    ) +
+    album(
       "Glassmaker’s notebook",
-      recipes.map((r) => r[0] + " — " + r[4].map((i) => titles[i]).join(" → ")),
+      recipes.map((r) => r[0] + ". " + r[4].map((i) => titles[i]).join(" → ")),
       (i) => i < n,
     );
   let display = group(rooms[0]);
@@ -517,6 +559,7 @@ function glassworks(rooms, titles) {
     return a;
   });
   return {
+    enter: garden.enter,
     allowed: (q) => {
       if (q.to === 4 && n < 4) {
         tell("Build the cradle first");
@@ -543,14 +586,18 @@ function glassworks(rooms, titles) {
       goal(
         !r
           ? "The sun is home. Every world is open."
-          : r[0] + " · " + text() + " in " + titles[target] + ".",
+          : r[0] + "    " + text() + " in " + titles[target] + ".",
       );
-      meter(titles[stage] + "  ·  Depth " + path.length + "  ·  " + n + " / 5");
+      meter(titles[stage] + "    Depth " + path.length + "    " + n + " of 5");
       info(
         "Carrying " +
           (!r ? "sunlight" : step ? r[step].toLowerCase() : "nothing") +
-          (path.length ? "  /  " + path.map((i) => titles[i]).join(" › ") : ""),
+          (path.length ? "    " + path.map((i) => titles[i]).join(" › ") : ""),
       );
+      if (garden.tick(stage, path, anim, n)) {
+        button.hidden = true;
+        for (let g of globes) g.t.enabled = g.pedestal.visible = false;
+      }
       if (n === 5) {
         sky.material.uniforms.low.value.set(0xffd98b);
         sky.material.uniforms.high.value.set(0x569be8);

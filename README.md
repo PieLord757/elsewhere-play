@@ -25,3 +25,17 @@ Press X or choose Expeditions. Open the atlas to select a region and a route. Ea
 Rebuild canals across eras in Eons. Plot trajectories in Falling Up. Guide three young animals from spring to spring in Soulshift. Link constellations in Worlds Within. Record echoes to open maze exits in Afterlife. Open the journal for instructions. The atlas estimates active time from input and tracks flawless runs. Time does not measure the amount of unique story content.
 
 Run `node simulate.cjs --full` in src for all generated legs. The tests use puzzle hints, the flight navigator and frozen sentries. The escort test positions the leader at each spring on flat ground and simulates the followers. These checks do not measure difficulty, traversal or play time. The sky uses a generated nebula panorama in firmament.png.
+
+## Looking and moving
+
+Drag to turn the camera. Press L in a story or migration to enter free look. Press Escape to release the mouse. When the browser declines pointer capture, moving away from the center turns the camera. Set mouse sensitivity under Menu and Controls. Use E to select the highlighted target. In Soulshift the wheel changes camera distance. The first fox wears a ribbon. Aim at it or click it to switch. Press F to face the trail.
+
+## Optional story paths
+
+* Soulshift has nine lost town melodies. Press T to track the closest town and Q at its blue light. Play the three bells with Z, X and C or click them. Space repeats the song. After two repeats the answer appears. Each town lights its windows when you finish. Restore all nine before the last story scene for a different reunion.
+* Eons has a six step River bees story. Complete it before choosing the fate of the archive to unlock a third ending.
+* Falling Up has five passenger signals. Select Search radio on each planet. Hold Space or press the dial while the needle overlaps the green band. Release outside it. Each transmission launches a small fleet.
+* Worlds Within has four Winter garden plants. Select a seed at the observatory and enter the listed worlds in order. Carry the seed back to the observatory. The fourth seed needs the cradle.
+* Afterlife has six spirits. Open the gate and select Rescue a spirit. Touch the three pink lights before time expires.
+
+The optional paths save completed objectives with each story. The headless tests in branches.test.js exercise those paths. They place the player at some locations, use perfect timing for the scanner and test the spirit chase separately from gate timing.

@@ -33,6 +33,8 @@ function save() {
   } catch {}
 }
 function shot(title, line, focus = null, duration = 5.6, wide = 0) {
+  setOptions(false);
+  stopLook();
   film = {
     title,
     line,
@@ -43,6 +45,13 @@ function shot(title, line, focus = null, duration = 5.6, wide = 0) {
     focus,
     wide,
   };
+  if (mode === 2 && !expedition && title === intros[2][0] && !book.step) {
+    const fox = tags.find((a) => a.enabled && a.el.textContent === "Fox");
+    if (fox) {
+      film.fox = fox.obj;
+      film.duration = 7.8;
+    }
+  }
   $("#subtitle").textContent = line;
   $("#sceneName").textContent = title;
   document.body.classList.add("movie");
@@ -62,6 +71,26 @@ function direct(dt) {
   let k = clamp(f.t / f.duration),
     q = smooth(0, 1, k),
     side = 1 - q;
+  if (f.fox) {
+    const fox = f.fox,
+      head = fox.position.clone().add(V(0, 1, 0));
+    fox.tick(time, false);
+    if (k < 0.32) {
+      cam.position.copy(p).add(V(25 - 44 * k, 36 - 57 * k, 48 - 74 * k));
+      cam.lookAt(p.clone().add(V(0, 3, -16)));
+    } else {
+      let dolly = smooth(0.59, 1, k);
+      const eye = V(2.8, 1.63, -3.55)
+        .applyAxisAngle(V(0, 1, 0), fox.rotation.y + (k - 0.41) * 0.9)
+        .add(fox.position);
+      cam.position.copy(eye).lerp(f.pos, dolly);
+      cam.position.y += sin(dolly * PI) * 1.6;
+      cam.lookAt(head);
+      cam.quaternion.slerp(f.q, smooth(0.72, 1, k));
+    }
+    if (k === 1) skip();
+    return;
+  }
   let dir = V(0, 0, -1).applyQuaternion(f.q),
     center =
       f.focus || f.pos.clone().addScaledVector(dir, mode === 3 ? 10 : 16);
@@ -115,13 +144,17 @@ function tool(text, fn) {
 }
 function showBook() {
   if (film) skip();
+  setOptions(false);
+  stopLook();
+  $("#manual").hidden = false;
+  $("#cameraSettings").hidden = isBoardView();
   let b = $("#book");
   b.hidden = !b.hidden;
   if (b.hidden) return;
   $("#replay").hidden = $("#fresh").hidden = !!expedition;
   b.scrollTop = 0;
   $("#entries").innerHTML =
-    "<small>Elsewhere  /  " +
+    "<small>Elsewhere    " +
     names[mode] +
     "</small><h2>" +
     intros[mode][0] +
@@ -147,7 +180,7 @@ $("#fresh").onclick = () => {
     start(mode);
   }
 };
-$("#choose").onclick = () => document.body.classList.toggle("switching");
+
 $("#replay").onclick = () => {
   $("#book").hidden = true;
   shot(...intros[mode]);
