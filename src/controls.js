@@ -1,0 +1,35 @@
+function start(i){
+if(scene){let resources=new Set();scene.traverse(o=>{if(o.geometry)resources.add(o.geometry);if(o.material)resources.add(o.material);o.shadow?.dispose()});resources.forEach(x=>x.dispose())}
+mode=i;scene=new T.Scene();cam.up.set(0,1,0);cam.fov=fov();cam.updateProjectionMatrix();p=V();yaw=pitch=elapsed=0;seed=1101;tags=[];clickables=[];mats={};$('#tags').replaceChildren();slider.hidden=true;action('',null);meter('');toastTime=0;veil=.35;joy=[0,0]
+document.querySelectorAll('nav button').forEach((b,j)=>b.classList.toggle('on',j===i))
+$('h1').textContent=names[i];$('#chapter').textContent='Elsewhere   /   0'+(i+1)+'   —   05'
+$('#keys').textContent=['WASD to explore   ·   Drag to look   ·   Scroll to change time','WASD to walk   ·   Drag to look   ·   Click to fall','WASD to move   ·   Drag to steer   ·   Space to switch','Drag to look   ·   Click a miniature to enter   ·   Backspace to return','WASD to move   ·   Drag to look   ·   Space to rewind'][i]
+;[eons,gravity,soul,worlds,echo][i]();update(0)
+try{if(location.protocol==='file:')history.replaceState(null,'','?variant='+(i+1));else if(document.body.dataset.start)history.replaceState(null,'','../'+['eons','falling-up','soulshift','worlds-within','afterlife'][i]+'/');else history.replaceState(null,'','?variant='+(i+1))}catch{}
+}
+names.forEach((name,i)=>{let b=document.createElement('button');b.innerHTML='<b>0'+(i+1)+'</b>'+name;b.onclick=()=>start(i);$('nav').append(b)})
+$('#reset').onclick=()=>start(mode)
+onkeydown=e=>{if(e.ctrlKey||e.metaKey||e.altKey)return;keys[e.code]=true;if(e.repeat)return;if(e.code==='Space'){e.preventDefault();act?.()}if(e.key==='Backspace'&&mode===3){e.preventDefault();act?.()}if(e.code==='KeyR')start(mode);if(/^[1-5]$/.test(e.key))start(+e.key-1)}
+onkeyup=e=>keys[e.code]=false
+onblur=()=>{Object.keys(keys).forEach(k=>keys[k]=false);joy=[0,0];drag=null}
+canvas.onpointerdown=e=>{canvas.setPointerCapture(e.pointerId);drag=[e.clientX,e.clientY,yaw,pitch]}
+canvas.onpointermove=e=>{if(!drag)return;yaw=drag[2]-(e.clientX-drag[0])*.005;pitch=clamp(drag[3]-(e.clientY-drag[1])*.004,-1.42,1.42)}
+canvas.onpointerup=e=>{if(drag&&Math.hypot(e.clientX-drag[0],e.clientY-drag[1])<6)pick(e);drag=null}
+canvas.onpointercancel=()=>drag=null
+onwheel=e=>{if(mode===0)slider.value=clamp(+slider.value+e.deltaY*.7,0,1000)}
+let pad=$('#pad')
+pad.onpointerdown=e=>{pad.setPointerCapture(e.pointerId);pad.onpointermove(e)}
+pad.onpointermove=e=>{if(e.buttons){let b=pad.getBoundingClientRect();joy=[(e.clientX-b.x-b.width/2)/25,(e.clientY-b.y-b.height/2)/25]}}
+pad.onpointerup=pad.onpointercancel=()=>joy=[0,0]
+function frame(now){
+let dt=min(.06,now*.001-time);time=now*.001;wind.value=time;elapsed+=dt;update(dt)
+sky.position.copy(cam.position);sky.material.uniforms.time.value=time
+cam.updateMatrixWorld();let dir=cam.getWorldDirection(V())
+for(let a of tags){
+let v=a.obj.getWorldPosition(V()),rel=v.clone().sub(cam.position),show=a.enabled&&a.obj.visible&&rel.dot(dir)>0&&rel.length()<a.range
+v.y+=a.dy;v.project(cam);a.el.hidden=!show||abs(v.x)>.99||abs(v.y)>.92
+if(!a.el.hidden){a.el.style.left=(clamp(50+50*v.x,5000/innerWidth,100-5000/innerWidth))+'%';a.el.style.top=(50-50*v.y)+'%'}}
+toastTime-=dt;$('#toast').style.opacity=toastTime>0?1:0;veil=max(0,veil-dt*1.6);$('#veil').style.opacity=veil
+if(sounding&&time>beat){beat=time+1.8;note([0,7,12,16,19,24][Math.floor(r(0,6))],5)}
+renderer.render(scene,cam);requestAnimationFrame(frame)}
+start(clamp(parseInt(new URLSearchParams(location.search).get('variant'))||Number(document.body.dataset.start)||1,1,5)-1);requestAnimationFrame(frame)
