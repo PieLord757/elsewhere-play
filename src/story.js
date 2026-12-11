@@ -118,6 +118,8 @@ function showBook() {
   let b = $("#book");
   b.hidden = !b.hidden;
   if (b.hidden) return;
+  $("#replay").hidden = $("#fresh").hidden = !!expedition;
+  b.scrollTop = 0;
   $("#entries").innerHTML =
     "<small>Elsewhere  /  " +
     names[mode] +

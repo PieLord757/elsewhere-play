@@ -1,9 +1,22 @@
 const fs = require("node:fs"),
   read = (f) => fs.readFileSync(f, "utf8");
-let source = ["prototype", "story", "valley", "campaigns", "controls"]
+let source = [
+  "prototype",
+  "story",
+  "valley",
+  "campaigns",
+  "cinema",
+  "voyages",
+  "controls",
+]
   .map((x) => read(x + ".js"))
   .join("\n");
-source = source.slice(0, source.lastIndexOf("start("));
+source = source.slice(
+  0,
+  source.lastIndexOf("expedition=Number(") > 0
+    ? source.lastIndexOf("expedition=Number(")
+    : source.lastIndexOf("expedition = Number("),
+);
 source = source.replace(
   /new T\.WebGLRenderer\([^)]*\)/,
   "{shadowMap:{},setPixelRatio(){},setSize(){}}",
@@ -18,7 +31,13 @@ let localStorage={getItem(k){return store[k]},setItem(k,v){store[k]=v}}
 `;
 const result = require("esbuild").buildSync({
   stdin: {
-    contents: mock + source + read("progression.test.js"),
+    contents:
+      mock +
+      source +
+      read("progression.test.js") +
+      (process.argv.includes("--full")
+        ? read("stress.test.js")
+        : read("expeditions.test.js")),
     resolveDir: process.cwd(),
   },
   bundle: true,

@@ -172,7 +172,7 @@ function paintFeather(c) {
     flatShading: true,
   }));
 }
-function soul() {
+function soul(runInfo = null) {
   setup(0x25629c, 0xffdbad, 0.0036);
   const quests = [
     [
@@ -283,7 +283,7 @@ function soul() {
     "Lavender reach",
     "Saffron flats",
   ];
-  let stage = book.step || 0,
+  let stage = runInfo ? 0 : book.step || 0,
     seen = new Set(book.animals || []),
     form = 0,
     body,
@@ -335,6 +335,7 @@ function soul() {
     2200,
     370,
   );
+  const sway = meadow(land, region);
   let ocean = water(0x187c90, 0);
   ocean.scale.setScalar(7);
   let wood = [],
@@ -751,7 +752,9 @@ function soul() {
       (a, b) => p.distanceTo(a.stone.position) - p.distanceTo(b.stone.position),
     )[0]?.stone.position;
   }
+  let convoy = null;
   function align() {
+    if (convoy) return convoy.face();
     let q = quests[stage];
     if (q) {
       arch.position.set(q[1], floor(q[1], q[2]), q[2]);
@@ -798,11 +801,12 @@ function soul() {
     note(16);
     run = 3;
     if ([2, 4, 9].includes(form)) velocity = form === 9 ? 20 : 13;
-    if (form === 3) alt = min(125, alt + 9);
+    if (form === 3 && !runInfo) alt = min(125, alt + 9);
     if (form === 10) alt = 1;
     if (form === 6 || form === 8) lightTime = 18;
     if (form === 7 && roam.length < 798)
       spawn(7, p.x + sin(-yaw) * 10, p.z - cos(yaw) * 10);
+    if (runInfo) return;
     let q = quests[stage];
     if (!q) return;
     if (form === q[0] && Math.hypot(p.x - q[1], p.z - q[2]) < 16) {
@@ -852,6 +856,10 @@ function soul() {
     mesh(scene, ball, 0xfff4c1, 0, 0, 0, 0.064, 0.064, 0.064, true),
   );
 
+  if (runInfo) {
+    lead.hidden = detour.hidden = true;
+    convoy = caravan(runInfo, floor, spawn, arch, flies, abilities);
+  }
   update = (dt) => {
     let t = elapsed,
       q = quests[stage],
@@ -909,10 +917,11 @@ function soul() {
       p.y = mix(p.y, floor(p.x, p.z) + alt, 1 - exp(-dt * 15));
     }
     trialTick();
+    sway();
     cinders.position.copy(arch.position);
     cinders.rotation.y = 0.09 * t;
     for (let town of landmarks) {
-      town.stone.visible = !routes.has(town.id);
+      town.stone.visible = !runInfo && !routes.has(town.id);
       if (!town.stone.visible) continue;
       town.stone.rotation.y = t * 0.6;
       if (
@@ -992,8 +1001,10 @@ function soul() {
           roam.splice(roam.indexOf(a.b), 1);
           spawn(id, a.b.x + 5, a.b.z - 4);
         }
-        book.animals = [...seen];
-        save();
+        if (!runInfo) {
+          book.animals = [...seen];
+          save();
+        }
         transfer = null;
         note(31);
         body.position.copy(p);
@@ -1045,6 +1056,11 @@ function soul() {
     }
     btn.textContent = abilities[form];
     returnBtn.hidden = !form;
+    if (convoy) {
+      track.forEach((m) => (m.visible = false));
+      convoy.tick(dt, form, transfer, pulse, alt, returnBtn);
+      return;
+    }
     lead.hidden = !q && !wandering;
     detour.hidden = routes.size >= 9;
     detour.textContent = wandering ? "Story" : "Lost towns";

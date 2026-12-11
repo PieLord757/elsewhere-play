@@ -1,5 +1,16 @@
+if (typeof window !== "undefined") {
+  for (let evt of ["keydown", "pointerdown", "wheel"])
+    window.addEventListener(evt, () => (lastActivity = time), {
+      passive: true,
+    });
+  window.addEventListener("pagehide", () => {
+    if (expedition) storeRun();
+  });
+}
 function start(i) {
   storyStart(i);
+  document.body.classList.toggle("board", !!expedition && i !== 2);
+  document.body.classList.toggle("helm", !!expedition && i === 1);
   if (scene) {
     let resources = new Set();
     scene.traverse((o) => {
@@ -39,27 +50,41 @@ function start(i) {
     "Drag to look   ·   Click a miniature to enter   ·   Backspace to return",
     "WASD to move   ·   Drag to look   ·   Space to rewind",
   ][i];
-  [eons, gravity, soul, worlds, echo][i]();
+  launchStory(i);
+  atmosphere();
   update(0);
-  intro();
+  missionIntro();
   try {
     if (location.protocol === "file:")
-      history.replaceState(null, "", "?variant=" + (i + 1));
+      history.replaceState(
+        null,
+        "",
+        "?variant=" + (i + 1) + (expedition ? "&route=" + expedition : ""),
+      );
     else if (document.body.dataset.start)
       history.replaceState(
         null,
         "",
         "../" +
           ["eons", "falling-up", "soulshift", "worlds-within", "afterlife"][i] +
-          "/",
+          "/" +
+          (expedition ? "?route=" + expedition : ""),
       );
-    else history.replaceState(null, "", "?variant=" + (i + 1));
+    else
+      history.replaceState(
+        null,
+        "",
+        "?variant=" + (i + 1) + (expedition ? "&route=" + expedition : ""),
+      );
   } catch {}
 }
 names.forEach((name, i) => {
   let b = document.createElement("button");
   b.innerHTML = "<b>0" + (i + 1) + "</b>" + name;
-  b.onclick = () => start(i);
+  b.onclick = () => {
+    expedition = 0;
+    start(i);
+  };
   $("nav").append(b);
 });
 $("#reset").onclick = () => start(mode);
@@ -70,6 +95,10 @@ onkeydown = (e) => {
       e.preventDefault();
       skip();
     }
+    return;
+  }
+  if (e.code === "KeyX") {
+    openAtlas();
     return;
   }
   if (e.code === "KeyJ" || e.code === "Escape") {
@@ -90,7 +119,10 @@ onkeydown = (e) => {
     act?.();
   }
   if (e.code === "KeyR") start(mode);
-  if (/^[1-5]$/.test(e.key)) start(+e.key - 1);
+  if (/^[1-5]$/.test(e.key)) {
+    expedition = 0;
+    start(+e.key - 1);
+  }
 };
 onkeyup = (e) => (keys[e.code] = false);
 onblur = () => {
@@ -114,7 +146,7 @@ canvas.onpointerup = (e) => {
 };
 canvas.onpointercancel = () => (drag = null);
 onwheel = (e) => {
-  if (mode === 0 && !film)
+  if (mode === 0 && !film && !expedition && $("#book").hidden)
     slider.value = clamp(+slider.value + e.deltaY * 0.7, 0, 1000);
 };
 let pad = $("#pad");
@@ -170,9 +202,12 @@ function frame(now) {
     beat = time + 1.8;
     note([0, 7, 12, 16, 19, 24][Math.floor(r(0, 6))], 5);
   }
-  renderer.render(scene, cam);
+  drawScene();
   requestAnimationFrame(frame);
 }
+expedition = Number(new URLSearchParams(location.search).get("route"));
+if (!Number.isInteger(expedition) || expedition < 1 || expedition > 144)
+  expedition = 0;
 start(
   clamp(
     parseInt(new URLSearchParams(location.search).get("variant")) ||

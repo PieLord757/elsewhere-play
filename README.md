@@ -17,3 +17,11 @@ Run `npm ci` in src, then run `node build.cjs` there. Serve the repository root 
 Run `node simulate.cjs` in src to check campaign progression. The simulation uses the game update functions without a renderer. It positions the player at some objectives, skips cinematic shots and advances the timers. It checks ending reachability under those conditions. Browser playtests remain necessary for movement, visuals and real play time.
 
 The repository includes the Three.js and Cinzel font licenses.
+
+## Expeditions
+
+Press X or choose Expeditions. Open the atlas to select a region and a route. Each game has 12 regions with 12 routes each. Routes contain 6 to 11 legs, for 1,224 legs per game. These are seeded variations of each game's expedition mechanic. Share the address after you select a route. For example, [the first migration](https://sathwik.com/elsewhere-play/soulshift/?route=1) starts in Redleaf basin. The link shares the route. The browser keeps your checkpoints, best times and story progress locally.
+
+Rebuild canals across eras in Eons. Plot trajectories in Falling Up. Guide three young animals from spring to spring in Soulshift. Link constellations in Worlds Within. Record echoes to open maze exits in Afterlife. Open the journal for instructions. The atlas estimates active time from input and tracks flawless runs. Time does not measure the amount of unique story content.
+
+Run `node simulate.cjs --full` in src for all generated legs. The tests use puzzle hints, the flight navigator and frozen sentries. The escort test positions the leader at each spring on flat ground and simulates the followers. These checks do not measure difficulty, traversal or play time. The sky uses a generated nebula panorama in firmament.png.

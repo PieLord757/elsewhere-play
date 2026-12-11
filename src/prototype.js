@@ -398,6 +398,7 @@ function trees(parent, points, colors) {
   }
   batch(parent, rod, trunks);
   batch(parent, round, leaves);
+  featherTrees(parent, leaves);
 }
 function grass(parent, f, filter, count = 27000) {
   let blades = [],
@@ -446,33 +447,17 @@ function grass(parent, f, filter, count = 27000) {
 }
 const wind = { value: 0 };
 function water(col, y) {
-  let l = mesh(
+  let lake = mesh(
     scene,
-    new T.PlaneGeometry(380, 380, 140, 140),
-    new T.MeshPhongMaterial({
-      color: col,
-      transparent: true,
-      opacity: 0.8,
-      shininess: 60,
-      specular: 0xffebcc,
-      flatShading: true,
-    }),
+    new T.PlaneGeometry(380, 380),
+    lakeMaterial(col),
     0,
     y,
     0,
   );
-  l.rotation.x = -PI / 2;
-  l.castShadow = false;
-  l.material.onBeforeCompile = (s) => {
-    s.uniforms.clock = wind;
-    s.vertexShader =
-      "uniform float clock;\n" +
-      s.vertexShader.replace(
-        "#include <begin_vertex>",
-        "#include <begin_vertex>\n transformed.z+=.11*sin(clock+position.x*1.63)+.13*cos(position.y*1.3-clock);",
-      );
-  };
-  return l;
+  lake.rotation.x = -PI / 2;
+  lake.castShadow = lake.receiveShadow = false;
+  return lake;
 }
 function gem(parent, x, y, z, c = 0xffea95) {
   let a = group(parent, x, y, z);
@@ -582,6 +567,7 @@ function eons() {
   pitch = -0.156;
   slider.hidden = false;
   slider.value = 330;
+  const festival = riverFestival(city, lake);
   let chron = chronicle(ground, lake, city, grove, ages);
   update = (dt) => {
     age = mix(age, +slider.value / 1000, 1 - exp(-4 * dt));
@@ -606,6 +592,7 @@ function eons() {
     disk.rotation.y = time * 0.28;
     dust.rotation.y = time * 0.012;
     walk(dt, (x, z) => max(ground(x, z), lake.position.y - 0.54), 8, 35);
+    festival(time);
     chron(v, age);
   };
 }
@@ -649,7 +636,7 @@ function gravity() {
   loc.forEach(([x, y, z, s, c, name], i) => {
     let a = group(scene, x, y, z);
     planets.push(a);
-    mesh(a, new T.IcosahedronGeometry(1, 4), c, 0, 0, 0, s);
+    planetSurface(a, s, c);
     let treesList = [],
       peaks = [];
     for (let j = 0; j < 74; j++) {
