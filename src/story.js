@@ -101,7 +101,9 @@ function direct(dt) {
     const n = f.stage.frame(f.t);
     if (n !== f.lastBeat) {
       f.lastBeat = n;
-      $("#subtitle").textContent = prologues[mode][n];
+      $("#subtitle").textContent = (onCoast() ? coastLines : prologues[mode])[
+        n
+      ];
       $("#sceneName").textContent = n === 0 ? intros[mode][0] : "";
       note([14, 22, 19][n]);
       note([21, 26, 31][n]);
@@ -147,7 +149,9 @@ function storyStart(i) {
   $("#status").textContent = "";
   $("#tools").replaceChildren();
   journal = extraKey = aim = null;
-  modelKey = "elsewhere.story.2." + i;
+  modelKey =
+    "elsewhere.story.2." +
+    (i === 4 && !chambersMode && !skyChapter && !expedition ? "coast" : i);
   book = {};
   try {
     book = JSON.parse(localStorage.getItem(modelKey)) || {};
@@ -188,12 +192,16 @@ function showBook() {
     ? crossings[mode].name
     : expedition
       ? stories[mode][0]
-      : intros[mode][0];
+      : onCoast()
+        ? "The drowned coast"
+        : intros[mode][0];
   const lead = skyChapter
     ? crossings[mode].start
     : expedition
       ? stories[mode][1]
-      : intros[mode][1];
+      : onCoast()
+        ? "Ivo traded his place on the last ferry for mine. I came back for him."
+        : intros[mode][1];
   $("#entries").innerHTML =
     "<small>" +
     names[mode] +

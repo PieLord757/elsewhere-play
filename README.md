@@ -6,7 +6,7 @@ Five short 3D campaigns in a WebGL 2 browser. Progress saves in local storage pe
 - [Eons](https://sathwik.com/elsewhere-play/eons/) — Follow a letter through four eras. Pin a tree and choose the city's fate.
 - [Falling Up](https://sathwik.com/elsewhere-play/falling-up/) — Walk on five planets and restore the radio network. Pulse at the middle of the dial.
 - [Worlds Within](https://sathwik.com/elsewhere-play/worlds-within/) — Carry materials between worlds to craft five objects.
-- [Afterlife](https://sathwik.com/elsewhere-play/afterlife/) — Complete six chambers. Record a walk to each seal and dodge the moving beams.
+- [Afterlife](https://sathwik.com/elsewhere-play/afterlife/) — Explore eight islands on foot, on wings or on a migrating sky ray. Meet Ivo beneath the eclipse.
 
 Drag to look. Use WASD or the touch pad to move where supported. Use J for the journal. Press 1–5 to switch games. In Soulshift, press F to face the trail, H to return human, Shift to sprint and Space to use an ability. Look up or down while flying forward to change altitude.
 
@@ -36,7 +36,7 @@ Drag to turn the camera. Press L in a story or migration to enter free look. Pre
 * Eons has a six step River bees story. Complete it before choosing the fate of the archive to unlock a third ending.
 * Falling Up has five passenger signals. Select Search radio on each planet. Hold Space or press the dial while the needle overlaps the green band. Release outside it. Each transmission launches a small fleet.
 * Worlds Within has four Winter garden plants. Select a seed at the observatory and enter the listed worlds in order. Carry the seed back to the observatory. The fourth seed needs the cradle.
-* Afterlife has six spirits. Open the gate and select Rescue a spirit. Touch the three pink lights before time expires.
+* The optional Echo chambers have six spirits. Open the gate and select Rescue a spirit. Touch the three pink lights before time expires.
 
 The optional paths save completed objectives with each story. The headless tests in branches.test.js exercise those paths. They place the player at some locations, use perfect timing for the scanner and test the spirit chase separately from gate timing.
 
@@ -60,6 +60,14 @@ The journal estimates active time for this browser. It excludes hidden tabs, los
 
 Each main story plays a three shot opening on the first visit after a page load. Existing saves resume after the film. Use Space to pause, R to restart or Escape to skip. Select Watch opening in the menu to replay it. Press J to see the journal, controls and active play time.
 
-In Afterlife, talk to Ivo before recording the first echo in a chamber. He can hold the first seal or give you five extra seconds on each loop. Choose Decide later to keep both options open. Check the journal for your decisions. Playing again after the ending clears these choices.
+In the optional Echo chambers, talk to Ivo before recording the first echo in a chamber. He can hold the first seal or give you five extra seconds on each loop. Choose Decide later to keep both options open. Check the journal for your decisions. Playing again after the ending clears these choices.
 
 Run `node simulate.cjs --full` from `src` to check story progression, opening playback, chamber choices and expedition stages. This tests game logic with a mock renderer. Assess animation quality and pacing separately in a browser.
+
+## The drowned coast
+
+Afterlife opens on the ferry landing. Click Ride the sky ray to take a tour. Press Space to jump off. Move with WASD and drag to look. Look up as you fly forward to climb. Hold Shift for speed. Use Face call or F to track a moving voice. Drag to break tracking.
+
+Meet four islanders in any order or fly straight to the eclipse. Choose to keep the lighthouse to see night fall. Sail together to bring Ivo along on your travels. You can revisit the gate after either choice.
+
+Select Echo chambers from the menu to load the original [chamber campaign](https://sathwik.com/elsewhere-play/afterlife/?chapter=chambers). It has a separate save.

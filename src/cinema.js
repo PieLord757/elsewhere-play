@@ -63,6 +63,7 @@ function atmosphere() {
       return;
     matsSeen.add(m);
     m.onBeforeCompile = (prog) => {
+      prog.uniforms.sunClock = wind;
       prog.vertexShader =
         "varying vec3 stonePos;\n" +
         prog.vertexShader.replace(
@@ -76,7 +77,7 @@ function atmosphere() {
  stonePos=(modelMatrix*stoneVertex).xyz;`,
         );
       prog.fragmentShader =
-        `varying vec3 stonePos;
+        `uniform float sunClock; varying vec3 stonePos;
  float grain(vec3 p){p=fract(p*.1031);p+=dot(p,p.yzx+33.33);return fract((p.x+p.y)*p.z);}
  float coat(vec3 p){vec3 a=floor(p),d=fract(p);d=d*d*(3.-2.*d);return mix(mix(grain(a),grain(a+vec3(1,0,0)),d.x),mix(grain(a+vec3(0,0,1)),grain(a+vec3(1,0,1)),d.x),d.z);}
  ` +
@@ -87,7 +88,11 @@ function atmosphere() {
  #include <color_fragment>
  vec3 s=stonePos+stonePos.y*vec3(.62,-1.,.83);
  float mottle=coat(s*1.45)*.22+coat(s*8.)*.115+grain(floor(s*49.))*.085;
- diffuseColor.rgb*=.76+mottle;
+ // Fine grain fades with distance. Broad drifting shadows tie terrain and architecture together.
+ float farField=smoothstep(8.,58.,length(vViewPosition));
+ vec3 cover=vec3(stonePos.xz*.034+sunClock*vec2(.014,.007),0.).xzy;
+ float canopy=smoothstep(.38,.76,coat(cover)*.72+coat(cover*2.25)*.28);
+ diffuseColor.rgb*=mix(.76+mottle,.97,farField)*mix(vec3(1.06,1.04,1.),vec3(.67,.76,.89),canopy);
  `,
           )
           .replace(
@@ -106,7 +111,11 @@ function atmosphere() {
     scene.add(a);
     lamps.push(a);
   }
-  if (!skyChapter && !expedition && (mode === 4 || mode === 3)) {
+  if (
+    !skyChapter &&
+    !expedition &&
+    ((mode === 4 && chambersMode) || mode === 3)
+  ) {
     for (let side of [-1, 1])
       lamp(
         side * (mode === 4 ? 7 : 3),

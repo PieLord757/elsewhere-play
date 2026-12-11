@@ -4,6 +4,7 @@
   for (let m = 0; m < 5; m++) {
     store["elsewhere.story.2." + m] = JSON.stringify({ seen: true, step: 1 });
     visitedStories.delete(m);
+    chambersMode=m===4;
     start(m);
     if (!film?.stage) throw Error("Missing opening " + m);
     let copy = p.clone();

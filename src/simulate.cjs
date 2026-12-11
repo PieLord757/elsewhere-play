@@ -3,6 +3,7 @@ const fs = require("node:fs"),
 let source = [
   "prototype",
   "ferryman",
+  "coast",
   "scenes",
   "story",
   "valley",
@@ -46,6 +47,7 @@ const result = require("esbuild").buildSync({
       read("branches.test.js") +
       read("skies.test.js") +
       read("scenes.test.js") +
+      read("coast.test.js") +
       (process.argv.includes("--full")
         ? read("stress.test.js")
         : read("expeditions.test.js")),

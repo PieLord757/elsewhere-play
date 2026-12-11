@@ -156,7 +156,7 @@ function launchStory(i) {
   $("#fresh").hidden = !!expedition;
   $("#replay").hidden = !!expedition;
   if (!expedition) {
-    [eons, gravity, soul, worlds, echo][i]();
+    [eons, gravity, soul, worlds, chambersMode ? echo : coast][i]();
     return;
   }
   let id = expedition - 1,

@@ -24,6 +24,9 @@ function start(i) {
   skyMotion = flightState = null;
   if (expedition) skyChapter = false;
   $("#flight").textContent = skyChapter ? "Main story" : "Sky story";
+  if (i !== 4) chambersMode = false;
+  $("#shore").hidden = i !== 4 || !!expedition || skyChapter;
+  $("#shore").textContent = chambersMode ? "Open coast" : "Echo chambers";
   storyStart(i);
   document.body.classList.toggle("board", !!expedition && i !== 2);
   document.body.classList.toggle("helm", !!expedition && i === 1);
@@ -66,6 +69,9 @@ function start(i) {
     "Drag to look    Click a miniature to enter    Backspace to return",
     "WASD to move    Drag to look    Space to rewind",
   ][i];
+  if (onCoast())
+    $("#keys").textContent =
+      "WASD   Move    Drag   Look    Space   Spread or fold wings    Shift   Surge    F   Face the next call    E   Interact";
   if (skyChapter) {
     journey = readAtlas(i);
     journey.runs ??= {};
@@ -87,9 +93,13 @@ function start(i) {
   } else missionIntro();
   const query = skyChapter
     ? "?chapter=sky"
-    : expedition
-      ? "?route=" + expedition
-      : "";
+    : onCoast()
+      ? ""
+      : mode === 4 && chambersMode && !expedition
+        ? "?chapter=chambers"
+        : expedition
+          ? "?route=" + expedition
+          : "";
   try {
     if (location.protocol === "file:")
       history.replaceState(
@@ -251,7 +261,7 @@ canvas.onpointerup = (e) => {
 canvas.onpointercancel = () => (drag = null);
 onwheel = (e) => {
   if (film || !$("#book").hidden || shifting) return;
-  if (mode === 2 || skyChapter)
+  if (mode === 2 || skyChapter || onCoast())
     zoomTarget = clamp(
       zoomTarget * Math.exp(clamp(e.deltaY, -150, 150) * 0.0015),
       0.62,
@@ -320,6 +330,8 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 expedition = Number(new URLSearchParams(location.search).get("route"));
+chambersMode =
+  new URLSearchParams(location.search).get("chapter") === "chambers";
 skyChapter =
   !expedition && new URLSearchParams(location.search).get("chapter") === "sky";
 if (!Number.isInteger(expedition) || expedition < 1 || expedition > 144)

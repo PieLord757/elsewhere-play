@@ -148,6 +148,7 @@ for (let path of [
   tick(0.1);
 }
 check("Worlds", book.step === 5);
+chambersMode=true;
 start(4);
 tick();
 for (let l = 0; l < 6; l++) {

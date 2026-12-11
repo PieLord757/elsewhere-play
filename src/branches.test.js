@@ -10,6 +10,7 @@
   };
   const reset = (i) => {
     delete store["elsewhere.story.2." + i];
+    chambersMode=i===4;
     start(i);
     tick(0.1);
   };
