@@ -9,6 +9,9 @@ if (typeof window !== "undefined") {
 }
 function start(i) {
   if (outing) outing.leave(false, true);
+  scenery.length = 0;
+  leafTiles.length = 0;
+  graphics.reset();
   localClock.flush();
   lastActivity = -Infinity;
   canvas.style.cursor = "";
@@ -36,6 +39,7 @@ function start(i) {
     scene.traverse((o) => {
       if (o.geometry) resources.add(o.geometry);
       if (o.material) resources.add(o.material);
+      if (o.isInstancedMesh) o.dispose();
       o.shadow?.dispose();
     });
     resources.forEach((x) => x.dispose());
@@ -348,6 +352,15 @@ function frame(now) {
   if (sounding && !film && time > beat) {
     beat = time + 1.8;
     note([0, 7, 12, 16, 19, 24][Math.floor(r(0, 6))], 5);
+  }
+  if (
+    graphics.sample(
+      time,
+      !document.hidden && $("#book").hidden && $("#options").hidden,
+    )
+  ) {
+    resize();
+    shadowBudget();
   }
   drawScene();
   requestAnimationFrame(frame);

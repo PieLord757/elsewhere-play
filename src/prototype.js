@@ -24,12 +24,14 @@ function r(a = 0, b = 1) {
 }
 const renderer = new T.WebGLRenderer({
     canvas,
-    antialias: true,
+    antialias: false,
     powerPreference: "high-performance",
   }),
   cam = new T.PerspectiveCamera(64, 1, 0.055, 850),
   ray = new T.Raycaster();
-renderer.shadowMap.enabled = true;
+const isSoftware = softwareRenderer(renderer);
+const graphics = adaptiveBudget(isSoftware);
+renderer.shadowMap.enabled = !isSoftware;
 renderer.shadowMap.type = T.PCFSoftShadowMap;
 function fov() {
   return clamp(
@@ -40,7 +42,9 @@ function fov() {
 }
 function resize() {
   cam.fov = fov();
-  renderer.setPixelRatio(min(devicePixelRatio, 1.55, 1800 / innerWidth));
+  renderer.setPixelRatio(
+    drawingScale(graphics.level, innerWidth, innerHeight, devicePixelRatio),
+  );
   renderer.setSize(innerWidth, innerHeight);
   cam.aspect = innerWidth / innerHeight;
   cam.updateProjectionMatrix();
@@ -119,9 +123,9 @@ function group(parent = scene, x = 0, y = 0, z = 0) {
 }
 const cube = new T.BoxGeometry(),
   ball = new T.IcosahedronGeometry(1, 0),
-  round = new T.IcosahedronGeometry(1, 1),
-  cone = new T.ConeGeometry(1, 1, 9),
-  rod = new T.CylinderGeometry(1, 1, 1, 12);
+  round = new T.IcosahedronGeometry(1, isSoftware ? 0 : 1),
+  cone = new T.ConeGeometry(1, 1, isSoftware ? 5 : 9),
+  rod = new T.CylinderGeometry(1, 1, 1, isSoftware ? 5 : 12);
 let mats = {};
 function mesh(
   parent,
@@ -157,7 +161,7 @@ function box(a, ...b) {
 function ring(a, x, y, z, s, c = 0xffdd88) {
   return mesh(
     a,
-    new T.TorusGeometry(s, s * 0.017, 6, 80),
+    new T.TorusGeometry(s, s * 0.017, isSoftware ? 3 : 6, isSoftware ? 32 : 80),
     c,
     x,
     y,
@@ -238,7 +242,7 @@ function setup(top, horizon, fog = 0.012) {
   sun = new T.DirectionalLight(0xffe0ae, 2.22);
   sun.position.set(42, 53, -38);
   sun.castShadow = true;
-  sun.shadow.mapSize.set(2048, 2048);
+  shadowBudget();
   Object.assign(sun.shadow.camera, {
     left: -52,
     right: 52,
@@ -370,6 +374,17 @@ function terrain(height, palette, size = 170, res = 156) {
         .toArray(),
     );
   }
+  // Use every other terrain vertex in software without changing the world seed.
+  if (isSoftware && res % 2 === 0 && size !== 2200) {
+    const indices = [];
+    for (let i = 0; i < res; i += 2)
+      for (let j = 0; j < res; j += 2) {
+        const a = i * (res + 1) + j,
+          b = a + 2 * (res + 1);
+        indices.push(a, b, a + 2, b, b + 2, a + 2);
+      }
+    geo.setIndex(indices);
+  }
   geo.setAttribute("color", new T.Float32BufferAttribute(cols, 3));
   geo.computeVertexNormals();
   let m = mesh(
@@ -378,6 +393,7 @@ function terrain(height, palette, size = 170, res = 156) {
     new T.MeshStandardMaterial({ flatShading: true, vertexColors: true }),
   );
   m.castShadow = false;
+  if (isSoftware && size > 170) splitLandscape(m, res, size === 2200 ? 1 : 2);
   dress(m, 0, size / 6, size / 6, 0.12);
   return m;
 }
@@ -460,8 +476,8 @@ function grass(parent, f, filter, count = 27000) {
         "#include <begin_vertex>\n transformed.x+=sin(clock*1.7+instanceMatrix[3].x*.77+instanceMatrix[3].z*.3)*.85*(position.y+.5);",
       );
   };
-  batch(parent, cone, blades, false, mat);
-  batch(parent, ball, dots, false);
+  groundCover(parent, new T.ConeGeometry(1, 1, 3, 1, true), blades, mat, 48);
+  groundCover(parent, ball, dots, new T.MeshLambertMaterial(), 45);
 }
 const wind = { value: 0 };
 function water(col, y) {
@@ -609,7 +625,8 @@ function eons() {
       0.001 + smooth(0.05, 0.92, v) * (1 - 0.81 * smooth(1.06, 2.12, v));
     city.visible = v > 0.09;
     grove.scale.y = 0.001 + forest;
-    grove.visible = forest > 0.03;
+    // The dormant forest lies almost flat in the first city.
+    grove.visible = forest > 0.14;
     disk.rotation.y = time * 0.28;
     dust.rotation.y = time * 0.012;
     roots.before(v);

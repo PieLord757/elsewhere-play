@@ -30,6 +30,15 @@ function atmosphere() {
  c+=vec3(1.,.76,.36)*pow(max(0.,1.-d*4.),5.)*2.8*(1.-night);
  gl_FragColor=vec4(c,1.);`,
     );
+  if (isSoftware) {
+    sky.material.fragmentShader = `varying vec3 dir;uniform vec3 high,low;uniform float night,realm;
+    void main(){vec3 v=normalize(dir);float y=clamp(v.y,0.,1.);
+    vec3 c=mix(low,high,sqrt(y));
+    c+=vec3(1.,.66,.3)*pow(max(dot(v,normalize(vec3(.48,.34,-1.))),0.),85.)*(1.-night);
+    gl_FragColor=vec4(c,1.);
+    #include <colorspace_fragment>
+    }`;
+  }
   installSky(u);
   // Keep atmospheric colors in shadow and direct light distinct.
   ambient.groundColor.set(0xa48176);
@@ -50,6 +59,32 @@ function atmosphere() {
   if (mode !== 2) {
     ambient.intensity = 1.12;
     sun.intensity = 3.15;
+  }
+  if (isSoftware) {
+    // Keep vertex colors, texture and fog, avoid detailed per-pixel lighting.
+    const simple = new Map();
+    scene.traverse((o) => {
+      const m = o.material;
+      if (
+        !m?.isMeshStandardMaterial ||
+        m.transparent ||
+        m.emissive.getHex() ||
+        m.onBeforeCompile !== T.Material.prototype.onBeforeCompile
+      )
+        return;
+      if (!simple.has(m))
+        simple.set(
+          m,
+          new T.MeshLambertMaterial({
+            color: m.color,
+            vertexColors: m.vertexColors,
+            map: m.map,
+            side: m.side,
+            fog: m.fog,
+          }),
+        );
+      o.material = simple.get(m);
+    });
   }
   let matsSeen = new Set();
   scene.traverse((o) => {
@@ -172,6 +207,7 @@ function atmosphere() {
     }
   const orrery = scene.getObjectByName("orrery");
   artTick = () => {
+    for (const light of lamps) light.visible = graphics.level < 2;
     if (orrery) orrery.rotation.z = time * 0.056;
     if (mode === 2) {
       ambient.intensity = base + 0.32 * (1 - u.night.value);
@@ -276,7 +312,9 @@ function filmPass() {
 }
 function drawScene() {
   artTick();
-  if (!quality) return renderer.render(film?.stage?.set || scene, cam);
+  adjustCover();
+  if (!quality || graphics.level >= 2)
+    return renderer.render(film?.stage?.set || scene, cam);
   if (!cinema) cinema = filmPass();
   cinema();
 }
@@ -320,6 +358,7 @@ function planetSurface(a, s, c) {
   return globe;
 }
 function featherTrees(parent, leaves) {
+  if (isSoftware) return;
   const petals = [],
     twigs = [];
   let rng = seeded(333);
@@ -355,8 +394,8 @@ function featherTrees(parent, leaves) {
       0.5,
     ]);
   }
-  batch(parent, ball, petals, false, new T.MeshLambertMaterial());
-  batch(parent, rod, twigs);
+  groundCover(parent, ball, petals, new T.MeshLambertMaterial(), 36);
+  groundCover(parent, rod, twigs, new T.MeshLambertMaterial(), 45);
 }
 let cloudMap;
 function installSky(u) {
@@ -390,6 +429,14 @@ function installSky(u) {
     );
 }
 function lakeMaterial(col) {
+  if (isSoftware && !skyChapter)
+    return new T.MeshLambertMaterial({
+      color: col,
+      transparent: true,
+      opacity: 0.83,
+      depthWrite: false,
+    });
+
   return new T.ShaderMaterial({
     transparent: true,
     depthWrite: false,
@@ -477,7 +524,7 @@ function meadow(land, region) {
     let cx = Math.round(p.x / size),
       cz = Math.round(p.z / size),
       key = cx + "/" + cz;
-    let visible = quality && p.y - land(p.x, p.z) < 20;
+    let visible = quality && graphics.level < 3 && p.y - land(p.x, p.z) < 20;
     for (let o of pool) o.visible = visible;
     if (!visible || key === last) return;
     last = key;

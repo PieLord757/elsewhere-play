@@ -73,7 +73,7 @@ function relief(style) {
 }
 function dress(surface, style, repeatX, repeatY, depth) {
   const m = surface.material;
-  if (typeof window === "undefined") return;
+  if (isSoftware || typeof window === "undefined") return;
   const tile = relief(style);
   // UVs belong to the mesh, so the texture and all its mip levels can stay shared.
   const g = surface.geometry.clone(),

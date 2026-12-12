@@ -446,11 +446,16 @@ function soul(runInfo = null) {
   ]) {
     let tiles = new Map();
     for (let v of list) {
-      let key = Math.floor(v[0] / 220) * 100 + Math.floor(v[2] / 220);
+      let key =
+        Math.floor(v[0] / (isSoftware ? 88 : 220)) * 100 +
+        Math.floor(v[2] / (isSoftware ? 88 : 220));
       if (!tiles.has(key)) tiles.set(key, []);
       tiles.get(key).push(v);
     }
-    for (let vs of tiles.values()) batch(scene, geometry, vs);
+    for (let vs of tiles.values()) {
+      const tile = batch(scene, geometry, vs);
+      if (isSoftware) trackScenery(tile, 315);
+    }
   }
   let edge = [];
   for (let i = 0; i < 210; i++) {

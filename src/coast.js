@@ -253,12 +253,39 @@ function archipelago(solids) {
     ).rotation.z = -a;
   }
   batch(scene, new T.CylinderGeometry(0.13, 1, 2, 7), ridge, false);
-  batch(scene, ball, needles, false);
-  batch(scene, ball, rock, false);
+  groundCover(
+    scene,
+    ball,
+    needles,
+    new T.MeshStandardMaterial({ flatShading: true }),
+    120,
+  );
+  if (!isSoftware) batch(scene, ball, rock, false);
   dress(batch(scene, cube, tile), 1, 1.5, 2, 0.065);
-  batch(scene, cone, pine);
+  // One continuous canopy retains the full silhouette in software.
+  if (isSoftware) {
+    const crowns = bark.map(([x, y, z, w]) => {
+      const scale = w * 5;
+      return [
+        x,
+        y + 2.6 * scale,
+        z,
+        1.85 * scale,
+        6 * scale,
+        1.85 * scale,
+        0x265656,
+      ];
+    });
+    batch(scene, cone, crowns);
+  } else batch(scene, cone, pine);
   batch(scene, rod, bark);
-  batch(scene, ball, flowers, false);
+  groundCover(
+    scene,
+    ball,
+    flowers,
+    new T.MeshStandardMaterial({ flatShading: true }),
+    75,
+  );
   batch(scene, cube, light, false, new T.MeshBasicMaterial());
   return (t) => {
     blades.rotation.z = t * 0.47;

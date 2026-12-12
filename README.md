@@ -107,3 +107,5 @@ The main journal now lists a second story in each game. Progress saves locally. 
 * In Afterlife, select the red ferry near the landing. Steer with A and D and sail with W. Follow channel offers guided steering. Leave the ferry with Space.
 
 The simulation in src/encounters.test.js checks all five paths, alternate flood decisions, travel and reloads. It moves the player directly to the den during one test. It does not measure real play duration.
+
+Graphics adjust automatically to sustained frame times. The game reduces resolution, shadow detail and distant vegetation when necessary. Software rendering uses a simpler scene. These checks run locally and send no performance data.

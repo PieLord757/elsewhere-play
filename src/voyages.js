@@ -372,7 +372,7 @@ $("#choose").onclick = () => {
 };
 $("#quality").onclick = () => {
   quality = !quality;
-  $("#quality").textContent = quality ? "FX on" : "FX off";
+  $("#quality").textContent = quality ? "FX auto" : "FX off";
 };
 function missionIntro() {
   if (!expedition) {
