@@ -1301,7 +1301,7 @@ function soul(runInfo = null) {
         centre.y += 1.05;
         sightline.closestPointToPoint(centre,true,closest);
         const behind = (centre.x-p.x)*dir.x+(centre.z-p.z)*dir.z < -.4;
-        b.model.visible = !(behind && centre.distanceToSquared(closest)<4.84);
+        b.model.visible = !(combatView > 0.1 && behind && centre.distanceToSquared(closest)<4.84);
         if (!b.model.visible) b.label.enabled = false;
       }
     }

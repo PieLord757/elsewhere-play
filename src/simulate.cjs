@@ -104,6 +104,7 @@ const result = require("esbuild").buildSync({
               : process.argv.includes("--routes")
                 ? read("kingdom.test.js") +
                   read("fleet.test.js") +
+                  read("packs.test.js") +
                   read("migration.test.js") +
                   read("citysaga.test.js") +
                   read("tides.test.js")
