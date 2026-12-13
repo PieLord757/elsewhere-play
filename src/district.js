@@ -950,8 +950,13 @@ function clockDistrict(city, ground) {
       const dx = p.x - x,
         dz = p.z - z;
       if (abs(dx) >= hx || abs(dz) >= hz) continue;
-      if (hx - abs(dx) < hz - abs(dz)) p.x = x + (dx < 0 ? -hx : hx);
-      else p.z = z + (dz < 0 ? -hz : hz);
+      // An era shift can raise a building across the map boundary.
+      // Choose the closest face the player can actually stand beside.
+      const exits = [[x-hx,p.z],[x+hx,p.z],[p.x,z-hz],[p.x,z+hz]]
+        .filter(([u,w]) => abs(u) <= 35 && abs(w) <= 35);
+      const cost = ([u,w]) => (u-p.x)**2 + (w-p.z)**2;
+      exits.sort((a,b) => cost(a)-cost(b));
+      if (exits.length) [p.x,p.z] = exits[0];
       cam.position.copy(p);
     }
   };

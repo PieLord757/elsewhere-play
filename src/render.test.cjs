@@ -8,6 +8,7 @@ const fs = require("node:fs"),
 const features = process.env.CHAPTERS;
 const offline = process.argv[2],
   routes = ["eons", "falling-up", "soulshift", "worlds-within", "afterlife"];
+if (features === "bell") routes.length = 1;
 const profile = fs.mkdtempSync(path.join(os.tmpdir(), "elsewhere-render-"));
 let child,
   index = 0,
@@ -108,6 +109,28 @@ function probe() {
         sheets.some((i) => !i.naturalWidth || !i.naturalHeight)
       )
         return report("Missing detail textures. Check hardware acceleration.");
+      if (location.pathname === "/eons/") {
+        const slider = document.querySelector('input[type="range"]');
+        const controls = document.querySelectorAll("#epochs button");
+        if (slider.getClientRects().length || controls.length !== 5)
+          return report("Wrong era controls");
+        const previous = slider.value;
+        window.dispatchEvent(new WheelEvent("wheel", { deltaY: 620 }));
+        if (previous !== slider.value) return report("Wheel changed the era");
+        if (chapter === "bell") {
+          if (document.querySelector("#action").textContent !== "Jump")
+            return report("Tower missing");
+          controls[2].click();
+          if (slider.value !== "666") return report("Cannot select Wildwood");
+          window.dispatchEvent(
+            new KeyboardEvent("keydown", { code: "KeyQ", key: "q" }),
+          );
+          window.dispatchEvent(
+            new KeyboardEvent("keyup", { code: "KeyQ", key: "q" }),
+          );
+          if (slider.value !== "0") return report("Cannot return to Dune sea");
+        }
+      }
       if (chapter === "learn") {
         for (const id of ["#speaker", "#speech", "#practice", "#bypass"]) {
           const el = document.querySelector(id),
@@ -147,7 +170,7 @@ function probe() {
           !document
             .querySelector("#entries")
             .textContent.includes(
-              ["saga", "boss"].includes(chapter)
+              ["saga", "boss", "bell"].includes(chapter)
                 ? "Campaign record"
                 : "Endings found",
             )
@@ -172,17 +195,19 @@ function target() {
     routes[index] +
     "/?variant=" +
     (index + 1) +
-    (features === "learn"
-      ? "&chapter=learn"
-      : features === "boss"
-        ? "&chapter=boss"
-        : features === "saga"
-          ? "&chapter=saga"
-          : features === "encore"
-            ? "&chapter=encore"
-            : features
-              ? "&chapter=feature"
-              : "")
+    (features === "bell"
+      ? "&chapter=bell"
+      : features === "learn"
+        ? "&chapter=learn"
+        : features === "boss"
+          ? "&chapter=boss"
+          : features === "saga"
+            ? "&chapter=saga"
+            : features === "encore"
+              ? "&chapter=encore"
+              : features
+                ? "&chapter=feature"
+                : "")
   );
 }
 const server = http.createServer((req, res) => {

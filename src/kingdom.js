@@ -120,8 +120,14 @@ function kingdom(ground, lake, city, grove, ages) {
     s.serpent.active = true;
     save();
   }
+  if (bellRequested) return bellTower(s, ages);
   if (directBoss) awaken();
   if (s.serpent?.active) return riverSerpent(s, lake, city, grove, ages);
+  tool("Climb the bell tower", () => {
+    if (film) return;
+    bellRequested = true;
+    start(0);
+  });
   tool("Confront the river dragon", () => {
     if (film) return;
     awaken();
@@ -197,6 +203,7 @@ function kingdom(ground, lake, city, grove, ages) {
       (v, k) =>
         v +
         Number(k === legacyTrade) +
+        Number(s.bells?.gift === k) +
         (k === scarcity && b.caches.length === 3 ? 2 : 0) +
         (s.serpent?.gifts.includes("Rain") && k === 2 ? 1 : 0),
     );
@@ -462,7 +469,8 @@ function kingdom(ground, lake, city, grove, ages) {
       );
     }
   }
-  let soaked = 0,
+  let rescueUntil = 0,
+    soaked = 0,
     breath = 1;
   function deliver() {
     if (b.act !== 2 || era !== 3 || distance(target) > 4) return;
@@ -555,13 +563,7 @@ function kingdom(ground, lake, city, grove, ages) {
   const preview = tool("", () => {
     if (open() && !ready && near >= 0) plan(near, era);
   });
-  const cycle = tool("Next era", () => {
-    slider.value = 333 * ((era + 1) % 4);
-  });
-  const recommend = tool("Find work", () => {
-    advise();
-    guide();
-  });
+
   const alt = tool("", () => vote(true));
   const advance = tool("", () => {
     if (b.act !== 4 || nextVote === 8) return;
@@ -578,12 +580,12 @@ function kingdom(ground, lake, city, grove, ages) {
     tell("Charters withdrawn. All plots are available.");
   });
   extraKey = (k) => {
+    if (k === "KeyQ") nextRiverEra();
     if (b.hunt) {
       if (k === "KeyF") guide();
       return;
     }
     if (k === "KeyF") guide();
-    if (k === "KeyQ" && open()) cycle.onclick();
     if (k === "KeyC") {
       if (b.act === 4) advance.onclick();
       else if (open() && !ready) {
@@ -862,7 +864,7 @@ function kingdom(ground, lake, city, grove, ages) {
     (b.act
       ? realm[5]
       : "Found a province. Meet both production targets and report to Hearth in the Sun dynasty.") +
-    "</p><p>Space faces the next site and sets the age. Hold W to walk there. Space again builds. Drag the clock or press Q to choose a different project. Use the local build button for a custom plan.</p><p>Each site holds one project. Every project gives two units. Matching the land adds one. Neighbors on the same bank and directly across the water supply bonuses. Grain boosts iron, iron boosts water, water boosts sails and sails boost grain.</p><p>Replacing a project costs a family its home. Crowded ferries lose strength faster in the current. Plan before rebuilding. Redraw only when out of land. " +
+    "</p><p>Space faces the next site and sets the age. Hold W to walk there. Space again builds. Select an era or press Q to choose a different project. Use the local build button for a custom plan.</p><p>Each site holds one project. Every project gives two units. Matching the land adds one. Neighbors on the same bank and directly across the water supply bonuses. Grain boosts iron, iron boosts water, water boosts sails and sails boost grain.</p><p>Replacing a project costs a family its home. Crowded ferries lose strength faster in the current. Plan before rebuilding. Redraw only when out of land. " +
     b.loss +
     " families displaced.</p><p>Every two public charters import grain and water. Every two royal charters import iron and sails and weaken whirlpools. The next province keeps these advantages.</p><p>" +
     meterText() +
@@ -916,7 +918,7 @@ function kingdom(ground, lake, city, grove, ages) {
     });
     traders.forEach((npc, j) => {
       const i = j * 4;
-      npc.visible = b.lots.slice(i, i + 4).some((k) => k >= 0) && v > 0.64;
+      npc.visible = v > 0.64 && (i === 0 || b.lots.slice(i, i + 4).some((k) => k >= 0));
       if (!npc.visible) return;
       const a = time * (0.32 + j * 0.04) + j,
         u = 0.5 + 0.5 * sin(a);
@@ -930,10 +932,8 @@ function kingdom(ground, lake, city, grove, ages) {
     });
     search.hidden = b.act !== 1 || b.caches.length === 3;
     search.textContent = b.hunt ? "Resume charter" : "Trace a letter";
-    const fields = b.lots.filter((k) => k === 0).length;
-    grove.scale.y *= 0.65 + 0.17 * fields;
-    if (b.orders)
-      city.scale.y *= 0.23 + 0.075 * b.lots.filter((k) => k >= 0).length;
+    // Only the new work rises. Keep occupied buildings at their authored
+    // height so the market and the collision volumes stay aligned.
     towns.forEach((t) => t(v));
     const q = point(target);
     golden.position.copy(q);
@@ -961,15 +961,20 @@ function kingdom(ground, lake, city, grove, ages) {
     const dt = clamp(elapsed - soaked, 0, 0.08);
     soaked = elapsed;
     if (b.act === 2 && era === 3) {
+      // Let players jump a wave. The last quay gives a short safe start
+      // after a rescue, even when a current is still crossing the dock.
+      const exposed = danger && elapsed >= rescueUntil && near < 0 &&
+        p.y - 2.25 < lake.position.y + 0.4;
       breath = clamp(
-        breath + dt * (danger ? -(0.45 + 0.12 * current()) : 0.48),
+        breath + dt * (exposed ? -(0.4 + 0.1 * current()) : 0.48),
       );
       if (!breath) {
         const i = b.last ?? 0;
         p.x = coord[i][0];
         p.z = coord[i][1];
         breath = 1;
-        tell("The current returned you to the last quay.");
+        rescueUntil = elapsed + 5;
+        tell("Back at the quay. Jump over the orange waves.");
       }
     }
     road.forEach((o, j) => {
@@ -983,6 +988,7 @@ function kingdom(ground, lake, city, grove, ages) {
       );
     });
     const here = near === target && era === project;
+    scene.userData.recommendedEra = b.act === 4 ? null : project;
     sealClock.visible = !!b.hunt && era === project;
     if (b.hunt) {
       sealClock.position.copy(q);
@@ -993,9 +999,7 @@ function kingdom(ground, lake, city, grove, ages) {
       hand.scale.setScalar(aligned() ? 0.21 : 0.14);
       marker.enabled = golden.visible = !here;
       alt.hidden =
-        cycle.hidden =
         reset.hidden =
-        recommend.hidden =
         preview.hidden =
         advance.hidden =
           true;
@@ -1043,8 +1047,6 @@ function kingdom(ground, lake, city, grove, ages) {
     preview.hidden =
       !open() || ready || near < 0 || here || b.lots[near] === era;
     preview.textContent = "Build " + works[era] + " here";
-    cycle.hidden = !open() || ready;
-    recommend.hidden = !open() || ready;
     reset.hidden = !open() || ready || b.lots.includes(-1);
     alt.hidden = !atCouncil;
     alt.textContent = realm[7];
@@ -1062,16 +1064,15 @@ function kingdom(ground, lake, city, grove, ages) {
               loads[b.shipment] +
               " to " +
               places[target] +
-              ". Avoid orange currents."
+              ". Jump over orange currents with G."
             : ready
               ? "Return to Hearth in the Sun dynasty."
               : here
                 ? "Found " +
                   works[project] +
                   " here or choose a different project."
-                : "Press Space to face " +
-                  places[target] +
-                  ". Walk with W. Build with Space.",
+                : "Build a " + works[project].toLowerCase() + " at " +
+                  places[target] + " in " + ages[project] + ". Press F to track it.",
     );
     meter(
       b.act === 4
@@ -1506,8 +1507,7 @@ function riverSerpent(kingdomState, lake, city, grove, ages) {
     resolve(true);
   }
   function cycle() {
-    if (stage < 3)
-      slider.value = 333 * ((Math.round(+slider.value / 333) + 1) % 4);
+    if (stage < 3) nextRiverEra();
   }
   function move(n) {
     if (stage > 0 && stage < 3) aim = clamp(aim + n, 0, 2);
@@ -1521,7 +1521,6 @@ function riverSerpent(kingdomState, lake, city, grove, ages) {
   }
   const left = tool("Left", () => move(-1)),
     right = tool("Right", () => move(1)),
-    shift = tool("Next era", cycle),
     again = tool("Rewind", rewind);
   const level = tool("", () => {
     if (running || stage === 3) return;
@@ -1548,7 +1547,7 @@ function riverSerpent(kingdomState, lake, city, grove, ages) {
   journal = () =>
     "<h3>The drowned mother</h3><p>" +
     chapters[stage][1] +
-    "</p><p>Press Q to cycle through time or drag the clock. Move with A or D. When the rings meet, press Space. Each miss costs one gate. Seal with 6 to 15 percent remaining to repair a gate. C rewinds the wave. The last chapter changes targets halfway through. Wait for the second vision.</p><p>Every chapter saves separately. Leaving or reloading restarts the current chapter. Both gifts carry over between provinces.</p><p>Wins    " +
+    "</p><p>Press Q to cycle through time or select an era. Move with A or D. When the rings meet, press Space. Each miss costs one gate. Seal with 6 to 15 percent remaining to repair a gate. C rewinds the wave. The last chapter changes targets halfway through. Wait for the second vision.</p><p>Every chapter saves separately. Leaving or reloading restarts the current chapter. Both gifts carry over between provinces.</p><p>Wins    " +
     data.wins +
     "    Best    " +
     (levels[data.best - 1] || "Unranked") +
@@ -1567,8 +1566,8 @@ function riverSerpent(kingdomState, lake, city, grove, ages) {
     draw();
     flash = max(0, flash - dt * 1.7);
     scare = max(0, scare - dt * 1.85);
-    city.scale.y = min(city.scale.y, 0.64);
-    grove.scale.y *= 0.35;
+
+
     const surge = running ? progress : 0,
       calm = stage === 3;
     const x = sin(clock * 0.75) * (calm ? 3 : 7);
@@ -1663,11 +1662,11 @@ function riverSerpent(kingdomState, lake, city, grove, ages) {
     left.hidden = right.hidden = stage === 0 || calm;
     level.hidden = running || calm;
     level.textContent = "Difficulty    " + levels[data.level];
-    shift.hidden = calm;
     again.hidden = !running || !reversals;
     scales.hidden = !calm || ended;
     retry.hidden = !ended;
     slider.hidden = calm;
+    scene.userData.defending = true;
     if (!calm)
       bossPulse(
         "The drowned mother",
@@ -1769,7 +1768,7 @@ function lastFerryLesson(ground, lake, ages) {
   }
   if (l.beat) [p.x, p.z] = site(l.beat - 1);
   slider.value = 333 * era();
-  pitch = -0.33;
+  pitch = -0.15;
   yaw = 0;
   const gemLight = gem(scene, 0, 0, 0),
     mark = tag(gemLight, "Sia", guide, 1, 85);
@@ -1948,11 +1947,8 @@ function lastFerryLesson(ground, lake, ages) {
     }
   }
   const other = tool("Pilot school", () => next("Pilot school"));
-  const cycle = tool("Next era", () => {
-    slider.value = 333 * ((actual + 1) % 4);
-  });
   extraKey = (k) => {
-    if (k === "KeyQ") cycle.onclick();
+    if (k === "KeyQ") nextRiverEra();
     if (k === "KeyF") guide();
     if (k === "KeyC" && !other.hidden) other.onclick();
   };

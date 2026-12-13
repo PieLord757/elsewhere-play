@@ -1,5 +1,13 @@
 # Elsewhere
 
+## Eons
+
+[Play The Ninth Bell](https://sathwik.com/elsewhere-play/eons/?chapter=bell). Rescue four keepers above the city. Select an era to restore a bridge. Press F to face it. Walk forward before you press Space to jump. The wider left path gives you 12 seconds. The narrower right path gives you 17 seconds.
+
+[Continue River Crown](https://sathwik.com/elsewhere-play/eons/?chapter=saga). Press F to track a project. Choose an era by name. Jump over a current with G. The tower reward adds grain or sails to every province.
+
+Read the [Eons controller and physics guide](src/EONS.md) before changing movement or building a route.
+
 ## Movement and solid scenery
 
 In Soulshift, press F to face the next turn around a blocked trail in The Hollow Bell or The Wild Accord. Press W to move. Approach rock piles to break them. Use the burrow ability to cross root walls.

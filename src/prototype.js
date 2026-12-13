@@ -228,17 +228,6 @@ function look(pos, tilt = pitch) {
   cam.position.copy(pos);
   cam.rotation.set(tilt, yaw, 0, "YXZ");
 }
-function walk(dt, ground, speed = 7, limit = 46) {
-  const before = p.clone();
-  p.addScaledVector(inputs(), dt * speed * (keys.ShiftLeft ? 1.85 : 1));
-  p.x = clamp(p.x, -limit, limit);
-  p.z = clamp(p.z, -limit, limit);
-  p.y = ground(p.x, p.z) + 2.25;
-  slideEye(before, p, 2.25);
-  p.x = clamp(p.x, -limit, limit);
-  p.z = clamp(p.z, -limit, limit);
-  look(p);
-}
 function setup(top, horizon, fog = 0.012) {
   scene.fog = new T.FogExp2(horizon, fog);
   ambient = new T.HemisphereLight(0xfff6e8, 0xb8a7c2, 1.63);
@@ -545,6 +534,7 @@ function eons() {
     dust = mote(),
     pts = [];
   riverHorizon(ground, city);
+  const vista = riverVista(ground, lake, city, grove);
   clockQuay(city, ground);
   if (!isSoftware && typeof window !== "undefined") {
     const random = seeded(397),
@@ -600,6 +590,9 @@ function eons() {
   const roots = !special && riverRoots(ground, lake, city);
   const swifts = !special && swiftHouse(ground, lake);
   const updateBounce = prepareBounce(scene, ground);
+  const move = riverMotor(ground, lake, chron.support);
+  const dial = eraDial(ages, move, chron);
+  chron.bindMotor?.(move);
   update = (dt) => {
     age = mix(age, +slider.value / 1000, 1 - exp(-4 * dt));
     let v = age * 3,
@@ -623,11 +616,13 @@ function eons() {
     grove.visible = forest > 0.14;
     dust.rotation.y = time * 0.012;
     if (!special) roots.before(v);
-    walk(dt, (x, z) => max(ground(x, z), lake.position.y - 0.54), 8, 35);
+    move(dt);
     district(v);
     festival(time);
     market(elapsed);
-    chron(v, age);
+    chron(v, age, dt);
+    dial();
+    vista(dt, v);
     if (!special) {
       canal(dt, v);
       roots.after();

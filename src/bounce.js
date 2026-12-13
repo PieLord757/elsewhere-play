@@ -199,7 +199,7 @@ function prepareBounce(root, ground = () => 0) {
   // storyStart releases this handler when the player leaves the scene.
   const prior = extraKey;
   extraKey = (code) => {
-    if (code !== "KeyG") return prior?.(code);
+    if (code !== "KeyB") return prior?.(code);
     if (!weight.value) {
       tell("Return to the Sun dynasty to compare light");
       return;

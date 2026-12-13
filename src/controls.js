@@ -9,6 +9,9 @@ if (typeof window !== "undefined") {
 }
 function start(i) {
   resetClash();
+  if (i !== 0 || !sagaActive() || lessonRequested || bossRequested) bellRequested = false;
+  $("#epochs").hidden = true;
+  document.body.classList.toggle("river", i === 0 && !expedition && !skyChapter);
   lessonSetup(i);
   const duel = bossRequested && sagaActive();
   bossRequested = false;
@@ -84,7 +87,7 @@ function start(i) {
     ? chapterInfo(i)[0]
     : intros[i][0];
   $("#keys").textContent = [
-    "WASD to explore    Drag to look    Scroll to change time",
+    "WASD to explore    Drag to look    Q   Change era    Shift   Sprint    G   Jump",
     "WASD to walk    Drag to look    Click to fall",
     "WASD move    Drag to look    Click wildlife    Space ability",
     "WASD to move    Click a miniature to enter    Space talks or tows    Q changes size    Backspace returns",
@@ -122,7 +125,7 @@ function start(i) {
       "\nE   Inhabit the highlighted animal\nWheel   Zoom\nH   Return to human form\nF   Face the trail\nShift   Sprint" +
       (expedition ? "\nC   Call herd" : "\nT   Lost towns\nB   Strike a shade");
   if (!isSoftware && !expedition && !skyChapter && mode === 0)
-    $("#keys").textContent += "\nG   Compare bounced light in the Sun dynasty";
+    $("#keys").textContent += "\nB   Compare bounced light in the Sun dynasty";
   atmosphere();
   stageVista();
   update(0);
@@ -137,7 +140,7 @@ function start(i) {
       save();
     }
   } else missionIntro();
-  const query = learning
+  const query = bellRequested ? "?chapter=bell" : learning
     ? "?chapter=learn"
     : duel
       ? "?chapter=boss"
@@ -363,8 +366,6 @@ onwheel = (e) => {
       0.62,
       2.6,
     );
-  if (mode === 0 && !expedition && !skyChapter)
-    slider.value = clamp(+slider.value + e.deltaY * 0.7, 0, 1000);
 };
 let pad = $("#pad");
 pad.onpointerdown = (e) => {
@@ -445,7 +446,9 @@ encore = new URLSearchParams(location.search).get("chapter") === "encore";
 bossRequested = new URLSearchParams(location.search).get("chapter") === "boss";
 lessonRequested =
   new URLSearchParams(location.search).get("chapter") === "learn";
+bellRequested = new URLSearchParams(location.search).get("chapter") === "bell";
 sagaRequested =
+  bellRequested ||
   lessonRequested ||
   bossRequested ||
   new URLSearchParams(location.search).get("chapter") === "saga";

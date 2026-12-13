@@ -577,7 +577,7 @@ function lineage(ground, lake, city, grove, ages) {
     "<h3>The First Seed</h3><p>" +
     (s.fate ? s.fate.title : route.text + " Visit " + ages[route.age] + ".") +
     "</p>" +
-    "<p>Walk north from Hearth. Use the time slider or press Space to face your next task and set the clock. Stand near a town to change its history.</p>" +
+    "<p>Walk north from Hearth. Select an era or press Space to face your next task and set the clock. Stand near a town to change its history.</p>" +
     "<p>In the dunes, plant a chain of trees beside the stone rings. A gap stops trade. Each chain needs both pears and cedar to found towns. Changing a seed removes its workshop.</p>" +
     "<p>In the Sun dynasty, mills on pear lots feed two more towns each. Each cedar yard launches 120 seats. Build a bell on either lot. In Wildwood the bell calls the nearest families first. Any edit resets the warning.</p>" +
     rows
