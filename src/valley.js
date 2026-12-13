@@ -97,7 +97,7 @@ const wildlife = [
 ];
 function creature(id) {
   if (id >= 12) return localAnimal(id);
-  if (!id) return ranger();
+  if (!id) return journeyRanger();
   if (id === 1) {
     let a = animal(0, scene);
     mesh(a, rod, 0xef4519, 0, 1, -0.54, 0.44, 0.13, 0.42);
@@ -209,7 +209,7 @@ function paintFeather(c) {
   }));
 }
 function soul(runInfo = null) {
-  setup(0x25629c, 0xffdbad, 0.0036);
+  setup(0x25629c, 0xffdbad, 0.0047);
   const quests = [
     [
       1,
@@ -355,7 +355,7 @@ function soul(runInfo = null) {
   }
   const floor = (x, z) => max(0.18, land(x, z));
   let greens = [
-    0x537754, 0xbab74f, 0x76978c, 0x899968, 0x8eab48, 0xcda55a, 0x51836e,
+    0x537754, 0xbab74f, 0x76978c, 0x899968, 0x707a39, 0xcda55a, 0x51836e,
     0x8681a4, 0xd4a94d,
   ];
   terrain(
@@ -454,7 +454,7 @@ function soul(runInfo = null) {
     }
     for (let vs of tiles.values()) {
       const tile = batch(scene, geometry, vs);
-      if (isSoftware) trackScenery(tile, 315);
+      if (isSoftware) trackScenery(tile, 205);
     }
   }
   let edge = [];
@@ -944,6 +944,7 @@ function soul(runInfo = null) {
   };
   journal = () =>
     "<p>Click a nearby animal or its name. Walk to the gold circle in the indicated form and use its ability. Hold Shift to sprint. Fly with W and steer by looking up or down. F faces the trail. H returns you to human form.</p>" +
+    (pilgrimage?.log() || "") +
     (hunt?.log() || "") +
     album(
       "Field guide    " + seen.size + " of " + (wildlife.length - 1),
@@ -974,6 +975,7 @@ function soul(runInfo = null) {
   const bridge = spiritBridge(floor);
   const hunt = runInfo ? null : wardens(floor, spawn, namesOfRegions);
   const den = runInfo ? null : lostCub(floor);
+  const pilgrimage = runInfo ? null : redleafPilgrimage(land);
   if (runInfo) {
     lead.hidden = detour.hidden = true;
     convoy = caravan(runInfo, floor, spawn, arch, flies, abilities);
@@ -1040,6 +1042,8 @@ function soul(runInfo = null) {
       }
       p.y = mix(p.y, floor(p.x, p.z) + alt, 1 - exp(-dt * 15));
     }
+    scene.userData.airborne = alt > 0.25 || !!transfer;
+    pilgrimage?.tick(t, form, !!transfer);
     den?.(dt, form, transfer);
     trialTick();
     sway();
@@ -1106,14 +1110,14 @@ function soul(runInfo = null) {
     flash.scale.setScalar(0.25 + (1 - pulse) * 21);
     let night = lightTime ? 1 : 0.5 - 0.5 * cos(t * 0.019);
     sky.material.uniforms.night.value = night;
-    sky.material.uniforms.high.value.set(0x267dc3).lerp(C(0x08144c), night);
-    scene.fog.color.set(0xffddbb).lerp(C(0x555782), night);
+    sky.material.uniforms.high.value.set(0x3f859d).lerp(C(0x08144c), night);
+    scene.fog.color.set(0xffce9f).lerp(C(0x555782), night);
     sky.material.uniforms.low.value.copy(scene.fog.color);
     ambient.intensity = 1.54 - night * 0.81;
     sun.intensity = 2.33 - night * 1.83;
     sun.target.position.copy(p);
     sun.target.updateMatrixWorld();
-    sun.position.copy(p).add(V(35, 44, -22));
+    sun.position.copy(p).add(V(26, 24, -50));
     moon.position.copy(p).add(V(-132, 114, -376));
     halo.position.copy(moon.position);
     motes.position.copy(p);
@@ -1199,5 +1203,585 @@ function soul(runInfo = null) {
       info(hearths[choir.nearby.id][0]);
     }
     hunt?.tick(dt, form, !!transfer);
+  };
+}
+
+// Three bells preserve the rhythm the siblings used to find one another.
+// Use a private stream so this grove never moves a wildlife spawn.
+function redleafPilgrimage(land) {
+  const grove = group(),
+    rand = seeded(17023);
+  const timber = [],
+    stone = [],
+    metal = [],
+    wood = [],
+    cloth = [],
+    light = [],
+    roof = [],
+    crown = [],
+    leaf = [],
+    branches = [];
+  const colors = [0x981e13, 0xca2712, 0xed4912, 0xff7419, 0xffae2b];
+  // Sample the same triangular surface as the valley mesh. Small steps and
+  // fallen leaves otherwise float above the terrain between grid vertices.
+  function ground(x, z) {
+    const size = 2200 / 370,
+      ax = Math.floor(x / size) * size,
+      az = Math.floor(z / size) * size;
+    const u = (x - ax) / size,
+      v = (z - az) / size;
+    const b = land(ax + size, az),
+      c = land(ax, az + size);
+    return u + v < 1
+      ? (1 - u - v) * land(ax, az) + u * b + v * c
+      : (u + v - 1) * land(ax + size, az + size) + (1 - v) * b + (1 - u) * c;
+  }
+  const path = (z) => -0.8 * sin(z * 0.2 + 1.6) + smooth(15, 35, -z) * 8;
+  // One branch per instance, including the taper into its forks.
+  const axis = V(0, 1, 0),
+    rotation = new T.Quaternion(),
+    angles = new T.Euler();
+  function bough(a, b, r, c) {
+    const d = b.clone().sub(a),
+      m = a.clone().lerp(b, 0.5);
+    rotation.setFromUnitVectors(axis, d.clone().normalize());
+    angles.setFromQuaternion(rotation);
+    branches.push([
+      m.x,
+      m.y,
+      m.z,
+      r,
+      d.length() + 0.4 * r,
+      r,
+      c,
+      angles.x,
+      angles.y,
+      angles.z,
+    ]);
+  }
+  // Alternating trunks open up the view toward the ribbon and the fox.
+  for (const [x, z, h] of [
+    [-4.9, 3.1, 9.2],
+    [6.6, 2.4, 10.3],
+    [-8.4, -6, 11],
+    [7.6, -9, 7.2],
+    [-9, -16, 8],
+    [10, -21, 12],
+    [-4.4, -26, 8.7],
+    [14, -33, 10],
+    [3, -41, 9],
+  ]) {
+    const side = Math.sign(x),
+      root = V(x, ground(x, z) - 0.24, z),
+      knee = root.clone().add(V(-side * 0.42, 0.27 * h, 0.34)),
+      fork = knee.clone().add(V(side * 0.65, h * 0.22, -0.16));
+    bough(root, knee, h * 0.093, 0x53322a);
+    bough(knee, fork, h * 0.067, 0x452d29);
+    for (let k = 0; k < (isSoftware ? 3 : 8); k++) {
+      const a = (tau * k) / 8;
+      const rx = x + sin(a) * (1.2 + rand(1.3)),
+        rz = z + cos(a) * (1.2 + rand(1.3));
+      bough(
+        root.clone().add(V(0, 0.9, 0)),
+        V(rx, ground(rx, rz) - 0.12, rz),
+        0.35,
+        0x42261f,
+      );
+    }
+    for (let j = 0; j < (isSoftware ? 4 : 9); j++) {
+      const a = 2.4 * j + rand(0.35),
+        spread = h * (0.13 + rand(0.28));
+      const bend = fork
+        .clone()
+        .add(
+          V(
+            sin(a) * spread * 0.69,
+            h * (0.1 + rand(0.18)),
+            cos(a) * spread * 0.67,
+          ),
+        );
+      const tip = bend
+        .clone()
+        .add(
+          V(
+            sin(a + 0.42) * spread * 0.64,
+            h * (0.08 + rand(0.15)),
+            cos(a + 0.42) * spread * 0.64,
+          ),
+        );
+      bough(fork, bend, h * 0.043, 0x4a2b23);
+      bough(bend, tip, h * 0.023, 0x5c3824);
+      const radius = h * (0.17 + rand(0.084)),
+        c = colors[Math.floor(rand(4))];
+      crown.push([
+        tip.x,
+        tip.y,
+        tip.z,
+        radius,
+        radius * 0.42,
+        radius * 0.9,
+        c,
+        0.2,
+        a,
+        0.1,
+      ]);
+      if (isSoftware) continue;
+      for (let m = 0; m < 5; m++) {
+        const q = m * 2.4 + rand(0.5),
+          t = tip
+            .clone()
+            .add(
+              V(
+                sin(q) * radius * 0.86,
+                (rand(1) - 0.52) * radius * 0.62,
+                cos(q) * radius * 0.84,
+              ),
+            );
+        bough(bend, t, h * 0.009, 0x5e3527);
+        crown.push([
+          t.x,
+          t.y,
+          t.z,
+          0.46 * radius,
+          0.21 * radius,
+          0.51 * radius,
+          c,
+          0.35,
+          q,
+          0.18,
+        ]);
+        for (let n = 0; n < 33; n++) {
+          const b = rand(tau),
+            s = 0.19 + rand(0.31),
+            l = radius * (0.3 + rand(0.37));
+          leaf.push([
+            t.x + l * sin(b),
+            t.y + radius * (rand(0.68) - 0.42),
+            t.z + l * cos(b),
+            s,
+            s,
+            s,
+            colors[Math.floor(rand(5))],
+            rand(1.4) - 0.7,
+            b,
+            rand(1.5) - 0.75,
+          ]);
+        }
+      }
+    }
+  }
+  // Uneven thresholds, slate caps, brass bindings and tasseled ropes.
+  const gates = [
+    [0, -1.9, 1],
+    [path(-18), -18, -1],
+    [path(-30), -30, 1],
+  ];
+  const bells = [];
+  for (let i = 0; i < gates.length; i++) {
+    const [x, z, side] = gates[i],
+      y = ground(x, z),
+      lintel = y + 4.85;
+    for (const s of [-1, 1]) {
+      const u = x + s * 3.54;
+      timber.push([u, y + 2.3, z, 0.29, 6.25, 0.29, 0xac2c17, 0, 0, s * 0.041]);
+      for (const [l, r, h, c] of [
+        [0.18, 0.51, 0.96, 0x333338],
+        [0.76, 0.38, 0.26, 0x483738],
+        [4.05, 0.36, 0.38, 0x3f2523],
+        [4.63, 0.46, 0.18, 0x271e21],
+      ]) {
+        timber.push([u - s * (l - 2.3) * 0.041, y + l, z, r, h, r, c]);
+        metal.push([
+          u - s * (l - 2.3) * 0.041,
+          y + l + h * 0.5,
+          z,
+          r + 0.015,
+          0.073,
+          r + 0.015,
+          0xffbf69,
+        ]);
+      }
+      wood.push(
+        [u, lintel - 0.08, z, 1.09, 0.21, 1.52, 0x702011],
+        [u, lintel - 0.27, z, 0.78, 0.19, 1.15, 0xb14119],
+      );
+      for (let j = 0; j < 3; j++)
+        wood.push([
+          u,
+          lintel - 0.43 - j * 0.125,
+          z,
+          0.69 - j * 0.11,
+          0.135,
+          0.89 - j * 0.15,
+          0x5f2c1f,
+        ]);
+      const lx = x + s * 4.85,
+        ly = ground(lx, z + 0.6);
+      stone.push(
+        [lx, ly + 0.22, z + 0.6, 0.88, 0.59, 0.88, 0x756958],
+        [lx, ly + 0.88, z + 0.6, 0.43, 0.98, 0.43, 0x8e7a66],
+        [lx, ly + 1.32, z + 0.6, 0.96, 0.19, 0.96, 0x56505a],
+      );
+      light.push([lx, ly + 1.69, z + 0.6, 0.53, 0.6, 0.53, 0xffb35d]);
+      for (const dx of [-0.31, 0.31])
+        for (const dz of [-0.31, 0.31])
+          wood.push([
+            lx + dx,
+            ly + 1.69,
+            z + 0.6 + dz,
+            0.074,
+            0.65,
+            0.074,
+            0x502918,
+          ]);
+      for (let j = 0; j < 4; j++)
+        roof.push([
+          lx,
+          ly + 2.06 + j * 0.1,
+          z + 0.6,
+          1.16 - 0.22 * j,
+          0.11,
+          1.16 - 0.22 * j,
+          0x3b4147,
+        ]);
+      metal.push([lx, ly + 2.51, z + 0.6, 0.135, 0.17, 0.135, 0xca914b]);
+    }
+    wood.push(
+      [x, lintel - 0.86, z, 8.73, 0.26, 0.27, 0xb9330d],
+      [x, lintel + 0.09, z, 9.45, 0.44, 0.64, 0x9b2b14],
+      [x, lintel - 0.42, z, 0.76, 1.02, 0.39, 0x35222a],
+    );
+    for (let n = -10; n <= 10; n++) {
+      const q = n * 0.485,
+        h = 0.35 + 0.53 * (n / 10) ** 4,
+        roll = 0.43 * (n / 10) ** 3;
+      roof.push([
+        x + q,
+        lintel + h + 0.14,
+        z,
+        0.56,
+        0.28,
+        1.11,
+        0x242934,
+        0,
+        0,
+        roll,
+      ]);
+      wood.push([
+        x + q,
+        lintel + h - 0.046,
+        z,
+        0.56,
+        0.13,
+        0.96,
+        0x78251e,
+        0,
+        0,
+        roll,
+      ]);
+      if (!isSoftware)
+        metal.push([
+          x + q,
+          lintel + h + 0.15,
+          z + 0.56,
+          0.05,
+          0.095,
+          0.045,
+          0xe5a656,
+        ]);
+    }
+    for (let n = -10; n <= 10; n++) {
+      const u = n * 0.31,
+        h = lintel - 1.63 + 0.52 * (n / 10) ** 2;
+      wood.push([
+        x + u,
+        h,
+        z + 0.25,
+        0.34,
+        0.064,
+        0.064,
+        0xffc778,
+        0,
+        0,
+        (0.32 * n) / 10,
+      ]);
+      if (n % 2 === 0) {
+        cloth.push([
+          x + u,
+          h - 0.24,
+          z + 0.25,
+          0.11,
+          0.46,
+          0.02,
+          n % 4 === 0 ? 0xffebbf : 0xbd3220,
+          0.19,
+          0,
+          0.1 * sin(n),
+        ]);
+      }
+    }
+    const bx = x + side * 2.39;
+    wood.push([bx, y + 3.12, z + 0.4, 0.06, 1.66, 0.06, 0xe1a46e]);
+    // showTargets aims at two metres above a bell station's origin.
+    const station = group(grove, bx, y + 0.18, z + 0.4);
+    const bell = group(station, 0, 2.47, 0);
+    const bellMetal = new T.MeshStandardMaterial({
+      color: 0xd49447,
+      metalness: 0.52,
+      roughness: 0.34,
+    });
+    mesh(
+      bell,
+      new T.CylinderGeometry(0.17, 0.41, 0.63, isSoftware ? 6 : 18),
+      bellMetal,
+      0,
+      -0.23,
+      0,
+    );
+    mesh(bell, rod, bellMetal, 0, -0.55, 0, 0.45, 0.095, 0.45);
+    const soul = mesh(
+      bell,
+      ball,
+      new T.MeshBasicMaterial({ color: 0xffcf80 }),
+      0,
+      -0.72,
+      0,
+      0.155,
+    );
+    const sash = box(bell, 0xd72c1c, 0, -1.07, 0, 0.15, 0.61, 0.048);
+    bells.push({ station, bell, soul, sash });
+  }
+
+  for (let i = 0; i < (isSoftware ? 26 : 68); i++) {
+    const z = 6 - i * (isSoftware ? 1.52 : 0.7),
+      center = path(z);
+    const x = center + rand(0.33) - 0.165;
+    const yaw = 0.22 * cos(z * 0.2) + rand(0.19);
+    const n = isSoftware ? 1 : 2 + (i % 2);
+    for (let j = 0; j < n; j++) {
+      const sx = x + ((j + 0.5) / n - 0.5) * 2.37;
+      stone.push([
+        sx,
+        ground(sx, z) - 0.105,
+        z + rand(0.07),
+        2.26 / n,
+        0.25,
+        isSoftware ? 1.42 : 0.64,
+        [0x99917b, 0x807975, 0x75766a, 0x666251][(j + i) % 4],
+        0,
+        yaw * 0.47,
+        rand(0.06) - 0.03,
+      ]);
+    }
+  }
+  finishSurface(batch(grove, rod, timber), "wood", 2, 3);
+  finishSurface(batch(grove, cube, wood), "wood", 2, 1);
+  finishSurface(batch(grove, cube, roof), "slate", 1, 1);
+  finishSurface(batch(grove, rod, metal), "bronze", 2, 1);
+  finishSurface(batch(grove, cube, stone, false), "slate", 1, 1);
+  finishSurface(batch(grove, cube, cloth, false), "cloth", 1, 1);
+  finishSurface(
+    batch(
+      grove,
+      new T.CylinderGeometry(0.58, 1, 1, isSoftware ? 4 : 7),
+      branches,
+    ),
+    "wood",
+    2,
+    2,
+  );
+  const fire = batch(grove, cube, light, false, new T.MeshBasicMaterial());
+  fire.material.color.multiplyScalar(2.7);
+  batch(
+    grove,
+    ball,
+    crown,
+    true,
+    new T.MeshLambertMaterial({ flatShading: true }),
+  );
+  let shower;
+  if (!isSoftware) {
+    // Fold five lobes around each stem. The falling leaves share the canopy mesh.
+    const maple = new T.BufferGeometry(),
+      coords = [];
+    for (let i = -2; i <= 2; i++) {
+      const a = i * 0.75,
+        l = 0.63 - abs(i) * 0.11;
+      const point = (q, r, h) => [sin(q) * r, h, cos(q) * r];
+      coords.push(
+        0,
+        0,
+        -0.23,
+        ...point(a - 0.49, l * 0.55, 0.07),
+        ...point(a, l, 0.01),
+        0,
+        0,
+        -0.23,
+        ...point(a, l, 0.01),
+        ...point(a + 0.49, l * 0.55, 0.07),
+      );
+    }
+    maple.setAttribute("position", new T.Float32BufferAttribute(coords, 3));
+    maple.computeVertexNormals();
+    const canopy = new T.MeshLambertMaterial({
+      side: T.DoubleSide,
+      emissive: 0x551508,
+    });
+    canopy.onBeforeCompile = (s) => {
+      s.uniforms.season = wind;
+      s.vertexShader =
+        "uniform float season;\n" +
+        s.vertexShader.replace(
+          "#include <begin_vertex>",
+          `
+      #include <begin_vertex>
+      vec3 root=instanceMatrix[3].xyz;
+      transformed.y+=.34*sin(season*2.+root.x*1.3+root.z)*(position.z+.23);
+      transformed.x+=.23*sin(season*.78+root.y+root.z*.47);`,
+        );
+    };
+    groundCover(grove, maple, leaf, canopy, 45);
+    const litter = [];
+    for (let j = 0; j < 1730; j++) {
+      const z = 6 - rand(40),
+        x = path(z) + (rand(2) - 1) * 5;
+      const l = 0.086 + rand(0.19);
+      litter.push([
+        x,
+        ground(x, z) + (abs(x - path(z)) < 1.27 ? 0.06 : 0.025),
+        z,
+        l,
+        l,
+        l,
+        colors[j % 5],
+        rand(0.23),
+        rand(tau),
+        rand(0.24),
+      ]);
+    }
+    groundCover(
+      grove,
+      maple,
+      litter,
+      new T.MeshLambertMaterial({ side: T.DoubleSide }),
+      24,
+    );
+    const fall = new T.MeshLambertMaterial({
+      side: T.DoubleSide,
+      emissive: 0x692212,
+    });
+    fall.onBeforeCompile = (s) => {
+      s.uniforms.season = wind;
+      s.vertexShader =
+        "uniform float season;\n" +
+        s.vertexShader.replace(
+          "#include <begin_vertex>",
+          `
+      #include <begin_vertex>
+      vec3 root=instanceMatrix[3].xyz;
+      float drift=season*(.7+.4*fract(root.x)) + root.y;
+      float h=mod(drift,6.);
+      float a=2.*drift+root.x;
+      transformed*=smoothstep(0.,.4,h)*(1.-smoothstep(5.55,6.,h));
+      transformed.xy=mat2(cos(a),sin(a),-sin(a),cos(a))*transformed.xy;
+      transformed+=vec3(.69*sin(a*.72)+.34*h,6.-h,.35*cos(a)) / instanceMatrix[0][0];`,
+        );
+    };
+    const drift = [];
+    for (let j = 0; j < 186; j++) {
+      const x = rand(20) - 10,
+        z = 5 - rand(31),
+        s = 0.076 + rand(0.125);
+      drift.push([x, ground(x, z) + rand(0.6), z, s, s, s, colors[j % 5]]);
+    }
+    shower = batch(grove, maple, drift, false, fall);
+    shower.computeBoundingSphere();
+    shower.boundingSphere.radius += 8;
+  }
+  const lines = [
+    "When we were small, I rang this bell to tell her I was lost.",
+    "She answered from the old gate. Two notes meant stay where you are.",
+    "The stag knew both notes. It always led us home.",
+  ];
+  const names = [
+    "Ring the first bell",
+    "Ring the second bell",
+    "Ring the third bell",
+  ];
+  const needs = [
+    "Return to human form to pull this cord.",
+    "Only a fox can hear this bell.",
+    "Touch the last bell with a stag’s antlers.",
+  ];
+  const pitches = [19, 26, 31];
+  let current = 0,
+    blocked = false;
+  const played = (i) => !!(book.gateSong & (1 << i));
+  const last = [-20, -20, -20];
+  let lightState = -1;
+  for (const [i, { station }] of bells.entries()) {
+    const label = tag(
+      station,
+      names[i],
+      () => {
+        if (film || blocked) return;
+        if (p.distanceTo(station.position) > 8)
+          return tell("Move closer to the bell.");
+        if (!played(i) && current !== i) return tell(needs[i]);
+        last[i] = elapsed;
+        note(pitches[i], 4);
+        note(pitches[i] + 12, 1.4);
+        if (played(i)) return;
+        book.gateSong = (book.gateSong || 0) | (1 << i);
+        const done = book.gateSong === 7;
+        if (done) book.hunt.amber += 2;
+        save();
+        if (done) {
+          shot(
+            "The way home",
+            "Two notes drift back from the mountains. She heard me. Two amber beads fall from the cord.",
+            station.position.clone().add(V(0, 2, 0)),
+            5,
+            3,
+          );
+        } else tell(lines[i]);
+      },
+      2.95,
+      18,
+    );
+    label.el.className = "tag bell";
+    label.enabled = false;
+    bells[i].label = label;
+  }
+  return {
+    log: () =>
+      "<h3>The way home</h3><p>Follow the stone path through three red gates. Ring the bells as a human, a fox and a stag. The last note releases two amber beads.</p>" +
+      lines.map((line, i) => (played(i) ? "<p>" + line + "</p>" : "")).join(""),
+    tick(t, id, busy) {
+      current = id;
+      blocked = busy;
+      grove.visible = Math.hypot(p.x, p.z + 13) < (isSoftware ? 90 : 260);
+      if (shower) shower.visible = graphics.level < 2;
+      if (lightState !== (book.gateSong || 0)) {
+        lightState = book.gateSong || 0;
+        for (let i = 0; i < 6; i++)
+          fire.setColorAt(i, C(played(i >> 1) ? 0x61ffce : 0xffb35d));
+        fire.instanceColor.needsUpdate = true;
+        bells.forEach(({ label }, i) => {
+          label.el.textContent = played(i) ? "Play the note" : names[i];
+        });
+      }
+      for (const [i, { station, bell, sash, soul, label }] of bells.entries()) {
+        label.enabled = !busy && p.distanceTo(station.position) < 9;
+
+        const age = t - last[i];
+        bell.rotation.z =
+          0.045 * sin(t * 1.8 + i) + 0.72 * sin(age * 8) * exp(-age * 1.65);
+        sash.rotation.x = 0.23 * sin(t * 3 + i);
+        soul.material.color
+          .set(played(i) ? 0x6effdd : 0xffbc53)
+          .multiplyScalar(2 + exp(-age) * 6);
+      }
+    },
   };
 }

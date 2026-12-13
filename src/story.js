@@ -98,7 +98,19 @@ function direct(dt) {
     side = 1 - q;
   $("#elapsed").style.transform = "scaleX(" + k + ")";
   if (f.stage) {
-    const n = f.stage.frame(f.t);
+    // Open on the actual world before cutting to the memory. Rotate and
+    // dolly in camera space so even a replay on a curved planet stays upright.
+    f.establish = f.t < 2.85 && !expedition && !skyChapter && !outing;
+    let n = 0;
+    if (f.establish) {
+      const cut = smooth(0, 3.5, f.t);
+      cam.up.copy(f.up);
+      cam.quaternion.copy(f.q);
+      cam.position.copy(f.pos);
+      cam.translateZ(-cut * 0.48);
+      cam.rotateY((1 - cut) * 0.065);
+      cam.rotateX((1 - cut) * 0.075);
+    } else n = f.stage.frame(f.t);
     if (n !== f.lastBeat) {
       f.lastBeat = n;
       $("#subtitle").textContent = (onCoast() ? coastLines : prologues[mode])[
@@ -121,7 +133,7 @@ function direct(dt) {
     .copy(f.pos)
     .add(off)
     .addScaledVector(cam.up, (f.wide || 5) * side * 0.71)
-    .addScaledVector(dir, side * (mode === 3 ? 3 : 4));
+    .addScaledVector(dir, side * (f.push ?? (mode === 3 ? 3 : 4)));
   cam.lookAt(center);
   cam.quaternion.slerp(f.q, smooth(0.43, 1, k));
   if (k === 1) skip();

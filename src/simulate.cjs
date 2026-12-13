@@ -23,6 +23,15 @@ let source = [
   "branches",
   "playtime",
   "skies",
+  "hero",
+  "horizon",
+  "materials",
+  "shafts",
+  "district",
+  "orbitart",
+  "reflections",
+  "bounce",
+  "ambience",
   "controls",
 ]
   .map((x) => read(x + ".js"))
@@ -59,6 +68,7 @@ const result = require("esbuild").buildSync({
       read("encounters.test.js") +
       read("living.test.js") +
       read("undersea.test.js") +
+      read("discovery.test.js") +
       read("graphics.test.js") +
       (process.argv.includes("--full")
         ? read("stress.test.js")

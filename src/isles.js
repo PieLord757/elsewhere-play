@@ -190,6 +190,7 @@ function floatCity(world, id, win) {
     nearest = null,
     timeHere = 0,
     earned = !!book.boroughs[id],
+    passage = book.meridian === 4,
     storm = 0;
   const benefit = (side) =>
     min(
@@ -396,8 +397,13 @@ function floatCity(world, id, win) {
           -a,
         ]);
     }
-    batch(node, cube, walls);
-    batch(node, cone, roofs);
+    finishSurface(
+      batch(node, cube, walls),
+      w === 3 ? "limestone" : "plaster",
+      1,
+      2,
+    );
+    finishSurface(batch(node, cone, roofs), "slate", 2, 1);
     batch(node, cube, windows, false, new T.MeshBasicMaterial());
     const garden = [],
       bark = [];
@@ -434,6 +440,36 @@ function floatCity(world, id, win) {
     return { node, npc, lamp, origin, blade, i, safe, talked: false };
   });
   const tow = box(root, gold, 0, 0, 0, 0.14, 0.14, 1, true);
+  // The clock's ship sails ahead of the tow and vanishes after its intervention.
+  const pilot = passage ? group(root) : null;
+  let farewell = 0;
+  if (pilot) {
+    const hull = new T.CylinderGeometry(1.25, 0.69, 0.59, 10);
+    finishSurface(
+      mesh(pilot, hull, 0x294550, 0, 0.02, 0, 0.56, 1, 1.22),
+      "wood",
+    );
+    mesh(pilot, rod, 0xffc97b, 0, 0.29, 0, 0.68, 0.12, 1.51, true);
+    mesh(pilot, rod, 0x7e4f35, 0, 1.57, 0, 0.072, 2.47, 0.072);
+    const sheet = new T.BufferGeometry();
+    sheet.setAttribute(
+      "position",
+      new T.Float32BufferAttribute(
+        [
+          0.01, 2.7, 0, 0.01, 0.63, 0, 1.39, 0.63, 0.36, -0.04, 2.34, 0, -1.02,
+          0.62, 0.25, -0.04, 0.62, 0,
+        ],
+        3,
+      ),
+    );
+    mesh(
+      pilot,
+      sheet,
+      new T.MeshBasicMaterial({ color: 0xffebac, side: T.DoubleSide }),
+    );
+    mesh(pilot, round, 0x85fdff, 0, 2.77, 0, 0.17, 0.17, 0.17, true);
+    annulus(pilot, 1.86, -0.24, 0.044, 0x98e8ff);
+  }
   const whale = group(root);
   mesh(whale, round, 0x28233b, 0, 0.6, 0, 1.8, 1.5, 4);
   for (let s of [-1, 1]) {
@@ -512,6 +548,22 @@ function floatCity(world, id, win) {
     player.tick(t, vel.length() > 1);
     if (vel.length() > 1) player.rotation.y = Math.atan2(-vel.x, -vel.z);
     glitter.position.x = sin(t * 0.72);
+    if (pilot) {
+      farewell = max(0, farewell - dt);
+      pilot.visible = passage || farewell > 0;
+      if (passage) {
+        pilot.position.set(
+          pos.x + 3.55 * cos(0.65 * t),
+          0.02 + 0.11 * sin(t * 2.2),
+          pos.z + 3.55 * sin(0.65 * t),
+        );
+        pilot.rotation.y = PI - 0.65 * t;
+        pilot.rotation.z = 0.09 * sin(2.15 * t);
+      } else if (farewell > 0) {
+        pilot.position.y += dt * 5;
+        pilot.scale.setScalar(farewell);
+      }
+    }
     whale.position.set(
       35 * sin(t * 0.52 + id),
       0.23 * sin(t * 3),
@@ -548,9 +600,16 @@ function floatCity(world, id, win) {
         );
       if (!storm && q.distanceTo(whale.position) < 4.5) {
         storm = 4 + benefit(1);
-        active = null;
-        vel.multiplyScalar(-0.6);
-        tell("The tide beast cut the line. Press Space to retie it.");
+        if (passage) {
+          passage = false;
+          farewell = 1;
+          note(31);
+          tell("The little boat turned the beast aside. The line holds.");
+        } else {
+          active = null;
+          vel.multiplyScalar(-0.6);
+          tell("The tide beast cut the line. Press Space to retie it.");
+        }
       } else {
         const side = docks.findIndex((v) => v.distanceTo(q) < 6.5);
         if (side >= 0) {
@@ -656,4 +715,566 @@ function floatCity(world, id, win) {
   };
 
   update(0);
+}
+
+// Grandfather's reading room. All permanent fittings share a small set of batches.
+// This generator is independent of the world and rescue seeds.
+function meridianWorkshop(rooms) {
+  const room = rooms[0],
+    archive = group(room),
+    rand = seeded(21731);
+  const timber = [],
+    metal = [],
+    rivets = [],
+    books = [],
+    glass = [],
+    brights = [],
+    oak = 0x693728,
+    ink = 0x1a2936,
+    gilt = 0xc28545,
+    patina = 0x246267;
+  const paint = (obj, s, n = 1, v = 1) => finishSurface(obj, s, n, v);
+  const brass = () =>
+    new T.MeshStandardMaterial({ metalness: 0.43, roughness: 0.33 });
+  const luminous = () => new T.MeshBasicMaterial();
+  const profiles = [
+    0x70403b, 0x3d5460, 0x985137, 0x575740, 0x206467, 0x5d3546, 0x986f50,
+  ];
+  const low = isSoftware;
+  // The inner edge is outside the walkable disk. Leave tall sections of glass
+  // between the stacks facing sunrise, so direct sunlight reaches the instruments.
+  for (let j = 0; j < 24; j++) {
+    const a = ((j + 0.5) * tau) / 24,
+      x = sin(a),
+      z = cos(a);
+    const put = (list, u, y, r, w, h, d, c, tilt = 0) =>
+      list.push([r * x + u * z, y, r * z - u * x, w, h, d, c, 0, a, tilt]);
+    const shelf = j % 4 < 2 || z < -0.89;
+    put(timber, 0, 0.61, 15.7, 4.22, 1.29, 0.74, oak);
+    for (const y of [0.15, 1.24, 5.31, 9.31, 12.83]) {
+      put(timber, 0, y, 15.77, 4.26, 0.29, 0.88, 0x502d27);
+      put(metal, 0, y + 0.12, 15.31, 4.08, 0.05, 0.1, gilt);
+    }
+    if (shelf) {
+      put(timber, 0, 5.06, 16.04, 4, 7.71, 0.26, 0x231725);
+      for (let k = 0; k < 10; k++) {
+        let y = 1.39 + k * 0.77;
+        put(timber, 0, y, 15.75, 3.87, 0.088, 0.68, oak);
+        if (low && k % 3) continue;
+        for (let u = -1.77; u < 1.63; ) {
+          let w = 0.1 + rand(0.17),
+            h = 0.35 + rand(0.34);
+          if (rand() < 0.14) {
+            u += 0.2;
+            continue;
+          }
+          const r = 15.49 + rand(0.14);
+          put(
+            books,
+            u + w * 0.5,
+            y + 0.05 + h * 0.5,
+            r,
+            w - 0.012,
+            h,
+            0.36,
+            profiles[Math.floor(rand(profiles.length))],
+          );
+          if (!low && rand() < 0.64)
+            put(
+              metal,
+              u + w * 0.5,
+              y + 0.09 + h * 0.64,
+              r - 0.182,
+              w * 0.83,
+              0.035,
+              0.011,
+              gilt,
+            );
+          u += w;
+        }
+      }
+    } else {
+      for (let s = -2; s <= 2; s++)
+        put(metal, s * 0.64, 5.36, 15.99, 0.053, 8, 0.053, patina);
+      for (let y = 2.2; y <= 8.4; y += 1.04)
+        put(metal, 0, y, 15.96, 4.07, 0.042, 0.057, patina);
+      for (let s of [-1, 1])
+        put(glass, s * 1.62, 5.26, 16.04, 0.6, 7.8, 0.03, 0x577292);
+    }
+    for (let s of [-1, 1]) {
+      put(timber, s * 1.96, 6.4, 15.16, 0.23, 12.8, 0.27, 0x36252b);
+      for (const y of [0.29, 3.9, 8, 12.41]) {
+        put(metal, s * 1.96, y, 15.16, 0.33, 0.34, 0.39, gilt);
+        put(rivets, s * 1.96, y, 14.94, 0.08, 0.08, 0.08, 0xffde8f);
+      }
+      put(metal, s * 1.26, 11.21, 15.39, 0.09, 3.21, 0.084, gilt, -s * 0.45);
+      put(
+        glass,
+        s * 1.7,
+        11,
+        15.55,
+        0.37,
+        3.13,
+        0.05,
+        s > 0 ? 0xdb9752 : 0x377684,
+      );
+    }
+    if (low) continue;
+    for (let k = 0; k < 11; k++) {
+      let u = (k - 5) * 0.356;
+      put(
+        metal,
+        u,
+        12.39 - 0.4 * u * u,
+        15.05,
+        0.39,
+        0.083,
+        0.15,
+        gilt,
+        Math.atan(-0.8 * u),
+      );
+    }
+    // Brass dome ribs converge at the open oculus.
+    for (let k = 0; k < 9; k++) {
+      const arc = (theta) =>
+        V(
+          15.21 * x * cos(theta),
+          12.79 + 10 * sin(theta),
+          15.21 * z * cos(theta),
+        );
+      const from = arc((k * PI) / 21),
+        to = arc(((k + 1) * PI) / 21);
+      const mid = from.clone().lerp(to, 0.5);
+      const dir = to.clone().sub(from);
+      const q = new T.Quaternion().setFromUnitVectors(
+        V(0, 1, 0),
+        dir.clone().normalize(),
+      );
+      const e = new T.Euler().setFromQuaternion(q);
+      metal.push([
+        mid.x,
+        mid.y,
+        mid.z,
+        0.14,
+        dir.length() + 0.025,
+        0.18,
+        0x98613e,
+        e.x,
+        e.y,
+        e.z,
+      ]);
+    }
+  }
+  paint(batch(archive, cube, timber, true), "wood", 3, 1);
+  paint(batch(archive, cube, metal, false, brass()), "bronze");
+  if (!low) batch(archive, ball, rivets, false, luminous());
+  batch(archive, cube, books, false);
+  batch(
+    archive,
+    cube,
+    glass,
+    false,
+    new T.MeshBasicMaterial({
+      transparent: true,
+      opacity: 0.48,
+      depthWrite: false,
+    }),
+  );
+  if (!low)
+    for (let angle of [0.25, 0.72, 1.345])
+      annulus(
+        archive,
+        15.21 * cos(angle),
+        12.79 + 10 * sin(angle),
+        0.085,
+        gilt,
+      );
+  // A fine brass compass rose surrounds the loose miniature worlds.
+  for (let j = 0; j < 120; j += low ? 5 : 1) {
+    const a = (j * tau) / 120,
+      h = j % 15 === 0 ? 2.24 : j % 5 === 0 ? 0.67 : 0.24,
+      r = 4.99 - h * 0.5;
+    brights.push([
+      r * sin(a),
+      0.045,
+      r * cos(a),
+      j % 15 === 0 ? 0.1 : 0.029,
+      0.021,
+      h,
+      0xbf9353,
+      0,
+      a,
+    ]);
+  }
+  batch(archive, cube, brights, false, luminous());
+  const floor = mesh(
+    archive,
+    new T.CylinderGeometry(5.23, 5.23, 0.06, 72),
+    new T.MeshStandardMaterial({ color: 0x284555, roughness: 0.32 }),
+    0,
+    -0.019,
+    0,
+  );
+  paint(floor, "slate", 5, 5);
+  const fittings = [],
+    feet = [],
+    papers = [],
+    varnish = [];
+  for (const sign of [-1, 1]) {
+    const x = sign * 3;
+    for (const [y, r, h, c] of [
+      [0.1, 1.66, 0.19, ink],
+      [0.22, 1.59, 0.09, gilt],
+      [0.32, 1.49, 0.14, oak],
+      [0.87, 1.42, 0.1, gilt],
+      [1, 1.6, 0.14, oak],
+      [1.09, 1.62, 0.044, gilt],
+    ])
+      feet.push([x, y, -4, r, h, r, c]);
+    for (let k = 0; k < 36; k++) {
+      const a = (k * tau) / 36;
+      fittings.push([
+        x + 1.35 * sin(a),
+        0.63,
+        -4 + 1.35 * cos(a),
+        0.094,
+        0.52,
+        0.11,
+        gilt,
+        0,
+        a,
+      ]);
+    }
+    // Brass meridians and a suspended needle cradle each globe.
+    const bezel = group(archive, x, 3, -4);
+    bezel.rotation.set(0, 0.43 * sign, -0.39 * sign);
+    for (let rad of [2.32, 2.45])
+      mesh(
+        bezel,
+        new T.TorusGeometry(rad, 0.047, low ? 3 : 6, low ? 32 : 72),
+        gilt,
+      );
+    const divisions = [];
+    for (let k = 0; k < 120; k += low ? 5 : 1) {
+      const a = (k * tau) / 120;
+      divisions.push([
+        2.385 * sin(a),
+        2.385 * cos(a),
+        0,
+        0.027,
+        k % 5 ? 0.13 : 0.24,
+        0.06,
+        k % 5 ? gilt : 0xffdf96,
+        0,
+        0,
+        -a,
+      ]);
+    }
+    batch(bezel, cube, divisions, false, brass());
+    for (let side of [-1, 1]) {
+      mesh(bezel, rod, ink, 0, side * 2.42, 0, 0.124, 0.41, 0.124);
+      mesh(bezel, round, gilt, 0, side * 2.66, 0, 0.16);
+    }
+    // Narrow glassmaker's bench with drawers, books and brass handles.
+    const bx = sign * 6.4,
+      bz = -2.62;
+    varnish.push(
+      [bx, 1.19, bz, 2.28, 0.19, 1.38, oak],
+      [bx, 0.62, bz, 2.12, 1.07, 1.21, 0x40252a],
+    );
+    for (let j = 0; j < 3; j++)
+      for (let s of [-1, 1]) {
+        varnish.push([
+          bx + s * 0.51,
+          0.27 + j * 0.32,
+          bz + 0.621,
+          0.96,
+          0.29,
+          0.062,
+          0x935435,
+        ]);
+        fittings.push([
+          bx + s * 0.51,
+          0.27 + j * 0.32,
+          bz + 0.69,
+          0.21,
+          0.065,
+          0.09,
+          gilt,
+        ]);
+      }
+    for (let k = 0; k < 5; k++) {
+      const ux = bx + 0.52 * sign,
+        uy = 1.34 + 0.129 * k,
+        a = rand(0.28);
+      papers.push([ux, uy, bz, 0.65, 0.102, 0.8, 0xe9c786, 0, a]);
+      varnish.push([ux, uy + 0.058, bz, 0.71, 0.024, 0.84, profiles[k], 0, a]);
+    }
+    for (let k = 0; k < 4; k++)
+      papers.push([
+        bx - 0.43 * sign + rand(0.16),
+        1.3 + 0.009 * k,
+        bz + rand(0.21),
+        0.78,
+        0.007,
+        0.87,
+        0xf0d195,
+        0,
+        rand(0.56) - 0.3,
+      ]);
+  }
+  paint(batch(archive, cube, varnish), "wood", 2, 1);
+  paint(batch(archive, rod, feet, false, brass()), "bronze");
+  batch(archive, cube, papers, false);
+  batch(archive, cube, fittings, false, brass());
+  // Set a midnight enamel sky inside the existing station clock.
+  const face = group(archive, 0, 7.3, -12.6);
+  mesh(
+    face,
+    new T.CylinderGeometry(3.81, 3.81, 0.16, 72),
+    0x0d2340,
+    0,
+    0,
+    -0.22,
+  ).rotation.x = PI / 2;
+  const points = [];
+  for (let i = 0; i < (low ? 100 : 380); i++) {
+    const d = sqrt(rand()) * 3.58,
+      a = rand(tau),
+      s = 0.008 + rand(0.024);
+    points.push([
+      d * sin(a),
+      d * cos(a),
+      -0.1,
+      s,
+      s,
+      s,
+      rand() < 0.7 ? 0x83c5f6 : 0xffdb86,
+    ]);
+  }
+  batch(face, ball, points, false, luminous());
+  for (const radius of [1.17, 2.05, 2.84, 3.08])
+    mesh(
+      face,
+      new T.TorusGeometry(radius, 0.013, low ? 3 : 4, low ? 32 : 72),
+      0xb57d4f,
+      0,
+      0,
+      -0.064,
+    );
+  const sunDial = group(face, 0, 0, 0.27);
+  const teeth = [];
+  for (let j = 0; j < 36; j++) {
+    const a = (j * tau) / 36;
+    teeth.push([
+      0.68 * sin(a),
+      0.68 * cos(a),
+      0,
+      0.053,
+      j % 2 ? 0.3 : 0.76,
+      0.088,
+      0xffc25c,
+      0,
+      0,
+      -a,
+    ]);
+  }
+  batch(sunDial, cube, teeth, false, luminous());
+  mesh(sunDial, round, 0xffdc82, 0, 0, 0, 0.58, 0.58, 0.25, true);
+  // Working telescope. Its brass collar turns to point toward each missing star.
+  const cradle = group(archive, 4.48, 0, 0.12);
+  const tripod = [],
+    rings = [];
+  for (let j = 0; j < 3; j++) {
+    const a = (j * tau) / 3;
+    const at = V(0.96 * sin(a), 0, 0.96 * cos(a));
+    const leg = mesh(
+      cradle,
+      rod,
+      oak,
+      at.x * 0.5,
+      1.04,
+      at.z * 0.5,
+      0.072,
+      2.27,
+      0.072,
+    );
+    leg.quaternion.setFromUnitVectors(
+      V(0, 1, 0),
+      V(-at.x, 2.08, -at.z).normalize(),
+    );
+    tripod.push([at.x, 0.1, at.z, 0.112, 0.19, 0.112, gilt]);
+  }
+  tripod.push(
+    [0, 2, 0, 0.27, 0.26, 0.27, gilt],
+    [0, 2.17, 0, 0.14, 0.24, 0.14, ink],
+  );
+  batch(cradle, rod, tripod, false, brass());
+  const gimbal = group(cradle, 0, 2.33, 0),
+    scope = group(gimbal);
+  scope.rotation.x = PI / 2 + 0.36;
+  for (const [y, r, h, c] of [
+    [-0.5, 0.16, 0.96, ink],
+    [0.47, 0.21, 1.34, patina],
+    [1.23, 0.27, 0.47, ink],
+    [-1.19, 0.085, 0.54, gilt],
+    [-1.47, 0.12, 0.08, ink],
+  ])
+    rings.push([0, y, 0, r, h, r, c]);
+  for (const [y, r] of [
+    [-1.01, 0.18],
+    [-0.78, 0.18],
+    [-0.1, 0.23],
+    [0.27, 0.23],
+    [0.9, 0.23],
+    [1.02, 0.28],
+    [1.45, 0.3],
+  ])
+    rings.push([0, y, 0, r, 0.086, r, gilt]);
+  batch(scope, rod, rings, true, brass());
+  mesh(scope, rod, 0xb9efff, 0, 1.49, 0, 0.24, 0.025, 0.24, true);
+  // The ship chart doubles as a rescue upgrade. Chart stars are walkable
+  // without entering a portal or changing the train and garden story states.
+  const chart = group(face, 0, 0, 0.63),
+    lines = [],
+    constellations = [];
+  const route = [
+    [-2, 0.08],
+    [-1.27, -0.99],
+    [1.24, -0.99],
+    [2, 0.08],
+    [-2, 0.08],
+    [0, 0.08],
+    [0, 2.09],
+    [1.56, 0.47],
+    [0, 0.47],
+  ];
+  for (let j = 1; j < route.length; j++) {
+    const [x, y] = route[j - 1],
+      [u, v] = route[j];
+    lines.push([
+      (x + u) * 0.5,
+      (y + v) * 0.5,
+      0,
+      Math.hypot(u - x, v - y),
+      0.047,
+      0.021,
+      0x7de7ff,
+      0,
+      0,
+      Math.atan2(v - y, u - x),
+    ]);
+    constellations.push([u, v, 0, 0.09, 0.09, 0.09, 0xfff5c1]);
+  }
+  batch(chart, cube, lines, false, luminous());
+  batch(chart, ball, constellations, false, luminous());
+  const stars = [
+    [7.3, -6.1, "by the eastern shelves"],
+    [-7.6, -6.35, "behind the garden globe"],
+    [-1.15, 8.43, "behind the entrance"],
+  ];
+  // A faint trail guides the player when a star is behind the camera.
+  const guide = batch(
+    archive,
+    ball,
+    seq(16, () => [0, 0, 0, 0.045, 0.045, 0.045, 0xffda75]),
+    false,
+    luminous(),
+  );
+  guide.frustumCulled = false;
+  const bead = new T.Object3D();
+  const beacon = group(archive);
+  const rays = [];
+  for (let i = 0; i < 8; i++) {
+    const a = (i * PI) / 4;
+    rays.push([
+      0,
+      0,
+      0,
+      0.065,
+      i % 2 ? 0.68 : 1.23,
+      0.065,
+      i % 2 ? 0xffdd84 : 0xffedbe,
+      0,
+      0,
+      a,
+    ]);
+  }
+  batch(beacon, cube, rays, false, luminous());
+  mesh(beacon, round, 0xc9fbff, 0, 0, 0, 0.22, 0.22, 0.22, true);
+  let leg = book.meridian || 0;
+  const telescopeTag = tag(
+    cradle,
+    "Look through the telescope",
+    () => {
+      if (leg || film || outing) return;
+      book.meridian = leg = 1;
+      save();
+      shot(
+        "The lost boat",
+        "Grandfather drew a boat between the stars. Three have fallen onto the floor. Follow the sparks and walk through each one.",
+        V(0, 7.3, -12.6),
+        5.8,
+        1.4,
+      );
+    },
+    1.36,
+    10,
+  );
+  fieldNote("The lost boat", () =>
+    leg === 4
+      ? "The boat sails again. Its light protects your towline from the first tide beast strike on each visit."
+      : leg
+        ? "Walk through the star " +
+          stars[leg - 1][2] +
+          ". Follow the gold sparks across the observatory floor."
+        : "Look through the brass telescope to the right of the globes.",
+  );
+  return (dt, stage, anim) => {
+    telescopeTag.enabled = stage === 0 && !anim && !leg;
+    if (stage !== 0) return;
+    sunDial.rotation.z = elapsed * 0.11;
+    chart.visible = leg === 4;
+    const next = stars[leg - 1];
+    beacon.visible = guide.visible = !!next;
+    if (!next) {
+      gimbal.rotation.y = 0.95 + 0.24 * sin(0.14 * elapsed);
+      return;
+    }
+    const [x, z] = next,
+      dist = Math.hypot(x - p.x, z - p.z);
+    gimbal.rotation.y = Math.atan2(
+      cradle.position.x - x,
+      cradle.position.z - z,
+    );
+    beacon.position.set(x, 1.72 + 0.19 * sin(elapsed * 2), z);
+    beacon.rotation.y = elapsed;
+    for (let k = 0; k < guide.count; k++) {
+      const d = ((k + elapsed * 3) % guide.count) / guide.count;
+      bead.position.set(
+        mix(p.x, x, d),
+        0.24 + d * d + 0.105 * sin(k + elapsed * 3),
+        mix(p.z, z, d),
+      );
+      bead.scale.setScalar(0.035 + d * 0.046);
+      bead.updateMatrix();
+      guide.setMatrixAt(k, bead.matrix);
+    }
+    guide.instanceMatrix.needsUpdate = true;
+    if (anim || film || dist > 1.24) return;
+    book.meridian = ++leg;
+    save();
+    note(17 + leg * 3);
+    if (leg === 4) {
+      chart.visible = true;
+      guide.visible = beacon.visible = false;
+      shot(
+        "Safe passage",
+        "The clock shows his little boat. Once on every voyage, it will turn the tide beast away from your rope.",
+        V(0, 7.3, -12.6),
+        5.9,
+        1.6,
+      );
+    } else tell("The next star is " + stars[leg - 1][2] + ".");
+  };
 }

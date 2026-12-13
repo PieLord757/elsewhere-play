@@ -297,7 +297,7 @@ function archipelago(solids) {
 function coast() {
   const solids = [],
     animate = archipelago(solids),
-    player = ranger(),
+    player = journeyRanger(),
     brother = ranger(true),
     speed = V();
   const pos = (i) => {
@@ -523,12 +523,17 @@ function coast() {
     mesh(scene, ball, 0xffdfa1, 0, 0, 0, 0.08, 0.08, 0.08, true),
   );
   const forward = V();
+  const pier = memorialPier(solids),
+    bell = bellPassage();
   const harbor = harborWatch();
   const watch = nightWatch(pos);
   update = (dt) => {
     let t = elapsed;
     animate(t);
+    pier(t);
     if (harbor(dt, riding || ending)) {
+      bell.tick(dt, true, false);
+      scene.userData.airborne = true;
       watch(dt, true);
       guide.hidden = true;
       ride.enabled = false;
@@ -584,6 +589,8 @@ function coast() {
           : 7;
     forward.set(-sin(yaw), 0, -cos(yaw));
     let lift = fly ? input.dot(forward) * sin(pitch + 0.065) * pace : 0;
+    if (fly && bell.lift && !watch.active && input.z < -0.3 && pitch > -0.25)
+      lift = max(22, lift);
     speed.x = mix(speed.x, input.x * pace, 1 - exp(-dt * 8));
     speed.z = mix(speed.z, input.z * pace, 1 - exp(-dt * 8));
     speed.y = fly
@@ -620,6 +627,7 @@ function coast() {
       speed.set(0, 0, 0);
       player.rotation.y = yaw;
     }
+    scene.userData.airborne = fly || riding || p.y > y + 0.3;
     player.position.copy(p);
     player.tick(t, moving && !fly);
     if (moving) {
@@ -726,7 +734,11 @@ function coast() {
       let h = homes[focus];
       objective = h.motes.find((a) => a.visible)?.position || h.origin;
     }
-    if (focus === null && p.distanceTo(target) < 45) objective = target;
+    bell.tick(dt, watch.active || riding || ending || focus !== null, fly);
+    const echo = bell.destination;
+    if (focus === null && echo && !watch.active && !ending && !riding)
+      objective = echo;
+    else if (focus === null && p.distanceTo(target) < 45) objective = target;
     let local = shores.find(([x, z, w]) => Math.hypot(x - p.x, z - p.z) < w);
     info(local?.[4] || "The open sea");
     goal(
@@ -742,11 +754,15 @@ function coast() {
                 ".  " +
                 point +
                 " of 3"
-              : book.fate
-                ? "Explore the coast."
-                : held.length === 4
-                  ? "Return to Ivo beneath the eclipse."
-                  : "Find Ivo beneath the eclipse or follow a call.",
+              : echo && !watch.active
+                ? "Fly through Ivo’s golden echo. " +
+                  (book.bellPassage - 1) +
+                  " of 5"
+                : book.fate
+                  ? "Explore the coast."
+                  : held.length === 4
+                    ? "Return to Ivo beneath the eclipse."
+                    : "Find Ivo beneath the eclipse or follow a call.",
     );
     meter(
       ending
@@ -780,5 +796,419 @@ function coast() {
       floor(cam.position.x, cam.position.z) + 1.12,
     );
     cam.lookAt(p.clone().add(V(0, 1.5, 0)));
+  };
+}
+
+// A family hung one light here for every passage that never came home.
+// The memorial uses a private stream so repairs never move a tree or a quest.
+function memorialPier(solids) {
+  const random = seeded(1782),
+    wood = [],
+    stone = [],
+    brass = [],
+    roofs = [],
+    lamps = [],
+    cords = [],
+    banners = [],
+    halos = [];
+  const gold = 0xcd8841,
+    black = 0x2b2631,
+    umber = 0x542d2b,
+    cream = 0xffdc8b;
+  const timber = (x, y, z, w, h, d, c = umber, roll = 0) =>
+    wood.push([x, y, z, w, h, d, c, 0, 0, roll]);
+  function light(x, y, z, s) {
+    lamps.push([
+      x,
+      y,
+      z,
+      0.23 * s,
+      0.62 * s,
+      0.23 * s,
+      random() > 0.38 ? 0xffbd51 : 0xff7836,
+    ]);
+    for (let f of [-1, 1])
+      brass.push([
+        x,
+        y + f * 0.324 * s,
+        z,
+        0.37 * s,
+        0.074 * s,
+        0.37 * s,
+        black,
+      ]);
+    brass.push([x, y - 0.52 * s, z, 0.049 * s, 0.33 * s, 0.049 * s, 0x97281b]);
+    if (!isSoftware) halos.push(x, y, z);
+  }
+  // Path of worn paving stones. Leave the center open for a direct takeoff.
+  for (let i = 0; i < 27; i++) {
+    const z = 3 - i * 0.75;
+    for (let j = -2; j <= 2; j++) {
+      let x = j * 0.83 + 0.14 * (i % 2),
+        y = coastGround(x, z);
+      if (abs(j) === 2 && random() < 0.28) continue;
+      stone.push([
+        x,
+        y - 0.142 + random(0.022),
+        z,
+        0.8,
+        0.36,
+        0.718,
+        [0x78686a, 0xb5947c, 0x8b7b74, 0xa78670][Math.floor(random(4))],
+        0,
+        0.052 * (random() - 0.5),
+      ]);
+      if (!isSoftware && i < 17 && j === 0 && i % 2 === 0)
+        brass.push([x, y + 0.06, z, 0.16, 0.012, 0.16, gold, 0, PI / 4]);
+    }
+  }
+  for (const side of [-1, 1]) {
+    for (let j = 0; j < 4; j++) {
+      const x = side * (4.45 + 0.45 * j),
+        z = -2 - 5.4 * j,
+        y = coastGround(x, z),
+        h = 5.4 - 0.65 * j;
+      const crown = y + h;
+      solids.push({ x, z, w: 0.48, d: 0.48, top: crown + 0.95 });
+      stone.push(
+        [x, y + 0.14, z, 1.18, 1.21, 1.18, 0x645563],
+        [x, y + 0.76, z, 1.29, 0.18, 1.29, 0xae8863],
+      );
+      timber(x, y + h * 0.5, z, 0.53, h, 0.53);
+      for (let a of [0.92, 1.28, h - 0.76, h - 0.34, h])
+        brass.push([x, y + a, z, 0.596, 0.11, 0.596, gold]);
+      timber(x, crown - 0.39, z, 2.68, 0.22, 0.38, black);
+      for (let f of [-1, 1]) {
+        timber(
+          x + 0.63 * f,
+          crown - 0.89,
+          z,
+          0.185,
+          1.43,
+          0.2,
+          umber,
+          -f * 0.83,
+        );
+        light(x + f * 1.15, crown - 0.99, z, 0.98 - 0.1 * j);
+        // Deep, swept copper eaves over each memorial post.
+        for (let a = 0; a < 4; a++)
+          roofs.push([
+            x + f * (0.17 + 0.32 * a),
+            crown + 0.14 + 0.046 * (a - 2.3) ** 2,
+            z,
+            0.37,
+            0.128,
+            1.48,
+            0x30515a,
+            0,
+            0,
+            f * (a - 2.3) * 0.19,
+          ]);
+        brass.push([x + f * 1.29, crown + 0.29, z, 0.072, 0.26, 1.51, gold]);
+      }
+      timber(x, crown + 0.49, z, 0.21, 0.18, 1.61);
+      brass.push([x, crown + 0.76, z, 0.17, 0.55, 0.17, gold, 0, PI / 4]);
+      if (j === 0) {
+        // A folded, split-tail banner with a brass solar motif.
+        const silk = new T.PlaneGeometry(
+            1.08,
+            3.12,
+            isSoftware ? 3 : 16,
+            isSoftware ? 5 : 22,
+          ),
+          attr = silk.attributes.position;
+        for (let i = 0; i < attr.count; i++) {
+          const u = attr.getX(i),
+            v = attr.getY(i);
+          attr.setZ(i, 0.08 * sin(u * 13 + v) + 0.07 * sin(v * 4));
+          attr.setY(i, v + (0.62 * max(0, 0.5 - abs(u)) * (1.56 - v)) / 3.12);
+        }
+        silk.computeVertexNormals();
+        let a = mesh(
+          scene,
+          silk,
+          new T.MeshStandardMaterial({ side: T.DoubleSide, color: 0xa72b26 }),
+          x,
+          crown - 2.15,
+          z + 0.44,
+        );
+        finishSurface(a, "cloth", 1, 2);
+        banners.push(a);
+        for (let dx of [-0.44, 0.44])
+          brass.push([x + dx, crown - 2.07, z + 0.63, 0.029, 2.9, 0.02, gold]);
+        for (let k = 0; k < 18; k++) {
+          const angle = (k * tau) / 18;
+          brass.push([
+            x + 0.26 * cos(angle),
+            crown - 1.88 + 0.26 * sin(angle),
+            z + 0.63,
+            0.05,
+            0.104,
+            0.04,
+            cream,
+            0,
+            0,
+            angle,
+          ]);
+        }
+        brass.push([
+          x,
+          crown - 1.88,
+          z + 0.63,
+          0.2,
+          0.2,
+          0.025,
+          gold,
+          0,
+          0,
+          PI / 4,
+        ]);
+      }
+      if (j < 3 && !isSoftware) {
+        // Hang the lanterns on a bowed rope running down each side.
+        const next = coastGround(x + side * 0.45, z - 5.4) + h - 0.65;
+        const pt = (f) =>
+          V(
+            x + side * 0.45 * f,
+            mix(crown, next, f) - 0.42 - 3.5 * f * (1 - f),
+            z - 5.4 * f,
+          );
+        for (let k = 0; k < 12; k++) {
+          const from = pt(k / 12),
+            to = pt((k + 1) / 12),
+            d = to.clone().sub(from),
+            mid = from.lerp(to, 0.5);
+          const e = new T.Euler().setFromQuaternion(
+            new T.Quaternion().setFromUnitVectors(
+              V(0, 1, 0),
+              d.clone().normalize(),
+            ),
+          );
+          cords.push([
+            ...mid.toArray(),
+            0.022,
+            d.length() + 0.012,
+            0.022,
+            black,
+            e.x,
+            e.y,
+            e.z,
+          ]);
+          if (k % 4 === 2) light(mid.x, mid.y - 0.31, mid.z, 0.84);
+        }
+      }
+      // Votive tablets, flowers and pools of wax at the foot of each post.
+      for (let k = 0; k < (isSoftware ? 3 : 13); k++) {
+        const dx = x - side * (0.78 + random(0.83)),
+          dz = z + random(2) - 1,
+          dy = coastGround(dx, dz),
+          h = 0.1 + random(0.32);
+        if (k % 3 === 0)
+          timber(
+            dx,
+            dy + 0.14,
+            dz,
+            0.22,
+            0.58,
+            0.075,
+            0xba7052,
+            (random() - 0.5) * 0.48,
+          );
+        else {
+          stone.push([
+            dx,
+            dy + h * 0.5 - 0.05,
+            dz,
+            0.098,
+            h + 0.1,
+            0.098,
+            0xf6ce9f,
+          ]);
+          lamps.push([dx, dy + h + 0.06, dz, 0.028, 0.092, 0.028, 0xffcd5b]);
+        }
+      }
+    }
+  }
+  for (const [rows, kind] of [
+    [stone, "limestone"],
+    [wood, "wood"],
+    [brass, "bronze"],
+    [roofs, "slate"],
+  ]) {
+    const item = batch(scene, cube, rows);
+    finishSurface(item, kind, 1, 1);
+  }
+  if (!isSoftware) batch(scene, rod, cords, false);
+  const bright = new T.MeshBasicMaterial({
+    color: C(0xffffff).multiplyScalar(2.3),
+  });
+  batch(scene, new T.CylinderGeometry(1, 0.91, 1, 8), lamps, false, bright);
+  const glows = new T.BufferGeometry();
+  glows.setAttribute("position", new T.Float32BufferAttribute(halos, 3));
+  const haze = new T.Points(
+    glows,
+    new T.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      blending: T.AdditiveBlending,
+      vertexShader:
+        "void main(){vec4 v=modelViewMatrix*vec4(position,1.);gl_PointSize=clamp(1480./max(1.,-v.z),1.,270.);gl_Position=projectionMatrix*v;}",
+      fragmentShader:
+        "void main(){vec2 q=gl_PointCoord-0.5;gl_FragColor=vec4(1.,.34,.06,.29*exp(-dot(q,q)*18.));}",
+    }),
+  );
+  scene.add(haze);
+  // Floating paper lights mark updrafts over the ferry channel.
+  const fleet = group(),
+    papers = [],
+    feet = [];
+  for (let i = 0; i < (isSoftware ? 28 : 180); i++) {
+    let s = 0.32 + random(0.73),
+      x = random(158) - 79,
+      y = 4 + random(64),
+      z = -28 - random(163);
+    papers.push([x, y, z, 0.44 * s, s, 0.44 * s, i % 4 ? 0xff9836 : 0xffda78]);
+    feet.push([x, y - 0.55 * s, z, 0.64 * s, 0.11 * s, 0.64 * s, umber]);
+  }
+  batch(fleet, new T.CylinderGeometry(1, 0.72, 1, 6), papers, false, bright);
+  batch(fleet, cube, feet, false);
+  return (t) => {
+    haze.visible = !isSoftware && graphics.level < 2;
+    fleet.position.set(
+      4 * sin(0.13 * t),
+      2.5 * sin(0.34 * t),
+      2 * cos(0.2 * t),
+    );
+    for (const [i, a] of banners.entries())
+      a.rotation.x = 0.044 * sin(2.7 * t + i * 2);
+  };
+}
+
+// Ring the departure bell and follow its echo across the narrows.
+// Each completed passage persists. Returning players can use the lift at will.
+function bellPassage() {
+  const bell = group(scene, 3.32, 11.1, -4.2);
+  const profile = [
+    [0.01, 0.44],
+    [0.16, 0.42],
+    [0.25, 0.29],
+    [0.31, -0.09],
+    [0.43, -0.32],
+    [0.51, -0.39],
+    [0.51, -0.45],
+    [0.43, -0.45],
+    [0.25, -0.17],
+    [0.12, 0.33],
+    [0.01, 0.36],
+  ].map(([x, y]) => new T.Vector2(x, y));
+  finishSurface(
+    mesh(bell, new T.LatheGeometry(profile, 22), 0xf7b55b),
+    "bronze",
+  );
+  mesh(bell, rod, 0x37263b, 0, 0.75, 0, 0.044, 0.68, 0.044);
+  mesh(bell, round, 0xffc75a, 0, -0.54, 0, 0.13, 0.21, 0.13, true);
+  mesh(bell, rod, 0xa13f32, 0, -0.92, 0, 0.034, 0.56, 0.034);
+  const bracket = batch(scene, cube, [
+    [4.54, 10.18, -4.2, 0.27, 4.82, 0.27, 0x492832],
+    [3.92, 12.26, -4.2, 1.92, 0.18, 0.28, 0x633938],
+    [4.22, 11.82, -4.2, 0.16, 0.99, 0.16, 0x392a2b, 0, 0, 0.72],
+  ]);
+  finishSurface(bracket, "wood");
+  const path = [
+    V(0, 15, -27),
+    V(-11, 22, -64),
+    V(3, 33, -109),
+    V(-21, 42, -155),
+    V(0, 41, -208),
+  ];
+  const eyes = path.map((pos, i) => {
+    const eye = group(scene, ...pos.toArray());
+    ring(eye, 0, 0, 0, 6.4, 0xffba50);
+    const flares = [];
+    for (let k = 0; k < 24; k++) {
+      let a = (k * tau) / 24;
+      flares.push([
+        7 * sin(a),
+        7 * cos(a),
+        0,
+        0.19,
+        k % 4 ? 0.52 : 2,
+        0.2,
+        0xffdc7d,
+        0,
+        0,
+        -a,
+      ]);
+    }
+    batch(eye, cube, flares, false, new T.MeshBasicMaterial());
+    eye.name = "Wind chime " + (i + 1);
+    return eye;
+  });
+  let shake = 0,
+    step = book.bellPassage || 0;
+  function strike() {
+    if (film || !mark.enabled) return;
+    shake = 1;
+    note(7, 5);
+    note(19, 4);
+    note(26, 3);
+    if (!step) {
+      step = book.bellPassage = 1;
+      save();
+      shot(
+        "The departure bell",
+        "Ivo rang it five times when I was late. Fly through the golden echoes to finish his call.",
+        path[0],
+        5,
+        2,
+      );
+    } else
+      tell(
+        step > 5
+          ? "Fly north through the lanterns to ride the updraft."
+          : "Follow the golden echoes toward the gate.",
+      );
+  }
+  const mark = tag(bell, "Ring the departure bell", strike, 0.72, 15);
+  fieldNote("The departure bell", () =>
+    !step
+      ? "Ring the bronze bell to the right of the lantern path."
+      : step <= 5
+        ? "Fly through the echoes toward the gate. Face call points to the next one. You have reached " +
+          (step - 1) +
+          " of 5."
+        : "You finished Ivo’s call. Fly north from the lantern path for a lift above the islands.",
+  );
+  return {
+    get destination() {
+      return path[step - 1];
+    },
+    get lift() {
+      return step > 5 && abs(p.x) < 5 && p.z < 0 && p.z > -31 && p.y < 35;
+    },
+    tick(dt, blocked, fly) {
+      shake = max(0, shake - dt * 0.48);
+      bell.rotation.z = shake * 0.4 * sin(15 * elapsed);
+      mark.enabled = !blocked && bell.position.distanceTo(p) < 9;
+      if (!blocked && fly && path[step - 1]?.distanceTo(p) < 6.5) {
+        note(12 + step * 3);
+        note(24 + step * 3);
+        book.bellPassage = ++step;
+        save();
+        if (step > 5)
+          shot(
+            "The fifth echo",
+            "One note comes back from the gate. Ivo heard me. The wind will carry us up from the lantern path now.",
+            V(0, 56, -246),
+            5,
+            4,
+          );
+        else tell(step - 1 + " of 5 echoes");
+      }
+      eyes.forEach((eye, i) => {
+        eye.visible = step === i + 1 && !blocked;
+        eye.rotation.z = 0.21 * elapsed;
+      });
+    },
   };
 }

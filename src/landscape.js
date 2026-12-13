@@ -135,9 +135,9 @@ function quayDetails(city, ground) {
           [0xd64818, 0xc8aa35, 0x447c34][(j + k) % 3],
         ]);
     }
-  batch(city, cube, blocks);
-  batch(city, cube, awnings);
-  batch(city, rod, posts);
+  finishSurface(batch(city, cube, blocks), "limestone", 1, 1);
+  finishSurface(batch(city, cube, awnings), "cloth", 3, 1);
+  finishSurface(batch(city, rod, posts), "wood", 1, 3);
   batch(city, round, trim);
   const people = seq(6, (i) => {
     let a = ranger(i % 2 === 0);

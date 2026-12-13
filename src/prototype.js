@@ -431,7 +431,9 @@ function trees(parent, points, colors) {
     }
   }
   batch(parent, rod, trunks);
-  batch(parent, round, leaves);
+  // A full forest draws these crowns in the sun, camera and water passes.
+  // The detailed outer leaves hide the simpler core.
+  batch(parent, mode === 0 && points.length > 65 ? ball : round, leaves);
   featherTrees(parent, leaves);
 }
 function grass(parent, f, filter, count = 27000) {
@@ -501,8 +503,7 @@ function gem(parent, x, y, z, c = 0xffea95) {
   return a;
 }
 function eons() {
-  setup(0x347fbe, 0xffdab3, 0.013);
-  mountains();
+  setup(0x347fbe, 0xffdab3, 0.0095);
   const ground = (x, z) =>
     0.45 * sin(0.18 * x + 0.1 * z) +
     0.34 * cos(0.34 * z) +
@@ -516,6 +517,7 @@ function eons() {
     city = group(),
     dust = mote(),
     pts = [];
+  riverHorizon(ground, city);
   for (let i = 0; i < 230; i++) {
     let x = r(-44, 44),
       z = r(-39, 35);
@@ -529,73 +531,13 @@ function eons() {
   );
   trees(grove, pts, [0x648236, 0xbcab43, 0xaab83e, 0x527e47]);
   grass(grove, ground, (x, z) => ground(x, z) > -0.3);
-  let walls = [],
-    caps = [],
-    windows = [];
-  for (let i = 0; i < 125; i++) {
-    let x = r(-33, 33),
-      z = r(-37, 9),
-      s = r(1.4, 3.6),
-      h = r(2, 12);
-    if (abs(x) < 9 || (abs(x) > 23 && z > 0)) continue;
-    for (let k = 1; k < h - 1; k += 1.6)
-      for (let side of [-1, 1]) {
-        windows.push([
-          x + side * s * 0.21,
-          k,
-          z + s * 0.5,
-          0.31,
-          0.78,
-          0.055,
-          0x633f36,
-        ]);
-        windows.push([x + side * s * 0.5, k, z, 0.055, 0.78, 0.44, 0x593939]);
-      }
-    walls.push([x, h * 0.5 - 1, z, s, h + 2, s, 0xffdba4]);
-    caps.push([x, h, z, s + 0.27, 0.42, s + 0.27, 0xb05b38]);
-    if (i % 3 == 0)
-      mesh(city, cone, 0x168388, x, h + 1.3, z, s * 0.68, 2.8, s * 0.68);
-  }
-  batch(city, cube, windows);
-  dress(batch(city, cube, walls), 1, 0.66, 1.7, 0.06);
-  batch(city, cube, caps);
-  for (let x of [-1, 1]) {
-    for (let j = 0; j < 7; j++) {
-      let z = -12 - j * 2;
-      mesh(city, rod, 0xffe0ae, x * 5, 4, z, 0.68, 12, 0.68);
-      box(city, 0xffb350, x * 5, 10, z, 1.8, 0.55, 2);
-    }
-    box(city, 0xffe3ad, x * 5, 10.65, -18, 2, 1, 15);
-    for (let j = 0; j < 5; j++)
-      box(city, 0xe5ac75, x * 10, 1 - j * 0.4, -13, 5 + j, 3, 7 + j);
-  }
-  box(city, 0xffcd81, 0, 10.7, -12, 13, 1.45, 2.1);
-  mesh(
-    city,
-    new T.SphereGeometry(5.3, 28, 12, 0, tau, 0, PI / 2),
-    0x147e83,
-    0,
-    11,
-    -18,
-  );
-  mesh(city, cone, 0xffc056, 0, 17, -18, 0.48, 5, 0.48);
-  for (let j = 0; j < 6; j++) {
-    box(
-      city,
-      0xffd699,
-      0,
-      0.32 - j * 0.24,
-      -15 + j * 0.53,
-      13 + j * 0.35,
-      2,
-      8,
-    );
-  }
-  let disk = ring(city, 0, 5.5, -12, 3, 0xfff1aa);
+  const district = clockDistrict(city, ground);
+  // Preserve the legacy 125 house lots' random stream for later quests.
+  for (let i = 0; i < 125 * 4; i++) r();
   let ages = ["Dune sea", "Sun dynasty", "Wildwood", "Inland sea"],
-    colors = [0xd69855, 0xbca35a, 0x779a3f, 0x608d78],
-    tops = [0x9c614c, 0x268cc2, 0x166b88, 0x29306a],
-    lows = [0xffcea0, 0xffe3b4, 0xbdebd8, 0xffad94];
+    colors = [0xd69855, 0xa38955, 0x779a3f, 0x608d78],
+    tops = [0x9c614c, 0x1d6895, 0x166b88, 0x29306a],
+    lows = [0xffcea0, 0xffddb0, 0xbdebd8, 0xffad94];
   let age = 0.33;
   p.set(0, 0, 34);
   pitch = -0.156;
@@ -606,6 +548,8 @@ function eons() {
   let chron = chronicle(ground, lake, city, grove, ages);
   const canal = waterworks(ground, lake);
   const roots = riverRoots(ground, lake, city);
+  const swifts = swiftHouse(ground, lake);
+  const updateBounce = prepareBounce(scene, ground);
   update = (dt) => {
     age = mix(age, +slider.value / 1000, 1 - exp(-4 * dt));
     let v = age * 3,
@@ -619,7 +563,7 @@ function eons() {
     sky.material.uniforms.high.value.copy(col(tops));
     sky.material.uniforms.low.value.copy(col(lows));
     scene.fog.color.copy(col(lows));
-    sun.position.set(42 * cos(age * 3.6), 20 + 35 * sin(age * PI), -35);
+    sun.position.set(42 * cos(age * 3.6), 13 + 16 * sin(age * PI), -45);
     lake.position.y = -3.5 + 2.64 * smooth(0, 0.89, v) + 6 * flood;
     city.scale.y =
       0.001 + smooth(0.05, 0.92, v) * (1 - 0.81 * smooth(1.06, 2.12, v));
@@ -627,15 +571,17 @@ function eons() {
     grove.scale.y = 0.001 + forest;
     // The dormant forest lies almost flat in the first city.
     grove.visible = forest > 0.14;
-    disk.rotation.y = time * 0.28;
     dust.rotation.y = time * 0.012;
     roots.before(v);
     walk(dt, (x, z) => max(ground(x, z), lake.position.y - 0.54), 8, 35);
+    district(v);
     festival(time);
     market(elapsed);
     chron(v, age);
     canal(dt, v);
     roots.after();
+    swifts(v);
+    updateBounce(v);
   };
 }
 function gravity() {
@@ -701,8 +647,7 @@ function gravity() {
         e.z,
       ]);
     }
-    batch(a, cone, peaks);
-    ring(a, 0, 0, 0, s * 1.35).rotation.x = 1.3;
+    terminatorCities(a, s, i, peaks);
     if (i > 0) {
       let b = ring(a, 0, s + 2, 0, 2.7);
       b.rotation.y = -0.4;
@@ -739,6 +684,7 @@ function gravity() {
       ".",
   );
   const mine = hollowStory(planets);
+  const beam = lensRail(planets, loc);
   const launch = tool("Pilot skiff", () => {
     if (!flying && !outing) pilotSkiff(here, loc);
   });
@@ -808,6 +754,8 @@ function gravity() {
       );
     }
     tags.slice(0, 5).forEach((a, i) => (a.enabled = i !== here && !flying));
+    scene.userData.airborne = !!flying;
+    beam(dt, here, flying);
     radio(dt, here, up, forward, flying);
     orbital(dt, here, flying);
   };
@@ -1058,6 +1006,7 @@ function worlds() {
   let sunGem = gem(rooms[0], 0, 4, -6);
   action("Return", back);
   const railway = clockRail(rooms);
+  const meridian = meridianWorkshop(rooms);
   const play = tool("Play", () => {
     let q = portals.find((a) => a.from === stage && a.to === workshop.next());
     if (q) enter(q);
@@ -1092,6 +1041,7 @@ function worlds() {
     play.hidden = !!anim || !route;
     if (route) play.textContent = "Enter " + titles[route.to];
     districts(elapsed);
+    meridian(dt, stage, anim);
     if (railway(dt, stage, anim)) {
       for (const tag of tags) tag.enabled = false;
     }

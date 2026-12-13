@@ -57,7 +57,7 @@ function atmosphere() {
   });
   const base = mode === 2 ? 0.83 : mode === 0 ? 0.81 : 1.12;
   if (mode !== 2) {
-    ambient.intensity = 1.12;
+    ambient.intensity = mode === 0 ? 0.82 : 1.12;
     sun.intensity = 3.15;
   }
   if (isSoftware) {
@@ -205,6 +205,15 @@ function atmosphere() {
       m.material.color.multiplyScalar(1.8);
       m.material.userData.hot = true;
     }
+  const studio = scene.getObjectByName("Atelier");
+  if (studio && !isSoftware) {
+    for (const side of [-1, 1]) {
+      const wick = new T.PointLight(0xffac4e, 4.6, 3.6);
+      wick.position.set(side * 1.57, 2.06, -1.55);
+      studio.add(wick);
+      lamps.push(wick);
+    }
+  }
   const orrery = scene.getObjectByName("orrery");
   artTick = () => {
     for (const light of lamps) light.visible = graphics.level < 2;
@@ -230,7 +239,10 @@ function filmPass() {
   let quad = new T.Mesh(new T.PlaneGeometry(2, 2)),
     ortho = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   quad.frustumCulled = false;
+  const shafts = makeShaftPass(target.depthTexture);
   let u = {
+    beams: { value: null },
+    beamGain: { value: 0 },
     src: { value: target.texture },
     lightMap: { value: bloom.texture },
     depthMap: { value: target.depthTexture },
@@ -247,7 +259,7 @@ function filmPass() {
       vertexShader:
         "varying vec2 coord;void main(){coord=uv;gl_Position=vec4(position.xy,0.,1.);}",
       fragmentShader:
-        `varying vec2 coord;uniform sampler2D src,depthMap,lightMap;uniform vec2 texel,axis;uniform vec3 flare;uniform float realm;
+        `varying vec2 coord;uniform sampler2D src,depthMap,lightMap,beams;uniform float beamGain;uniform vec2 texel,axis;uniform vec3 flare;uniform float realm;
  ` + fragmentShader,
     });
   }
@@ -272,8 +284,11 @@ function filmPass() {
  scatter+=texture2D(lightMap,samp).rgb;
  }
  rgb*=1.-.048*ao;
- rgb+=.038*haze+.36*texture2D(lightMap,uv).rgb;
- rgb+=scatter*.032*flare.z*max(0.,1.-length(uv-flare.xy));
+ rgb+=.018*haze+.24*texture2D(lightMap,uv).rgb;
+ vec3 mistLight=mix(vec3(1.,.71,.38),vec3(.42,.64,1.),step(2.5,realm));
+ rgb+=texture2D(beams,uv).r*beamGain*mistLight;
+
+ rgb+=scatter*.017*flare.z*max(0.,1.-length(uv-flare.xy));
  rgb*=vec3(1.03,.984,1.015);
  rgb=mix(vec3(.004,.012,.022),rgb,1.-.085*exp(-rgb.g*3.));
  rgb=(rgb*(2.02*rgb+.11))/(rgb*(1.88*rgb+.57)+.145);
@@ -294,7 +309,11 @@ function filmPass() {
     const f = V(0.48, 0.34, -1).add(cam.position).project(cam);
     u.flare.value.set(f.x * 0.5 + 0.5, f.y * 0.5 + 0.5, f.z < 1 ? 1 : 0);
     renderer.setRenderTarget(target);
-    renderer.render(film?.stage?.set || scene, cam);
+    renderer.render(film?.establish ? scene : film?.stage?.set || scene, cam);
+    const beams = shafts(ortho, w, h);
+    u.beams.value = beams;
+    u.beamGain.value = beams ? 0.062 * min(1, sun.intensity / 3) : 0;
+    u.realm.value = mode;
     quad.material = soften;
     u.src.value = target.texture;
     u.axis.value.set(3 / w, 0);
@@ -313,8 +332,12 @@ function filmPass() {
 function drawScene() {
   artTick();
   adjustCover();
+  updateWaterMirror();
   if (!quality || graphics.level >= 2)
-    return renderer.render(film?.stage?.set || scene, cam);
+    return renderer.render(
+      film?.establish ? scene : film?.stage?.set || scene,
+      cam,
+    );
   if (!cinema) cinema = filmPass();
   cinema();
 }
@@ -394,7 +417,14 @@ function featherTrees(parent, leaves) {
       0.5,
     ]);
   }
-  groundCover(parent, ball, petals, new T.MeshLambertMaterial(), 36);
+  const clustered = mode === 0 && leaves.length > 585;
+  groundCover(
+    parent,
+    clustered ? new T.OctahedronGeometry(1) : ball,
+    petals,
+    new T.MeshLambertMaterial(),
+    clustered ? 30 : 36,
+  );
   groundCover(parent, rod, twigs, new T.MeshLambertMaterial(), 45);
 }
 let cloudMap;
@@ -437,21 +467,29 @@ function lakeMaterial(col) {
       depthWrite: false,
     });
 
-  return new T.ShaderMaterial({
-    transparent: true,
-    depthWrite: false,
-    uniforms: {
-      sea: { value: C(col) },
-      clock: wind,
-      fogLight: { value: scene.fog.color },
-    },
-    vertexShader: `
+  return registerWaterMirror(
+    new T.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      uniforms: {
+        sea: { value: C(col) },
+        clock: wind,
+        mirrorEnabled: { value: 0 },
+        mirrorMap: { value: null },
+        mirrorMatrix: { value: new T.Matrix4() },
+        lightVector: { value: sun.position },
+        fogLight: { value: scene.fog.color },
+      },
+      vertexShader: `
  varying vec3 wp;
  void main(){wp=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(wp,1.);}
  `,
-    fragmentShader: `
+      fragmentShader: `
  uniform vec3 sea,fogLight;
- uniform float clock;
+ uniform float clock,mirrorEnabled;
+ uniform vec3 lightVector;
+ uniform mat4 mirrorMatrix;
+ uniform sampler2D mirrorMap;
  varying vec3 wp;
  float wave(vec2 p){
  float value=0.;float a=.52;
@@ -468,14 +506,26 @@ function lakeMaterial(col) {
  vec3 r=reflect(-eye,norm);
  float fres=pow(1.-max(0.,dot(eye,norm)),3.);
  vec3 reflected=mix(fogLight,vec3(.07,.26,.33),smoothstep(0.,.8,r.y));
- float sun=pow(max(0.,dot(r,normalize(vec3(.48,.34,-1.)))),90.);
- vec3 c=mix(sea*vec3(.17,.44,.43)+vec3(.015,.052,.05)*v,reflected,.24+fres*.62);
+ float gloss=0.;
+ if(mirrorEnabled>.5){
+   vec4 mirrorClip=mirrorMatrix*vec4(wp,1.);
+   vec2 uv=.5+.5*mirrorClip.xy/max(.001,mirrorClip.w);
+   float micro=sin(dot(wp.xz,vec2(3.7,14.))+clock*1.8+v);
+   uv+=vec2(norm.x*.021, norm.z*.055+.0019*micro);
+   vec2 edge=min(uv,1.-uv);
+   gloss=smoothstep(0.,.065,min(edge.x,edge.y));
+   vec3 image=texture2D(mirrorMap,uv).rgb;
+   reflected=mix(reflected,image*vec3(.92,.98,1.),gloss*.94);
+ }
+ float sun=pow(max(0.,dot(r,normalize(lightVector))),120.);
+ vec3 c=mix(sea*vec3(.17,.44,.43)+vec3(.015,.052,.05)*v,reflected,mix(.24,.44,gloss)+fres*mix(.62,.50,gloss));
  c+=vec3(1.,.77,.38)*(sun*2.6+pow(sun,4.)*4.);
  c=mix(c,fogLight,smoothstep(48.,365.,distance(cameraPosition,wp)));
  gl_FragColor=vec4(c,.79+.21*fres);
  #include <colorspace_fragment>
  }`,
-  });
+    }),
+  );
 }
 // Keep a small tessellated meadow around the active animal, even at distant springs.
 function meadow(land, region) {

@@ -25,6 +25,15 @@ require("esbuild").buildSync({
       "branches.js",
       "playtime.js",
       "skies.js",
+      "hero.js",
+      "horizon.js",
+      "materials.js",
+      "shafts.js",
+      "district.js",
+      "orbitart.js",
+      "reflections.js",
+      "bounce.js",
+      "ambience.js",
       "controls.js",
     ]
       .map(read)
@@ -76,20 +85,20 @@ for (let [i, n] of [
     "Afterlife",
   ][i];
   let desc = [
-    "Explore five playable experiments in your browser.",
-    "Scroll through 9,000 years and recover three lost relics in a changing valley.",
+    "Explore five worlds, from a flooded city to an observatory filled with miniature civilizations.",
+    "Change the course of a river across four eras and decide the fate of the clockmaker’s city.",
     "Click a planet to fall into its gravity. Can you walk on all five worlds?",
     "Start human. Inhabit wild animals and follow your missing sister through the valley.",
-    "Roll through miniature worlds, change size and rebuild the sun.",
+    "Search the observatory, rescue miniature towns and rebuild the sun.",
     "Fly across the drowned coast, hear the dead and bring your brother home.",
   ][i];
   let root = "https://sathwik.com/elsewhere-play/";
-  let image = root + "elsewhere-game-" + Math.max(0, i - 1) + "-cover.jpg";
+  let image = root + "elsewhere-game-" + Math.max(0, i - 1) + "-cover.jpg?v=32";
   html = html
     .replace(
       "<style>",
       `<meta property="og:type" content="website"><meta property="og:title" content="${title}"><meta property="og:description" content="${desc}"><meta name="description" content="${desc}"><meta property="og:image" content="${image}"><meta property="og:url" content="${root + (n ? n + "/" : "")}"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:image" content="${image}"><meta name="twitter:title" content="${title}"><meta name="twitter:description" content="${desc}"><style>`,
     )
-    .replace('game.js"', 'game.js?v=31"');
+    .replace('game.js"', 'game.js?v=32"');
   fs.writeFileSync(path + "index.html", html);
 }

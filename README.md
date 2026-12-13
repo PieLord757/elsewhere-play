@@ -109,3 +109,15 @@ The main journal now lists a second story in each game. Progress saves locally. 
 The simulation in src/encounters.test.js checks all five paths, alternate flood decisions, travel and reloads. It moves the player directly to the den during one test. It does not measure real play duration.
 
 Graphics adjust automatically to sustained frame times. The game reduces resolution, shadow detail and distant vegetation when necessary. Software rendering uses a simpler scene. These checks run locally and send no performance data.
+
+## Discoveries in the opening areas
+
+Press V during play for a clear view. Press V again to restore the interface. The journal contains clues.
+
+* In Eons, inspect the green roof to the left of the garden path. Protect the nest through four eras. Press G in the Sun dynasty to compare bounced light on supported hardware.
+* In Falling Up, light the brass lens on each planet. All five give the rescue fleet two cells.
+* In Soulshift, pass under the maple gates and ring each bell in the right body. The final note awards two amber beads.
+* In Worlds Within Worlds, look through the telescope. Follow the sparks to reunite three stars. The little boat can save a towline.
+* In Afterlife, ring the departure bell. Take flight and pass through five echoes to unlock an updraft above the lantern path.
+
+The Sun dynasty calculates two bounces of indirect light on a voxel grid when the scene loads. It fades the effect as the city changes. Water uses a separate reflection camera at the two highest settings. The highest setting also samples the sun shadow map along view rays to light the air. The new tile surfaces use procedural color, relief and roughness maps.

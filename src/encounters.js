@@ -398,6 +398,9 @@ function waterworks(ground, lake) {
   }
   mesh(wheel, rod, 0x8e5642, 0, 0, 0, 0.24, 3.25, 0.24).rotation.z = PI / 2;
   const shack = group(scene, x + 2, bank, z);
+  wheel.traverse((o) => {
+    if (o.isMesh) finishSurface(o, "wood", 1, 2);
+  });
   for (let k = 0; k < 16; k++)
     box(shack, k % 2 ? 0x956045 : 0x744632, 0, 0.3 * k - 1, 0, 4.5, 0.28, 3);
   for (let side of [-1, 1]) {
@@ -417,6 +420,9 @@ function waterworks(ground, lake) {
       );
   }
   box(shack, timber, 0, 1, 1.6, 1, 2.36, 0.14);
+  shack.traverse((o) => {
+    if (o.isMesh) finishSurface(o, o.position.y === 4 ? "slate" : "wood", 2, 1);
+  });
   const nara = ranger(true);
   nara.position.set(7.1, ground(7.1, 24), 24);
   const fleet = seq(5, (i) =>
@@ -509,6 +515,7 @@ function waterworks(ground, lake) {
       (g) => (g.enabled = g.obj.visible = era === 0 && book.sluice === "asked"),
     );
     wheel.rotation.x += dt * (cut ? 1.85 : 0.24) * smooth(0.35, 1, v);
+    wheel.visible = era !== 0;
     shack.visible = era === 1;
     turn += dt * 0.18;
     fleet.forEach((a, i) => {
@@ -579,7 +586,7 @@ function spacePort(planets, loc, go) {
   let here = 0,
     flying = false,
     phase = book.pilot || 0,
-    angle = 0;
+    angle = -0.46;
   const prompt = tool("Hail the shuttle", () => {
     if (flying || film) return;
     if (!phase) {

@@ -4,16 +4,17 @@
   for (let m = 0; m < 5; m++) {
     store["elsewhere.story.2." + m] = JSON.stringify({ seen: true, step: 1 });
     visitedStories.delete(m);
-    chambersMode=m===4;
+    chambersMode = m === 4;
     start(m);
     if (!film?.stage) throw Error("Missing opening " + m);
+    if (!film.establish) throw Error("No live establishing shot " + m);
     let copy = p.clone();
     pauseScene();
     direct(1);
     if (film.t !== 0) throw Error("Pause " + m);
     pauseScene();
     direct(5.5);
-    if (film.lastBeat !== 1) throw Error("Second shot " + m);
+    if (film.establish || film.lastBeat !== 1) throw Error("Second shot " + m);
     direct(5.4);
     if (film.lastBeat !== 2) throw Error("Third shot " + m);
     $("#rewatch").onclick();

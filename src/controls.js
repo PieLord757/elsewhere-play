@@ -8,6 +8,7 @@ if (typeof window !== "undefined") {
   });
 }
 function start(i) {
+  document.body.classList.remove("vista");
   if (outing) outing.leave(false, true);
   scenery.length = 0;
   leafTiles.length = 0;
@@ -84,11 +85,13 @@ function start(i) {
   } else launchStory(i);
   $("#keys").textContent =
     $("#keys").textContent.replace(/ {3,}/g, "\n") +
-    "\nJ   Journal\nX   Expeditions";
+    "\nV   Hide or restore the interface\nJ   Journal\nX   Expeditions";
   if (i === 2 && !skyChapter)
     $("#keys").textContent +=
       "\nE   Inhabit the highlighted animal\nWheel   Zoom\nH   Return to human form\nF   Face the trail\nShift   Sprint" +
       (expedition ? "\nC   Call herd" : "\nT   Lost towns\nB   Strike a shade");
+  if (!isSoftware && !expedition && !skyChapter && mode === 0)
+    $("#keys").textContent += "\nG   Compare bounced light in the Sun dynasty";
   atmosphere();
   update(0);
   if (skyChapter) {
@@ -158,6 +161,19 @@ onkeydown = (e) => {
     }
     return;
   }
+  if (
+    e.code === "KeyV" &&
+    !e.repeat &&
+    !outing &&
+    $("#book").hidden &&
+    $("#options").hidden &&
+    !document.body.classList.contains("conversation")
+  ) {
+    document.body.classList.toggle("vista");
+    return;
+  }
+  if (["Escape", "KeyJ", "KeyX"].includes(e.code))
+    document.body.classList.remove("vista");
   if (e.code === "Escape" && (locked || edgeLook)) {
     stopLook();
     return;
@@ -362,6 +378,7 @@ function frame(now) {
     resize();
     shadowBudget();
   }
+  updateAmbience(dt);
   drawScene();
   requestAnimationFrame(frame);
 }
