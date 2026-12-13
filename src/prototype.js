@@ -589,7 +589,7 @@ function eons() {
   const market = quayDetails(city, ground);
   const festival = riverFestival(city, lake);
   const special = featureActive();
-  let chron = (special ? lineage : chronicle)(ground, lake, city, grove, ages);
+  let chron = (sagaActive()?kingdom:special ? lineage : chronicle)(ground, lake, city, grove, ages);
   const canal = !special && waterworks(ground, lake);
   const roots = !special && riverRoots(ground, lake, city);
   const swifts = !special && swiftHouse(ground, lake);
@@ -754,6 +754,7 @@ function gravity() {
   }
   p.set(0, 1.7, 20);
   pitch = 0.18;
+  if(sagaActive()){update=fleetSaga(planets,loc,go);return;}
   const special = featureActive();
   let radio = (special ? dilation : broadcast)(planets, loc, go);
   const orbital = !special && spacePort(planets, loc, go);

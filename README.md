@@ -1,5 +1,23 @@
 # Elsewhere
 
+## Campaigns
+
+[Choose a campaign](https://sathwik.com/elsewhere-play/stories/). Press J for the journal. Save a bookmark before a difficult decision. Loading one swaps it with your current save. Each campaign keeps four bookmarks, story scenes and an active time estimate in this browser. The original stories keep their own saves.
+
+* [Eons, The River Crown](https://sathwik.com/elsewhere-play/eons/?chapter=saga). Govern eight provinces. Press F to face a site. Walk with W. Use Space to build or trade. Press Q to change the era. Trace missing letters to learn what the ferrymen hid.
+* [Falling Up, The Lantern Fleet](https://sathwik.com/elsewhere-play/falling-up/?chapter=saga). Start with cargo. Press B to load. Use Space to launch or dock. Use W for thrust, S to brake, A and D to bank. Try the Crosswind Cup after the deliveries.
+* [Soulshift, The Wild Accord](https://sathwik.com/elsewhere-play/soulshift/?chapter=saga). Visit a keeper as a human. Press C to talk. Click a nearby animal to borrow its body. Press Space to use its talent. Follow the amber after a fight. Spend it on gear.
+* [Worlds Within, The Night Post](https://sathwik.com/elsewhere-play/worlds-within/?chapter=saga). Take the first letter from Lio. Press F to turn and Space to enter. After delivery, try Night watch. Rescue people before the street floods. Homes and workshops give different rescue bonuses.
+* [Afterlife, The Lantern Union](https://sathwik.com/elsewhere-play/afterlife/?chapter=saga). Press F to aim and Space to fly. Rebuild the sanctuary. Follow six keepers to uncover Ivo’s fate.
+
+### Test campaigns
+
+From src run `node simulate.cjs --routes` to check guided routes. Reported seconds count simulated updates. Scripts skip dialogue and know where to go. They cover different optional objectives. These times cannot predict human playtime.
+
+Run `node simulate.cjs --endurance 2 24` for a simulated day in Soulshift. Change 2 to another index from 0 to 4 in the list above. The test moves, acts, checks transforms and reloads hourly. It does not require story progress. Run `node simulate.cjs --full --walk` to test progression. Run `CHAPTERS=saga node render.test.cjs` for browser checks.
+
+## Original stories
+
 [Choose one of the five new stories](https://sathwik.com/elsewhere-play/stories/). Each has a separate save. Open the journal with J. Choose **Branch from here** before a major decision. Switch timelines to try a different outcome from the saved checkpoint. Each chapter remembers both runs and all endings you find on this browser.
 
 * [The First Seed](https://sathwik.com/elsewhere-play/eons/?chapter=feature) Connect six settlements through time. Use Space to find Nara's watch. Try to evacuate all 329 residents.

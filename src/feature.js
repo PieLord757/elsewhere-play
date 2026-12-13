@@ -29,6 +29,7 @@ const features = [
 ];
 function featureIntro() {
   $("#book").hidden = true;
+  if (sagaActive()) return openSaga();
   if (encore) {
     shot(...encoreLines[mode], null, 6, 3);
     return;

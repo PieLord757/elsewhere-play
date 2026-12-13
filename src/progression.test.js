@@ -1,24 +1,3 @@
-const tick = (s = 0) => {
-  skip();
-  for (let i = 0; i <= Math.round(s * 30); i++) {
-    time += 1 / 30;
-    elapsed += 1 / 30;
-    update(1 / 30);
-    if (film) break;
-  }
-};
-const tap = (name) => {
-  let a = tags.find(
-    (t) => t.enabled && t.el.textContent.toLowerCase().includes(name),
-  );
-  if (!a) throw Error("lost " + name);
-  a.el.onclick();
-};
-const tools = () => $("#tools").children;
-function check(msg, cond) {
-  console.log(msg, book, $("#mission").textContent);
-  if (!cond) throw Error(msg);
-}
 start(0);
 tick();
 for (let i = 0; i < 12; i++) {

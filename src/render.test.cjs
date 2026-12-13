@@ -101,7 +101,9 @@ function probe() {
           document.querySelector("#branches").hidden ||
           !document
             .querySelector("#entries")
-            .textContent.includes("Endings found")
+            .textContent.includes(
+              chapter === "saga" ? "Campaign record" : "Endings found",
+            )
         )
           return report("Incomplete journal");
         document.querySelector("#fork").click();
@@ -123,11 +125,13 @@ function target() {
     routes[index] +
     "/?variant=" +
     (index + 1) +
-    (features === "encore"
-      ? "&chapter=encore"
-      : features
-        ? "&chapter=feature"
-        : "")
+    (features === "saga"
+      ? "&chapter=saga"
+      : features === "encore"
+        ? "&chapter=encore"
+        : features
+          ? "&chapter=feature"
+          : "")
   );
 }
 const server = http.createServer((req, res) => {

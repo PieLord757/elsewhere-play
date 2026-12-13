@@ -160,7 +160,7 @@ function launchStory(i) {
       eons,
       gravity,
       soul,
-      featureActive() ? nestedWorlds : worlds,
+      sagaActive() ? () => citySaga() : featureActive() ? nestedWorlds : worlds,
       chambersMode ? echo : coast,
     ][i]();
     return;

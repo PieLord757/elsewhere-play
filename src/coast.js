@@ -773,7 +773,7 @@ function coast() {
   const watch = !seven && nightWatch(pos);
   const night =
     seven &&
-    sevenNights(pos, brother, (v) => {
+    (sagaActive()?tideSaga:sevenNights)(pos, brother, (v) => {
       objective = v;
       assist = false;
       face();

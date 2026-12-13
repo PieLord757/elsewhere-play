@@ -30,12 +30,13 @@ const intros = [
 function save() {
   try {
     localStorage.setItem(modelKey, JSON.stringify(book));
-    if (featureActive()) recordEnding();
+    if (featureActive() && !sagaActive()) recordEnding();
   } catch {}
 }
 function shot(title, line, focus = null, duration = 5.6, wide = 0) {
   setOptions(false);
   stopLook();
+  if (sagaActive()) rememberScene(title, line);
   film = {
     title,
     line,
@@ -110,6 +111,18 @@ function direct(dt) {
       }
     }
   }
+  if (f.rail) {
+    if (k < 0.5) {
+      const [from, to, focus] = f.rail;
+      cam.position.lerpVectors(from, to, k * 2);
+      cam.up.set(0, 1, 0);
+      cam.lookAt(focus);
+      return;
+    }
+    cam.up.copy(f.up);
+    k = (k - 0.5) * 2;
+    side = 1 - smooth(0, 1, k);
+  }
   if (f.stage) {
     // Open on the actual world before cutting to the memory. Rotate and
     // dolly in camera space so even a replay on a curved planet stays upright.
@@ -174,10 +187,12 @@ function storyStart(i) {
   $("#status").textContent = "";
   $("#tools").replaceChildren();
   journal = extraKey = aim = null;
-  modelKey = featureActive()
-    ? featureKey(i) + (encore ? ".preview" : "")
-    : "elsewhere.story.2." +
-      (i === 4 && !chambersMode && !skyChapter && !expedition ? "coast" : i);
+  modelKey = sagaActive()
+    ? sagaKey(i)
+    : featureActive()
+      ? featureKey(i) + (encore ? ".preview" : "")
+      : "elsewhere.story.2." +
+        (i === 4 && !chambersMode && !skyChapter && !expedition ? "coast" : i);
   book = {};
   try {
     book = JSON.parse(localStorage.getItem(modelKey)) || {};
@@ -195,7 +210,10 @@ function tool(text, fn) {
 }
 function bookTab(id) {
   $("#branches").hidden = id !== "log" || !featureActive();
-  if (!$("#branches").hidden) showAlternate();
+  if (!$("#branches").hidden) {
+    showAlternate();
+    showBookmarks();
+  }
   $("#entries").hidden = id !== "log";
   $("#manual").hidden = id !== "input";
   $("#session").hidden = id !== "time";
@@ -219,7 +237,7 @@ function showBook() {
   bookTab("log");
   $("#session").innerHTML = localClock.report();
   const label = featureActive()
-    ? (encore ? encoreLines : features)[mode][0]
+    ? chapterInfo(mode)[0]
     : skyChapter
       ? crossings[mode].name
       : expedition
@@ -228,7 +246,7 @@ function showBook() {
           ? "The drowned coast"
           : intros[mode][0];
   const lead = featureActive()
-    ? (encore ? encoreLines : features)[mode][1]
+    ? chapterInfo(mode)[1]
     : skyChapter
       ? crossings[mode].start
       : expedition
@@ -247,7 +265,7 @@ function showBook() {
     $("#mission").textContent +
     "</p></div>" +
     (journal?.() || "") +
-    (featureActive() ? endingShelf() : "");
+    (sagaActive() ? sagaLog() : featureActive() ? endingShelf() : "");
   if (mode === 3 && !expedition && !skyChapter && !outing && !featureActive())
     courseList();
 }

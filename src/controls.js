@@ -33,7 +33,8 @@ function start(i) {
   $("#shore").hidden = i !== 4 || !!expedition || skyChapter;
   $("#shore").textContent = chambersMode ? "Open coast" : "Echo chambers";
   if (skyChapter || chambersMode || expedition) featureRequested = false;
-  if (!featureRequested) encore = false;
+  if (!featureRequested) encore = sagaRequested = false;
+  $("#saga").textContent = sagaActive() ? "Short story" : "Campaign";
   $("#feature").textContent = featureActive()
     ? "Original story"
     : features[i][0];
@@ -73,7 +74,7 @@ function start(i) {
     .forEach((b, j) => b.classList.toggle("on", j === i));
   $("h1").textContent = names[i];
   $("#chapter").textContent = featureActive()
-    ? (encore ? encoreLines : features)[i][0]
+    ? chapterInfo(i)[0]
     : intros[i][0];
   $("#keys").textContent = [
     "WASD to explore    Drag to look    Scroll to change time",
@@ -90,10 +91,13 @@ function start(i) {
     journey.runs ??= {};
     makeFlight(i);
   } else launchStory(i);
-  if (featureActive() && i === 2)
+  if (sagaActive() && i === 2)
+    $("#keys").textContent +=
+      "    F   Face objective    C   Interact    E   Inhabit    H   Human form    Shift   Sprint";
+  if (featureActive() && !sagaActive() && i === 2)
     $("#keys").textContent +=
       "    F   Face target    C   Release or interact    H   Human form    E   Inhabit    Shift   Sprint";
-  if (featureActive() && i === 0)
+  if (featureActive() && !sagaActive() && i === 0)
     $("#keys").textContent += "    Space   Face next site or act nearby";
 
   $("#keys").textContent =
@@ -119,19 +123,21 @@ function start(i) {
       save();
     }
   } else missionIntro();
-  const query = featureActive()
-    ? encore
-      ? "?chapter=encore"
-      : "?chapter=feature"
-    : skyChapter
-      ? "?chapter=sky"
-      : onCoast()
-        ? ""
-        : mode === 4 && chambersMode && !expedition
-          ? "?chapter=chambers"
-          : expedition
-            ? "?route=" + expedition
-            : "";
+  const query = sagaActive()
+    ? "?chapter=saga"
+    : featureActive()
+      ? encore
+        ? "?chapter=encore"
+        : "?chapter=feature"
+      : skyChapter
+        ? "?chapter=sky"
+        : onCoast()
+          ? ""
+          : mode === 4 && chambersMode && !expedition
+            ? "?chapter=chambers"
+            : expedition
+              ? "?route=" + expedition
+              : "";
   try {
     if (location.protocol === "file:")
       history.replaceState(
@@ -410,8 +416,11 @@ function frame(now) {
 
 expedition = Number(new URLSearchParams(location.search).get("route"));
 encore = new URLSearchParams(location.search).get("chapter") === "encore";
+sagaRequested = new URLSearchParams(location.search).get("chapter") === "saga";
 featureRequested =
-  encore || new URLSearchParams(location.search).get("chapter") === "feature";
+  sagaRequested ||
+  encore ||
+  new URLSearchParams(location.search).get("chapter") === "feature";
 chambersMode =
   new URLSearchParams(location.search).get("chapter") === "chambers";
 skyChapter =

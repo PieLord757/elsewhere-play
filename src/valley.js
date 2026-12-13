@@ -1198,7 +1198,7 @@ function soul(runInfo = null) {
   if (raid) {
     detour.hidden = true;
     lead.textContent = "Face target";
-    convoy = glassConvoy(floor, spawn, arch, flies, seen, () => transfer);
+    convoy = (sagaActive()?packSaga:glassConvoy)(floor, spawn, arch, flies, seen, () => transfer);
   } else if (runInfo) {
     lead.hidden = detour.hidden = true;
     convoy = caravan(runInfo, floor, spawn, arch, flies, abilities);

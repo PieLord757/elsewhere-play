@@ -1,6 +1,6 @@
 // Count foreground, recently active time only. No network calls or cross-device identifiers.
 const localClock = (() => {
-  const names = ["Story", "Sky story", "Expeditions"];
+  const names = ["Story", "Sky story", "Expeditions", "Campaign"];
   let pending = 0,
     slot = "",
     last = -Infinity;
@@ -25,7 +25,7 @@ const localClock = (() => {
   function frame(now, inp, foreground) {
     const dt = now - last;
     last = now;
-    let id = key(mode, skyChapter ? 1 : expedition ? 2 : 0);
+    let id = key(mode, sagaActive() ? 3 : skyChapter ? 1 : expedition ? 2 : 0);
     if (slot !== id) {
       flush();
       slot = id;

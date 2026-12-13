@@ -3,10 +3,10 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Elsewhere | New stories</title>
+    <title>Elsewhere | Five campaigns</title>
     <meta
       name="description"
-      content="Explore five playable stories in Elsewhere, from a city caught between centuries to the last train across a drowned coast."
+      content="Choose a campaign in one of five worlds. Rule a river kingdom, trade between planets or deliver letters across miniature cities."
     />
     <link
       rel="preload"
@@ -80,7 +80,7 @@
             transparent 65%,
             #0407079c
           ),
-          linear-gradient(65deg, #060d10ee, transparent 64%);
+          linear-gradient(70deg, #060d10f2, #060d1088 28%, transparent 70%);
       }
       header,
       header span,
@@ -120,7 +120,7 @@
       }
       article {
         margin-top: auto;
-        padding: clamp(64px, 19svh, 250px) 0 clamp(36px, 7vh, 110px);
+        padding: clamp(36px, 10svh, 180px) 0 clamp(28px, 5.8svh, 100px);
         text-shadow: 0 2px 14px #0009;
       }
       h2 {
@@ -165,25 +165,39 @@
         text-shadow: none;
         transition: background 0.2s;
       }
-      #encore {
-        display: inline-block;
+      #saga:hover {
+        background: #fff8e9;
+      }
+      #stories {
+        display: flex;
+        align-items: center;
+        gap: 1.5em;
+        flex-wrap: wrap;
+        margin-top: 1.2em;
+        font-size: clamp(13px, 1vw, 16px);
+      }
+      #stories a {
+        font-size: inherit;
         font-weight: 550;
         background: transparent;
         color: white;
-        text-shadow: 0 1px 4px #000;
-        padding: 0.9em 0.4em;
-        border-bottom: 1px solid #ffdf9e;
-        margin-left: 1em;
+        text-shadow: 0 1px 5px #000;
+        padding: 0.55em 0;
+        border-bottom: 1px solid #ffe6aa66;
       }
-      @media (max-width: 620px) {
-        #encore {
-          display: block;
-          margin: 12px 0 0;
-          padding-left: 0;
-        }
+      #stories a:hover,
+      #stories a:focus-visible {
+        color: var(--gold);
+        border-color: var(--gold);
       }
-      a:hover {
-        background: #fff8e9;
+      #stories small {
+        font-size: 10px;
+        color: var(--gold);
+        letter-spacing: 0.17em;
+      }
+      #found {
+        color: #ebe5da;
+        font-size: 12px;
       }
       a svg {
         width: 24px;
@@ -253,7 +267,33 @@
           font-size: clamp(42px, 13vw, 72px);
         }
         article {
-          padding: 22svh 0 7svh;
+          padding: 12svh 0 5svh;
+        }
+        #stories {
+          flex-direction: column;
+          align-items: flex-start;
+          gap: 0;
+          font-size: 14px;
+        }
+        #stories small {
+          margin-bottom: 0.45em;
+        }
+        #found {
+          margin-top: 0.7em;
+        }
+        nav button {
+          overflow-wrap: anywhere;
+        }
+        header small {
+          text-align: right;
+          max-width: 40%;
+        }
+        #saga {
+          justify-content: space-between;
+          max-width: 100%;
+        }
+        nav img {
+          min-height: 46px;
         }
         nav {
           gap: 10px;
@@ -288,6 +328,16 @@
         a {
           padding: 0.6em 1em;
         }
+        #stories {
+          margin-top: 0.4em;
+          gap: 0.8em;
+          flex-direction: row;
+          align-items: center;
+        }
+        #stories small,
+        #found {
+          display: none;
+        }
         nav img {
           height: 46px;
         }
@@ -313,22 +363,27 @@
             <path d="M24 1l5 18 18 5-18 5-5 18-5-18-18-5 18-5Z" />
             <path d="M24 16l4 8-4 8-4-8Z" fill="currentColor" /></svg
           >Elsewhere</span
-        ><small>New stories</small>
+        ><small>Five campaigns</small>
       </header>
       <article id="preview" role="tabpanel" aria-live="polite">
         <h2></h2>
         <h1></h1>
         <p></p>
-        <a id="play"
-          >Play story<svg viewBox="0 0 26 18" aria-hidden="true">
+        <a id="saga"
+          >Play campaign<svg viewBox="0 0 26 18" aria-hidden="true">
             <path d="M0 9h24m-8-8 8 8-8 8" /></svg
         ></a>
-        <a id="encore">Play act two</a>
+        <div id="stories" role="group" aria-label="Standalone stories">
+          <small>Stories</small>
+          <a id="play"></a>
+          <a id="encore"></a>
+          <span id="found"></span>
+        </div>
       </article>
       <nav aria-label="Choose a game" role="tablist"></nav>
       <footer>
-        <span>Use the arrow keys to browse</span
-        ><span>Progress saves on this device</span>
+        <span>Arrow keys to browse. Enter to play.</span
+        ><span>Progress saves in this browser</span>
       </footer>
     </main>
     <script>
@@ -336,34 +391,59 @@
         [
           "eons",
           "Eons",
+          "The River Crown",
+          "Govern eight rival provinces across four eras. Build trade routes, survive disasters and decide who inherits the river.",
           "The First Seed",
-          "Plant orchards centuries ago, build a river fleet and save six towns before the flood.",
+          "The Last Lock",
+          5,
         ],
         [
           "falling-up",
           "Falling Up",
+          "The Lantern Fleet",
+          "Trade cargo between ten orbital ports. Build a fleet and decide who owns the last route home.",
           "The Long Return",
-          "Leap between planets to rescue a stranded crew. Every crossing costs you time back home.",
+          "Night School",
+          4,
         ],
         [
           "soulshift",
           "Soulshift",
+          "The Wild Accord",
+          "Borrow animal bodies, hunt living shadows and decide which of nine valleys belong to the wild.",
           "The Glass Convoy",
-          "Slip into an animal’s body. Free three children from a moving convoy and lead them past the searchlights.",
+          "The Stolen Choir",
+          4,
         ],
         [
           "worlds-within",
           "Worlds Within",
+          "The Night Post",
+          "Carry letters between glass cities. Lay out their streets and choose who controls the only road home.",
           "The Escape Artist",
-          "Tilt tiny worlds, skate through a frozen city and smuggle a family out of a glass prison.",
+          "The Stolen Hours",
+          5,
         ],
         [
           "afterlife",
           "Afterlife",
+          "The Lantern Union",
+          "Fly the drowned coast and reunite six keepers. Decide which side of the tide gets to keep your brother.",
           "Seven Nights",
-          "Chase a sky train across the drowned coast. Decide who gets a seat before your brother loses his.",
+          "The Eighth Morning",
+          6,
         ],
       ];
+      function playtime(seconds) {
+        const mins = Math.floor(seconds / 60);
+        if (mins < 1) return "Campaign saved";
+        const hours = Math.floor(mins / 60);
+        return (
+          "Played " +
+          (hours ? hours + " h" : "") +
+          (mins % 60 ? " " + (mins % 60) + " min" : "")
+        );
+      }
       const find = (selector) => document.querySelector(selector);
       let current;
       const tabs = titles.map(([slug, name], i) => {
@@ -382,7 +462,8 @@
       });
       function select(i, focus) {
         current = (i + tabs.length) % tabs.length;
-        const [slug, game, story, pitch] = titles[current];
+        const [slug, game, campaign, pitch, firstTitle, secondTitle, total] =
+          titles[current];
         tabs.forEach((tab, j) => {
           tab.setAttribute("aria-selected", current === j);
           tab.tabIndex = current === j ? 0 : -1;
@@ -392,38 +473,41 @@
           );
         });
         find("h1").textContent = game;
-        find("h2").textContent = story;
-        try {
-          const key = "elsewhere.special.1." + current;
-          const saved = localStorage.getItem(key);
-          const seen = JSON.parse(localStorage.getItem(key + ".endings")) || [];
-          find("#play").firstChild.nodeValue = saved
-            ? "Continue story"
-            : "Play story";
-          find("header small").textContent = seen.length
-            ? "Endings found   " +
-              seen.length +
-              " of " +
-              [5, 4, 4, 5, 6][current]
-            : "New stories";
-        } catch {}
+        find("h2").textContent = campaign;
         find("p").textContent = pitch;
+        const saga = find("#saga"),
+          first = find("#play"),
+          second = find("#encore");
         find("#play").href = "../" + slug + "/?chapter=feature";
-        const second = find("#encore");
-        second.href = find("#play").href.replace(
-          "chapter=feature",
-          "chapter=encore",
-        );
-        second.textContent =
-          "Act II    " +
-          [
-            "The Last Lock",
-            "Night School",
-            "The Stolen Choir",
-            "The Stolen Hours",
-            "The Eighth Morning",
-          ][current];
+        saga.href = first.href.replace("chapter=feature", "chapter=saga");
+        second.href = first.href.replace("chapter=feature", "chapter=encore");
+        first.textContent = "Act I\u2003" + firstTitle;
+        second.textContent = "Act II\u2003" + secondTitle;
         second.title = "Start from a preset ending with a separate save";
+        let saved = false,
+          seconds = 0,
+          found = 0;
+        try {
+          saved = !!localStorage.getItem("elsewhere.saga.1." + current);
+          seconds =
+            Number(
+              localStorage.getItem("elsewhere.active.1." + current + ".3"),
+            ) || 0;
+          const seen = JSON.parse(
+            localStorage.getItem("elsewhere.special.1." + current + ".endings"),
+          );
+          if (Array.isArray(seen)) found = seen.length;
+        } catch {}
+        saga.firstChild.nodeValue = saved
+          ? "Continue campaign"
+          : "Play campaign";
+        find("header small").textContent = saved
+          ? playtime(seconds)
+          : "Five campaigns";
+        find("#found").textContent = found
+          ? found + " of " + total + " endings"
+          : "";
+        find("#found").hidden = !found;
         find("#preview").setAttribute("aria-labelledby", slug);
         if (focus) {
           tabs[current].focus({ preventScroll: true });
@@ -444,11 +528,12 @@
           select(current + (e.key === "ArrowRight" ? 1 : -1), true);
         } else if (
           e.key === "Enter" &&
+          document.activeElement !== find("#saga") &&
           document.activeElement !== find("#play") &&
           document.activeElement !== find("#encore")
         ) {
           e.preventDefault();
-          find("#play").click();
+          find("#saga").click();
         }
       });
     </script>

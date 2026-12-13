@@ -41,6 +41,12 @@ let source = [
   "convoy",
   "nested",
   "seven",
+  "saga",
+  "kingdom",
+  "fleet",
+  "packs",
+  "citysaga",
+  "tides",
   "controls",
 ]
   .map((x) => read(x + ".js"))
@@ -63,35 +69,74 @@ function mockEl(){return {children:[],style:{},classList:{toggle(){},remove(){},
 let document={body:mockEl(),querySelector(q){return list[q]??=mockEl()},querySelectorAll(){return []},createElement:mockEl}
 let localStorage={getItem(k){return store[k]},setItem(k,v){store[k]=v}}
 `;
+const endurance = process.argv.indexOf("--endurance");
+function enduranceSuite() {
+  const i = Number(process.argv[endurance + 1]),
+    hours = Number(process.argv[endurance + 2] || 24);
+  if (
+    !Number.isInteger(i) ||
+    i < 0 ||
+    i > 4 ||
+    !Number.isInteger(hours) ||
+    hours < 1
+  )
+    throw Error("Usage: node simulate.cjs --endurance GAME_INDEX HOURS");
+  return (
+    `const enduranceGame=${i},enduranceHours=${hours};` +
+    read("endurance.test.js")
+  );
+}
 const result = require("esbuild").buildSync({
   stdin: {
     contents:
       mock +
       source +
-      read("isles.test.js") +
-      read("progression.test.js") +
-      read("branches.test.js") +
-      read("skies.test.js") +
-      read("scenes.test.js") +
-      read("coast.test.js") +
-      read("encounters.test.js") +
-      read("living.test.js") +
-      read("undersea.test.js") +
-      read("discovery.test.js") +
-      read("graphics.test.js") +
-      read("feature.test.js") +
-      read("lineage.test.js") +
-      read("dilation.test.js") +
-      read("convoy.test.js") +
-      read("nested.test.js") +
-      read("seven.test.js") +
-      `for(let i=0;i<5;i++)if(records(i).length!==endings[i].length)throw Error("Missing ending "+i+JSON.stringify(records(i)));
+      read("simulation-helpers.js") +
+      (endurance !== -1
+        ? enduranceSuite()
+        : process.argv.includes("--night")
+          ? read("citysaga.test.js")
+          : process.argv.includes("--migration")
+            ? read("migration.test.js")
+            : process.argv.includes("--routes")
+              ? read("kingdom.test.js") +
+                read("fleet.test.js") +
+                read("migration.test.js") +
+                read("citysaga.test.js") +
+                read("tides.test.js")
+              : read("isles.test.js") +
+                read("progression.test.js") +
+                read("branches.test.js") +
+                read("skies.test.js") +
+                read("scenes.test.js") +
+                read("coast.test.js") +
+                read("encounters.test.js") +
+                read("living.test.js") +
+                read("undersea.test.js") +
+                read("discovery.test.js") +
+                read("graphics.test.js") +
+                read("feature.test.js") +
+                read("lineage.test.js") +
+                read("dilation.test.js") +
+                read("convoy.test.js") +
+                read("nested.test.js") +
+                read("seven.test.js") +
+                `for(let i=0;i<5;i++)if(records(i).length!==endings[i].length)throw Error("Missing ending "+i+JSON.stringify(records(i)));
   console.log("24 endings saved across 5 chapters");` +
-      (process.argv.includes("--walk") ? read("traversal.test.js") : "") +
-      "\nfeatureRequested=false;\n" +
-      (process.argv.includes("--full")
-        ? read("stress.test.js")
-        : read("expeditions.test.js")),
+                (process.argv.includes("--walk")
+                  ? read("traversal.test.js")
+                  : "") +
+                read("saga.test.js") +
+                read("kingdom.test.js") +
+                read("fleet.test.js") +
+                read("packs.test.js") +
+                read("migration.test.js") +
+                read("citysaga.test.js") +
+                read("tides.test.js") +
+                "\nsagaRequested=false;\nfeatureRequested=false;\n" +
+                (process.argv.includes("--full")
+                  ? read("stress.test.js")
+                  : read("expeditions.test.js"))),
     resolveDir: process.cwd(),
   },
   bundle: true,
