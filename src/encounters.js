@@ -423,6 +423,77 @@ function waterworks(ground, lake) {
   shack.traverse((o) => {
     if (o.isMesh) finishSurface(o, o.position.y === 4 ? "slate" : "wood", 2, 1);
   });
+  if (!isSoftware) {
+    const bands = [],
+      pins = [],
+      trim = [],
+      shingles = [];
+    for (let side of [-1, 1]) {
+      for (let i = 0; i < 20; i++) {
+        const a = (tau * i) / 20;
+        bands.push([
+          side * 0.694,
+          3.218 * cos(a),
+          3.218 * sin(a),
+          0.124,
+          0.049,
+          0.92,
+          0x44332e,
+          a,
+        ]);
+        for (let u of [-0.068, 0.068])
+          pins.push([
+            side * 0.694,
+            3.256 * cos(a + u),
+            3.256 * sin(a + u),
+            0.042,
+            0.045,
+            0.042,
+            0xd8aa63,
+          ]);
+      }
+      trim.push([side * 2.15, 1.28, 1.5, 0.19, 4.53, 0.24, 0x402728]);
+      for (let i = 0; i < 7; i++)
+        shingles.push([
+          side * (0.21 + 0.37 * i),
+          4.67 - 0.196 * i,
+          0,
+          0.61,
+          0.08,
+          4.18,
+          0x36434c,
+          0,
+          0,
+          -side * 0.38,
+        ]);
+      for (let i = -2; i <= 2; i++)
+        trim.push([
+          side * 1.25 + 0.236 * i,
+          1.41,
+          1.61,
+          0.052,
+          1.55,
+          0.13,
+          0x442322,
+        ]);
+      for (let h of [0.62, 2.16])
+        trim.push([side * 1.25, h, 1.61, 1.27, 0.13, 0.22, 0xb57c43]);
+    }
+    for (let k = -3; k <= 3; k++)
+      trim.push([
+        k * 0.149,
+        1,
+        1.69,
+        0.138,
+        2.33,
+        0.066,
+        k % 2 ? 0x815138 : 0x613826,
+      ]);
+    finishSurface(batch(wheel, cube, bands), "metal");
+    finishSurface(batch(wheel, ball, pins, false), "bronze");
+    finishSurface(batch(shack, cube, trim), "wood");
+    finishSurface(batch(shack, cube, shingles), "slate", 1, 4);
+  }
   const nara = ranger(true);
   nara.position.set(7.1, ground(7.1, 24), 24);
   const fleet = seq(5, (i) =>
@@ -536,12 +607,15 @@ function waterworks(ground, lake) {
 function spacePort(planets, loc, go) {
   const blue = 0x242e4b;
   const ship = group();
-  mesh(ship, rod, 0xe8d6bf, 0, 0, 0, 0.62, 3.12, 0.62).rotation.z = PI / 2;
-  for (let s of [-1, 1]) {
-    mesh(ship, round, blue, s * 1.48, 0, 0, 0.64, 0.61, 0.61);
-    for (let i = 0; i < 6; i++)
-      box(ship, 0x285189, 0, 0.07, s * (0.97 + i * 0.5), 2.6, 0.14, 0.46);
-    box(ship, 0xa5dcff, 0, 0.19, s * 2.12, 0.08, 0.09, 3.1, true);
+  if (!isSoftware) ferryHull(ship, blue);
+  else {
+    mesh(ship, rod, 0xe8d6bf, 0, 0, 0, 0.62, 3.12, 0.62).rotation.z = PI / 2;
+    for (let s of [-1, 1]) {
+      mesh(ship, round, blue, s * 1.48, 0, 0, 0.64, 0.61, 0.61);
+      for (let i = 0; i < 6; i++)
+        box(ship, 0x285189, 0, 0.07, s * (0.97 + i * 0.5), 2.6, 0.14, 0.46);
+      box(ship, 0xa5dcff, 0, 0.19, s * 2.12, 0.08, 0.09, 3.1, true);
+    }
   }
   const lamp = mesh(ship, round, 0xff7e42, 0, 0.73, 0, 0.2, 0.2, 0.2, true);
   const tether = new T.Line(
@@ -550,6 +624,7 @@ function spacePort(planets, loc, go) {
   );
   tether.frustumCulled = false;
   scene.add(tether);
+  const fittings = [];
   let ports = planets.map((a, i) => {
     const base = group(a),
       radius = loc[i][3];
@@ -567,10 +642,25 @@ function spacePort(planets, loc, go) {
         [x, h * 0.5 - 1, z, 1.41, h + 2, 1.19, 0xb2acaa, 0, -u],
         [x, h, z, 1.52, 0.19, 1.37, blue, 0, -u],
       );
-      lights.push([x, h - 0.35, z, 1.44, 0.12, 1.22, 0x90eaff, 0, -u]);
+      lights.push([
+        x,
+        h - 0.35,
+        z,
+        1.44,
+        0.075,
+        1.22,
+        j % 3 ? 0x9cd7e6 : 0xffd599,
+        0,
+        -u,
+      ]);
     }
     portTrim(base, walls);
-    dress(batch(base, cube, walls), 2, 1, 1, 0.045);
+    if (isSoftware) dress(batch(base, cube, walls), 2, 1, 1, 0.045);
+    else {
+      finishSurface(batch(base, cube, walls), "metal", 1, 2);
+      fittings[i] = group(base);
+      portDetails(fittings[i], walls);
+    }
     batch(base, cube, lights, false, new T.MeshBasicMaterial());
     const mast = group(base, 3, 0.2, -2);
     mesh(mast, rod, blue, 0, 1.62, 0, 0.1, 5, 0.1);
@@ -659,7 +749,12 @@ function spacePort(planets, loc, go) {
   return (dt, index, flight) => {
     here = index;
     flying = !!flight;
-    ports.forEach((a, i) => (a.rotation.y = elapsed * 0.69 + i));
+    ports.forEach((a, i) => {
+      a.rotation.y = elapsed * 0.69 + i;
+      if (fittings[i])
+        fittings[i].visible =
+          cam.position.distanceToSquared(planets[i].position) < 34 ** 2;
+    });
     angle += dt * 0.52;
     const pos = planets[here].position,
       radius = loc[here][3] + 4;

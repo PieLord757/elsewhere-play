@@ -95,10 +95,214 @@ const wildlife = [
   "Lynx",
   ...fauna.map((a) => a[0]),
 ];
+// A separate skin for each joint. Ring rows specify depth, centre, radii and
+// coat. Vertical profiles turn the depth axis down along the leg or ear.
+function ribbonFox() {
+  const actor = group(),
+    torso = group(actor),
+    head = group(torso, 0, 1.1, -0.69),
+    brush = group(torso, 0, 0.83, 0.66),
+    legs = [],
+    ears = [],
+    knots = [];
+  const ember = 0xc84a14,
+    gold = 0xe37724,
+    soot = 0x241c21,
+    ink = 0x130d16,
+    milk = 0xffefcf,
+    rust = 0x8e2b0c,
+    red = 0xb40f1e;
+  const parts = new Map(),
+    coat = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.84 });
+  function skin(bone, rows, n = 14, upright = false) {
+    if (!parts.has(bone)) parts.set(bone, { p: [], c: [], i: [] });
+    const { p, c, i } = parts.get(bone);
+    rows.forEach(([z, x, y, w, h, color, bib], j) => {
+      const base = p.length / 3;
+      for (let k = 0; k < n; k++) {
+        const angle = (tau * k) / n,
+          dy = sin(angle),
+          a = x + w * cos(angle),
+          b = y + h * dy;
+        if (upright) p.push(a, -z, b);
+        else p.push(a, b, z);
+        const tint = C(bib && dy < -0.35 ? bib : color).multiplyScalar(
+          0.93 + 0.07 * cos(7 * angle + 2 * j),
+        );
+        c.push(tint.r, tint.g, tint.b);
+        if (j) {
+          const l = base + k,
+            r = base + ((k + 1) % n);
+          i.push(l - n, r - n, l, l, r - n, r);
+        }
+      }
+    });
+  }
+  function oval(b, x, y, z, w, h, d, col, n = 8) {
+    skin(
+      b,
+      Array.from({ length: 6 }, (_, i) => {
+        let a = (PI * i) / 5;
+        return [z - d * cos(a), x, y, w * sin(a), h * sin(a), col];
+      }),
+      n,
+    );
+  }
+  skin(
+    torso,
+    [
+      [-0.86, 0, 1, 0.02, 0.02, milk],
+      [-0.72, 0, 0.94, 0.25, 0.34, gold, milk],
+      [-0.54, 0, 0.89, 0.33, 0.46, ember, milk],
+      [-0.32, 0, 0.82, 0.326, 0.387, ember, milk],
+      [0.02, 0, 0.81, 0.262, 0.306, gold, milk],
+      [0.37, 0, 0.84, 0.274, 0.31, ember],
+      [0.6, 0, 0.84, 0.29, 0.325, rust],
+      [0.79, 0, 0.82, 0.17, 0.19, rust],
+      [0.84, 0, 0.82, 0, 0, rust],
+    ],
+    20,
+  );
+  skin(
+    head,
+    [
+      [-0.66, 0, -0.071, 0.01, 0.01, ink],
+      [-0.57, 0, -0.07, 0.101, 0.093, milk],
+      [-0.42, 0, -0.052, 0.15, 0.128, gold, milk],
+      [-0.29, 0, 0.01, 0.205, 0.21, ember, milk],
+      [-0.14, 0, 0.04, 0.307, 0.3, gold, milk],
+      [0.012, 0, 0.034, 0.357, 0.34, ember, milk],
+      [0.16, 0, 0.04, 0.316, 0.303, ember],
+      [0.32, 0, 0.02, 0.181, 0.165, rust],
+      [0.36, 0, 0, 0, 0, rust],
+    ],
+    20,
+  );
+  oval(head, 0, -0.033, -0.616, 0.09, 0.059, 0.07, ink, 12);
+  skin(
+    brush,
+    [
+      [0, 0, 0, 0.11, 0.113, rust],
+      [0.2, 0, -0.03, 0.172, 0.19, ember],
+      [0.46, 0, -0.12, 0.237, 0.255, ember],
+      [0.7, 0.035, -0.16, 0.253, 0.252, gold],
+      [0.89, 0.05, -0.14, 0.219, 0.216, ember],
+      [0.93, 0.05, -0.129, 0.215, 0.21, milk],
+      [1.1, 0.06, -0.07, 0.161, 0.158, milk],
+      [1.24, 0.04, 0.004, 0.079, 0.076, milk],
+      [1.38, 0, 0.14, 0, 0, milk],
+    ],
+    22,
+  );
+  skin(
+    torso,
+    [
+      [-1.098, 0, -0.521, 0.322, 0.3, red],
+      [-1.063, 0, -0.521, 0.342, 0.323, 0xec2031],
+      [-0.975, 0, -0.52, 0.346, 0.335, red],
+      [-0.959, 0, -0.52, 0.33, 0.314, 0x750d17],
+    ],
+    24,
+    true,
+  );
+  for (const s of [-1, 1]) {
+    const ear = group(head, 0.203 * s, 0.213, 0);
+    ears.push(ear);
+    skin(
+      ear,
+      [
+        [-0.443, 0.088 * s, 0.027, 0, 0, soot],
+        [-0.37, 0.078 * s, 0.021, 0.049, 0.035, soot],
+        [-0.227, 0.056 * s, 0.01, 0.105, 0.075, rust, 0xb46656],
+        [-0.073, 0.015 * s, 0, 0.152, 0.112, gold, 0xf5cdb2],
+        [0, 0, 0, 0.15, 0.09, ember],
+      ],
+      16,
+      true,
+    );
+    oval(head, s * 0.188, 0.062, -0.266, 0.078, 0.063, 0.061, soot, 12);
+    oval(head, s * 0.188, 0.064, -0.301, 0.047, 0.048, 0.036, 0xdb8318);
+    oval(head, s * 0.188, 0.063, -0.331, 0.019, 0.038, 0.013, ink);
+    oval(head, s * 0.176, 0.079, -0.345, 0.011, 0.011, 0.006, 0xffffff, 6);
+    skin(
+      head,
+      [
+        [-0.38, 0.118 * s, -0.103, 0, 0, milk],
+        [-0.205, 0.198 * s, -0.109, 0.098, 0.094, milk],
+        [-0.05, 0.265 * s, -0.102, 0.116, 0.13, milk],
+        [0.145, 0.42 * s, -0.067, 0, 0, milk],
+      ],
+      10,
+    );
+    for (const back of [false, true]) {
+      const limb = group(actor, 0.183 * s, 0.817, back ? 0.469 : -0.468);
+      legs.push(limb);
+      const hock = back ? 0.116 : 0.018;
+      skin(
+        limb,
+        [
+          [-0.188, 0, 0, 0, 0, ember],
+          [0, 0, 0, 0.129, back ? 0.235 : 0.16, ember],
+          [0.22, 0, back ? -0.054 : 0.021, 0.102, back ? 0.154 : 0.127, gold],
+          [0.369, 0, hock * 0.4, 0.068, 0.079, rust],
+          [0.497, 0, hock, 0.059, 0.069, soot],
+          [0.714, 0, 0.005, 0.048, 0.054, soot],
+          [0.781, 0, -0.02, 0.041, 0.043, ink],
+        ],
+        10,
+        true,
+      );
+      oval(limb, 0, -0.751, -0.05, 0.085, 0.066, 0.135, soot);
+    }
+    const tie = group(torso, 0.26, 1.049, -0.5);
+    knots.push(tie);
+    skin(
+      tie,
+      [
+        [0, 0, 0, 0.012, 0.016, red],
+        [0.12, 0.137, 0.085 * s, 0.033, 0.064, 0xe81b2a],
+        [0.26, 0.16, 0.09 * s, 0.026, 0.071, red],
+        [0.37, 0.19, 0.012 * s, 0.024, 0.057, red],
+        [0.56, 0.21, -0.066 + 0.048 * s, 0.009, 0.079, 0xe53321],
+      ],
+      8,
+    );
+  }
+  oval(torso, 0.339, 1.048, -0.5, 0.073, 0.079, 0.086, red);
+  for (const [bone, { p, c, i }] of parts) {
+    const geo = new T.BufferGeometry();
+    geo.setAttribute("position", new T.Float32BufferAttribute(p, 3));
+    geo.setAttribute("color", new T.Float32BufferAttribute(c, 3));
+    geo.setIndex(i);
+    geo.computeVertexNormals();
+    mesh(bone, geo, coat);
+  }
+  actor.tick = (t, moving) => {
+    const beat = t * 12;
+    legs.forEach((leg, i) => {
+      const phase = beat + (i === 1 || i === 2 ? PI : 0);
+      leg.rotation.x = moving ? 0.57 * sin(phase) : 0;
+      leg.position.y =
+        0.817 +
+        (moving ? 0.087 * max(0, cos(phase)) - 0.088 * sin(phase) ** 2 : 0);
+    });
+    torso.position.y = moving ? 0.037 * cos(2 * beat) : 0.012 * sin(3 * t);
+    brush.rotation.y = 0.31 * sin(t * (moving ? 5 : 2));
+    brush.rotation.x = 0.16 + 0.087 * cos(beat * 0.5);
+    head.rotation.y = 0.14 * sin(2 * t);
+    head.rotation.x = moving ? 0.058 * cos(2 * beat) : 0.042 * sin(4 * t);
+    ears[0].rotation.z = 0.21 * Math.pow(max(0, sin(3 * t)), 15);
+    ears[1].rotation.x = -0.19 * Math.pow(max(0, cos(3 * t)), 17);
+    knots.forEach((tie, i) => (tie.rotation.x = 0.19 * sin(t * 9 + i)));
+  };
+  return actor;
+}
+
 function creature(id) {
   if (id >= 12) return localAnimal(id);
   if (!id) return journeyRanger();
   if (id === 1) {
+    if (!isSoftware && typeof window !== "undefined") return ribbonFox();
     let a = animal(0, scene);
     mesh(a, rod, 0xef4519, 0, 1, -0.54, 0.44, 0.13, 0.42);
     return a;
@@ -378,6 +582,7 @@ function soul(runInfo = null) {
     tops = [],
     rocks = [],
     spires = [];
+  const organic = !isSoftware && typeof window !== "undefined";
   for (let j = 0; j < 13400; j++) {
     let x = r(-1000, 1000),
       z = r(-1000, 1000),
@@ -406,6 +611,7 @@ function soul(runInfo = null) {
       continue;
     }
     if (sin(x * 0.038) + cos(z * 0.047) < -0.45) continue;
+    if (organic && Math.hypot(x, z + 12) < 40) continue;
     wood.push([x, y + s * 0.5 - 1, z, s * 0.117, s * 1.5, s * 0.12, 0x60433a]);
     let c = [
       0x28665c, 0xee8b38, 0x286168, 0x975699, 0xe16a23, 0xd69227, 0x295f48,
@@ -444,8 +650,17 @@ function soul(runInfo = null) {
     [cone, spires],
     [ball, rocks],
   ]) {
+    const treeType = organic && (list === tops || list === spires);
+    const foliage = treeType
+      ? woodlandMat(list === tops ? "broadleaf" : "pine")
+      : undefined;
+    if (treeType)
+      geometry =
+        list === tops ? woodlandCross(2.8, 2.5) : woodlandCross(2.5, 1.35);
     let tiles = new Map();
     for (let v of list) {
+      if (organic && list === rocks && Math.hypot(v[0], v[2] + 12) < 40)
+        continue;
       let key =
         Math.floor(v[0] / (isSoftware ? 88 : 220)) * 100 +
         Math.floor(v[2] / (isSoftware ? 88 : 220));
@@ -453,7 +668,8 @@ function soul(runInfo = null) {
       tiles.get(key).push(v);
     }
     for (let vs of tiles.values()) {
-      const tile = batch(scene, geometry, vs);
+      const tile = batch(scene, geometry, vs, true, foliage);
+      if (organic && list === wood) finishSurface(tile, "bark");
       if (isSoftware) trackScenery(tile, 205);
     }
   }
@@ -1237,11 +1453,14 @@ function redleafPilgrimage(land) {
       : (u + v - 1) * land(ax + size, az + size) + (1 - v) * b + (1 - u) * c;
   }
   const path = (z) => -0.8 * sin(z * 0.2 + 1.6) + smooth(15, 35, -z) * 8;
-  // One branch per instance, including the taper into its forks.
+  // Software uses one tapered cylinder per branch.
   const axis = V(0, 1, 0),
     rotation = new T.Quaternion(),
     angles = new T.Euler();
+  const limbs =
+    !isSoftware && typeof window !== "undefined" ? woodlandLimbs() : null;
   function bough(a, b, r, c) {
+    if (limbs) return limbs.grow(a, b, r, c);
     const d = b.clone().sub(a),
       m = a.clone().lerp(b, 0.5);
     rotation.setFromUnitVectors(axis, d.clone().normalize());
@@ -1580,28 +1799,37 @@ function redleafPilgrimage(land) {
   finishSurface(batch(grove, rod, metal), "bronze", 2, 1);
   finishSurface(batch(grove, cube, stone, false), "slate", 1, 1);
   finishSurface(batch(grove, cube, cloth, false), "cloth", 1, 1);
-  finishSurface(
-    batch(
-      grove,
-      new T.CylinderGeometry(0.58, 1, 1, isSoftware ? 4 : 7),
-      branches,
-    ),
-    "wood",
-    2,
-    2,
-  );
+  if (limbs) limbs.plant(grove);
+  else
+    finishSurface(
+      batch(
+        grove,
+        new T.CylinderGeometry(0.58, 1, 1, isSoftware ? 4 : 7),
+        branches,
+      ),
+      "wood",
+      2,
+      2,
+    );
   const fire = batch(grove, cube, light, false, new T.MeshBasicMaterial());
   fire.material.color.multiplyScalar(2.7);
-  batch(
-    grove,
-    ball,
-    crown,
-    true,
-    new T.MeshLambertMaterial({ flatShading: true }),
-  );
+  if (limbs) {
+    for (const tuft of leaf) {
+      tuft[3] *= 3.1;
+      tuft[4] *= 2.7;
+    }
+    woodlandCrowns(grove, crown, leaf);
+  } else
+    batch(
+      grove,
+      ball,
+      crown,
+      true,
+      new T.MeshLambertMaterial({ flatShading: true }),
+    );
   let shower;
   if (!isSoftware) {
-    // Fold five lobes around each stem. The falling leaves share the canopy mesh.
+    // Fold five lobes around each stem for the falling and fallen leaves.
     const maple = new T.BufferGeometry(),
       coords = [];
     for (let i = -2; i <= 2; i++) {
@@ -1623,24 +1851,14 @@ function redleafPilgrimage(land) {
     }
     maple.setAttribute("position", new T.Float32BufferAttribute(coords, 3));
     maple.computeVertexNormals();
-    const canopy = new T.MeshLambertMaterial({
-      side: T.DoubleSide,
-      emissive: 0x551508,
-    });
-    canopy.onBeforeCompile = (s) => {
-      s.uniforms.season = wind;
-      s.vertexShader =
-        "uniform float season;\n" +
-        s.vertexShader.replace(
-          "#include <begin_vertex>",
-          `
-      #include <begin_vertex>
-      vec3 root=instanceMatrix[3].xyz;
-      transformed.y+=.34*sin(season*2.+root.x*1.3+root.z)*(position.z+.23);
-      transformed.x+=.23*sin(season*.78+root.y+root.z*.47);`,
-        );
-    };
-    groundCover(grove, maple, leaf, canopy, 45);
+    if (!limbs)
+      groundCover(
+        grove,
+        maple,
+        leaf,
+        new T.MeshLambertMaterial({ side: T.DoubleSide }),
+        45,
+      );
     const litter = [];
     for (let j = 0; j < 1730; j++) {
       const z = 6 - rand(40),

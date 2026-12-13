@@ -15,6 +15,8 @@ function clockDistrict(city, ground) {
   const rand = seeded(184),
     decor = seeded(7635);
   const walls = [],
+    gables = [],
+    banners = [],
     stone = [],
     roof = [],
     joinery = [],
@@ -122,31 +124,53 @@ function clockDistrict(city, ground) {
             [x + 1, h + 1.12, z - 1, 0.68, 2.1, 0.68, tint],
             [x + 1, h + 2.18, z - 1, 0.92, 0.15, 0.92, ink],
           );
+        }
+        gables.push([x, h - 0.05, z, width, 1.32, depth, tint]);
+        if (!software && row < 2) {
           for (let q of [-1, 1]) {
-            for (let k = 1; k < 7; k++) {
-              const y = h + 0.08 + 0.17 * k;
-              joinery.push([
-                x + q * (width * 0.5 - 0.18 * k),
-                y,
-                z,
-                0.18,
+            joinery.push(
+              [
+                x + q * width * 0.247,
+                h + 0.577,
+                z + depth * 0.5 + 0.22,
+                width * 0.56,
                 0.19,
-                depth + 0.04,
-                0x51332b,
+                0.19,
+                0x593729,
+                0,
+                0,
+                -q * 0.43,
+              ],
+              [
+                x + q * width * 0.49,
+                h + 0.035,
+                z,
+                0.21,
+                0.18,
+                depth + 0.68,
+                0x593729,
+              ],
+            );
+            for (let k = 0; k < levels; k++)
+              stone.push([
+                x + q * (width * 0.5 - 0.12),
+                base + 1.25 + k * 2.65,
+                z + depth * 0.5,
+                0.35,
+                2.62,
+                0.18,
+                trim,
               ]);
-            }
           }
-          // A solid gable below the pitched roof.
-          for (let k = 0; k < 6; k++)
-            walls.push([
-              x,
-              h + 0.08 + k * 0.2,
-              z,
-              width * (1 - k / 6),
-              0.21,
-              depth,
-              tint,
-            ]);
+          joinery.push([
+            x,
+            h + 0.62,
+            z + 0.5 * depth + 0.06,
+            0.155,
+            1.21,
+            0.18,
+            0x55311f,
+          ]);
         }
         const front = z + depth * 0.5,
           bank = x - side * width * 0.5;
@@ -168,6 +192,26 @@ function clockDistrict(city, ground) {
             if (decor() < 0.23)
               lamps.push([face, y, front + 0.073, 0.72, 1.27, 0.035, 0xffc274]);
             if (row === 2) continue;
+            const jamb = bank - side * 0.094;
+            if ((i + k + row + q) % 4 === 0)
+              lamps.push([
+                bank - side * 0.071,
+                y,
+                a,
+                0.035,
+                1.3,
+                0.77,
+                0xffb75a,
+              ]);
+            joinery.push(
+              [jamb, y, a, 0.076, 1.42, 0.061, 0x573627],
+              [jamb, y + 0.2, a, 0.076, 0.052, 0.88, 0x573627],
+            );
+            stone.push([jamb, y + 0.76, a, 0.32, 0.13, 1.21, trim]);
+            if (!row && k === levels - 1) {
+              arch(stone, jamb, y + 0.82, a, 0.46, 0.115, 0.19, 9, true);
+              shutters.push([jamb, y + 0.96, a, 0.095, 0.27, 0.74, ink]);
+            }
             for (let s of [-1, 1]) {
               shutters.push(
                 [face + s * 0.64, y, front + 0.116, 0.36, 1.39, 0.13, color],
@@ -209,9 +253,9 @@ function clockDistrict(city, ground) {
                 -side * 0.74,
               ]);
             if ((i + k) % 2 === 0) {
-              shutters.push(
+              banners.push(
                 [bx - side * 0.09, y - 0.78, z, 0.1, 1.54, 1.34, 0xb23422],
-                [bx - side * 0.1, y - 1.34, z, 0.12, 0.085, 1.33, 0xe4b04d],
+                [bx - side * 0.1, y - 1.34, z, 0.1, 0.085, 1.34, 0xe4b04d],
               );
             }
           }
@@ -228,12 +272,48 @@ function clockDistrict(city, ground) {
             );
           }
       }
+  const outline = new T.Shape();
+  outline.moveTo(-0.5, 0);
+  outline.lineTo(0, 1);
+  outline.lineTo(0.5, 0);
+  outline.closePath();
+  const pediment = new T.ExtrudeGeometry(outline, {
+    depth: 1,
+    bevelEnabled: false,
+  }).translate(0, 0, -0.5);
+  place(city, pediment, gables, "plaster", 1.8, 1);
+  if (banners.length) {
+    const cloth = new T.PlaneGeometry(1, 1, 16, 4);
+    const pts = cloth.attributes.position;
+    for (let i = 0; i < pts.count; i++) {
+      const x = pts.getX(i),
+        y = pts.getY(i);
+      pts.setXYZ(i, 0.41 * sin(29 * x) + 0.27 * cos(19 * x), y, -x);
+    }
+    cloth.computeVertexNormals();
+    const tapestry = place(city, cloth, banners, "cloth", 1, 1, false);
+    tapestry.material.side = T.DoubleSide;
+    tapestry.material.flatShading = false;
+  }
   place(city, cube, walls, "plaster", 1.8, 2.8);
   place(city, cube, roof, "slate", 2, 3);
   place(city, cube, joinery, "wood", 2, 1, false);
   place(city, cube, stone, "limestone", 1.7, 1);
   place(city, cube, shutters, "wood", 1, 1, false);
-  place(city, ball, foliage, null);
+  if (foliage.length) {
+    // Irregular whorls narrow to a pointed cypress crown.
+    const cypress = new T.SphereGeometry(1, 9, 8),
+      p = cypress.attributes.position,
+      branch = seeded(501);
+    for (let j = 0; j < p.count; j++) {
+      const taper =
+        (0.91 - p.getY(j) * 0.28) *
+        (j % 10 === 0 || j % 10 === 9 ? 1 : 0.8 + branch(0.41));
+      p.setXYZ(j, p.getX(j) * taper, p.getY(j), p.getZ(j) * taper);
+    }
+    cypress.computeVertexNormals();
+    batch(city, cypress, foliage, true, new T.MeshStandardMaterial());
+  }
   if (lamps.length) batch(city, cube, lamps, false, new T.MeshBasicMaterial());
   // A single ribbon follows the actual triangles in the 170m terrain.
   // Interpolating the same diagonal keeps the joints flush at the river bend.
@@ -279,7 +359,7 @@ function clockDistrict(city, ground) {
       new T.MeshStandardMaterial({ vertexColors: true }),
     );
     path.castShadow = false;
-    finishSurface(path, "limestone", 1.64, 5.6);
+    finishSurface(path, "paving", 1.65, 8.2);
     // A stepped parapet opens onto both sluices and the mill. Dark bands and
     // bronze studs mark the tops of the posts, even in deep shadow.
     for (let side of [-1, 1])
@@ -382,9 +462,36 @@ function clockDistrict(city, ground) {
       }
     place(city, cube, bank, "limestone", 0.45, 0.42);
     place(city, cube, inlay, "bronze", 1, 1, false);
-    place(city, ball, shrubs, null);
-    place(city, ball, leaves, null, 1, 1, false);
-    place(city, ball, blossom, null, 1, 1, false);
+    if (typeof window !== "undefined")
+      batch(
+        city,
+        woodlandCross(3, 2.6),
+        shrubs,
+        false,
+        woodlandMat("broadleaf"),
+      );
+    else place(city, ball, shrubs, null);
+    const leaf = new T.BufferGeometry();
+    leaf.setAttribute(
+      "position",
+      new T.Float32BufferAttribute(
+        [
+          0, -1, 0, -0.78, -0.16, 0.32, 0, 0.17, -0.26, 0.78, -0.16, 0.32, 0, 1,
+          0.37,
+        ],
+        3,
+      ),
+    );
+    leaf.setIndex([0, 2, 1, 0, 3, 2, 1, 2, 4, 2, 3, 4]);
+    leaf.computeVertexNormals();
+    batch(
+      city,
+      leaf,
+      leaves,
+      false,
+      new T.MeshStandardMaterial({ side: T.DoubleSide }),
+    );
+    gardenSprig(city, blossom, true);
   }
   // The temple faces the camera from beyond the bend. Its front arch frames
   // the brass instrument. Counterweights visibly move with the timeline.
@@ -526,6 +633,61 @@ function clockDistrict(city, ground) {
   );
   place(lantern, rod, brass, "bronze");
   mesh(lantern, round, 0xffd790, 0, 21.35, -18, 0.46, 0.46, 0.46, true);
+  // Bolt the clock to the piers. Only the inner escapement turns.
+  const frame = [];
+  for (const sign of [-1, 1]) {
+    frame.push(
+      [sign * 4.76, 6.55, -10.98, 2.58, 0.22, 0.36, verdigris],
+      [sign * 5.89, 6.55, -11.32, 0.53, 0.79, 1.36, amber],
+      [sign * 1.73, 10.17, -11.04, 0.115, 1.67, 0.23, amber],
+      [sign * 1.73, 10.83, -11.26, 0.36, 0.36, 0.91, verdigris],
+    );
+    if (!software)
+      for (let k = -2; k <= 2; k++) {
+        frame.push([
+          sign * 5.77,
+          6.55 + k * 0.48,
+          -11.21,
+          0.27,
+          0.27,
+          0.8,
+          amber,
+          0,
+          0,
+          PI / 4,
+        ]);
+        if (k)
+          frame.push([
+            sign * 4.63,
+            6.55 + k * 0.785,
+            -10.97,
+            2.62,
+            0.088,
+            0.19,
+            amber,
+            0,
+            0,
+            -sign * k * 0.245,
+          ]);
+      }
+  }
+  place(temple, cube, frame, "bronze");
+  if (!software) {
+    for (const [r, t, c] of [
+      [3.62, 0.126, verdigris],
+      [2.91, 0.082, amber],
+    ]) {
+      const rail = mesh(
+        temple,
+        new T.TorusGeometry(r, t, 7, 72),
+        c,
+        0,
+        6.55,
+        -10.91,
+      );
+      finishSurface(rail, "bronze", 10, 1);
+    }
+  }
   const dial = [],
     glow = [];
   for (let i = 0; i < 48; i++) {

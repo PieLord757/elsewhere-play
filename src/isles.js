@@ -727,6 +727,7 @@ function meridianWorkshop(rooms) {
     metal = [],
     rivets = [],
     books = [],
+    panes = [],
     glass = [],
     brights = [],
     oak = 0x693728,
@@ -834,6 +835,17 @@ function meridianWorkshop(rooms) {
         Math.atan(-0.8 * u),
       );
     }
+    // Backlit reeded glass screens the silhouettes outside the archive.
+    put(panes, 0, 11.05, 15.89, 4.19, 3.28, 0.04, 0xffffff);
+    if (!shelf) put(panes, 0, 5.33, 16.23, 4.19, 7.89, 0.04, 0xffffff);
+    for (let t = -2; t <= 2; t++) {
+      const u = t * 0.6,
+        h = 2.88 - 0.4 * u * u;
+      put(metal, u, 9.46 + h * 0.5, 15.49, 0.043, h, 0.07, patina);
+      put(metal, u, 10.26, 15.46, 0.22, 0.22, 0.03, gilt, PI / 4);
+    }
+    for (const y of [9.83, 10.26, 10.72])
+      put(metal, 0, y, 15.41, 4.01, 0.04, 0.09, patina);
     // Brass dome ribs converge at the open oculus.
     for (let k = 0; k < 9; k++) {
       const arc = (theta) =>
@@ -868,7 +880,45 @@ function meridianWorkshop(rooms) {
   paint(batch(archive, cube, timber, true), "wood", 3, 1);
   paint(batch(archive, cube, metal, false, brass()), "bronze");
   if (!low) batch(archive, ball, rivets, false, luminous());
-  batch(archive, cube, books, false);
+  paint(batch(archive, cube, books, false), "cloth");
+  if (!low)
+    batch(
+      archive,
+      cube,
+      panes,
+      false,
+      new T.ShaderMaterial({
+        vertexShader: `
+      varying vec2 st;
+      varying vec3 pos;
+      void main() {
+        st=uv;
+        vec4 p=modelMatrix*instanceMatrix*vec4(position,1.);
+        pos=p.xyz;
+        gl_Position=projectionMatrix*viewMatrix*p;
+      }`,
+        fragmentShader: `
+      varying vec2 st;
+      varying vec3 pos;
+      void main() {
+        float glow=exp(-.009*dot(pos.xy-vec2(-10.,7.),pos.xy-vec2(-10.,7.)));
+        vec3 color=mix(vec3(.48,.235,.15),vec3(.065,.18,.4),smoothstep(2.,12.,pos.y));
+        float w=st.x*3.8;
+        vec2 uv=vec2(w,pos.y*.84);
+        float waviness=.04*sin(40.*uv.y+sin(29.*uv.x))+.033*sin(122.*uv.x+sin(12.*uv.y));
+        float glass=.89+.08*cos(uv.x*92.+waviness*6.)+waviness;
+        color+=glow*vec3(1.13,.69,.33);
+        vec2 lead=abs(fract(vec2(uv.x+uv.y,uv.x-uv.y))-.5);
+        float line=max(lead.x,lead.y);
+        float edge=max(.007,fwidth(line));
+        float grid=1.-smoothstep(.471-edge,.471+edge,line);
+        color*=glass*mix(.29,1.,grid);
+        gl_FragColor=vec4(color,1.);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`,
+      }),
+    );
   batch(
     archive,
     cube,
@@ -1025,7 +1075,7 @@ function meridianWorkshop(rooms) {
   }
   paint(batch(archive, cube, varnish), "wood", 2, 1);
   paint(batch(archive, rod, feet, false, brass()), "bronze");
-  batch(archive, cube, papers, false);
+  paint(batch(archive, cube, papers, false), "plaster");
   batch(archive, cube, fittings, false, brass());
   // Set a midnight enamel sky inside the existing station clock.
   const face = group(archive, 0, 7.3, -12.6);
@@ -1099,6 +1149,7 @@ function meridianWorkshop(rooms) {
       2.27,
       0.072,
     );
+    paint(leg, "wood", 1, 3);
     leg.quaternion.setFromUnitVectors(
       V(0, 1, 0),
       V(-at.x, 2.08, -at.z).normalize(),
@@ -1131,8 +1182,49 @@ function meridianWorkshop(rooms) {
     [1.45, 0.3],
   ])
     rings.push([0, y, 0, r, 0.086, r, gilt]);
-  batch(scope, rod, rings, true, brass());
-  mesh(scope, rod, 0xb9efff, 0, 1.49, 0, 0.24, 0.025, 0.24, true);
+  const turned = low ? rod : new T.CylinderGeometry(1, 1, 1, 32);
+  if (!low) {
+    // Graduated brass collar and knurled focus ring.
+    const ticks = [];
+    for (let k = 0; k < 64; k++) {
+      const a = (k * tau) / 64;
+      ticks.push([
+        0.211 * sin(a),
+        0.78,
+        0.211 * cos(a),
+        0.009,
+        k % 4 ? 0.062 : 0.136,
+        0.006,
+        gilt,
+        0,
+        a,
+      ]);
+      ticks.push([
+        0.162 * sin(a),
+        -0.512,
+        0.162 * cos(a),
+        0.009,
+        0.31,
+        0.012,
+        0x805039,
+        0,
+        a,
+      ]);
+    }
+    batch(scope, cube, ticks, false, brass());
+    for (let i = 0; i < 5; i++)
+      rings.push([
+        0,
+        1.14 + 0.049 * i,
+        0,
+        0.276,
+        0.013,
+        0.276,
+        i % 2 ? ink : gilt,
+      ]);
+  }
+  paint(batch(scope, turned, rings, true, brass()), "bronze", 2, 1);
+  mesh(scope, turned, 0xb9efff, 0, 1.49, 0, 0.24, 0.025, 0.24, true);
   // The ship chart doubles as a rescue upgrade. Chart stars are walkable
   // without entering a portal or changing the train and garden story states.
   const chart = group(face, 0, 0, 0.63),
@@ -1277,4 +1369,234 @@ function meridianWorkshop(rooms) {
       );
     } else tell("The next star is " + stars[leg - 1][2] + ".");
   };
+}
+
+// A cutaway alpine catchment. Share buffers between portals to the same place.
+const miniatureModels = new WeakMap();
+function diorama(parent, type) {
+  if (!miniatureModels.has(scene)) miniatureModels.set(scene, []);
+  const models = miniatureModels.get(scene);
+  if (models[type]) {
+    const copy = models[type].clone();
+    parent.add(copy);
+    return copy;
+  }
+  const dome = group(parent),
+    frost = type === 1,
+    rand = seeded(137 + type);
+  models[type] = dome;
+  // Fold a continuous mesh under the shore to form the pendant rock.
+  const topo = new T.SphereGeometry(1, 128, 72),
+    pos = topo.attributes.position,
+    colors = [],
+    rock = C(frost ? 0x27496e : 0x372929),
+    snow = C(frost ? 0xe1faff : 0xffeace),
+    heath = C(frost ? 0x78b0cf : 0x77a437),
+    grit = (x, z) =>
+      sin(13 * x + 4 * z) * sin(11 * z - x) * 0.087 +
+      cos(22 * x - 9 * z) * sin(24 * z) * 0.049 +
+      sin(59 * x + 11 * z) * cos(41 * z) * 0.027,
+    peaks = frost
+      ? [
+          [-0.88, -0.48, 1.32],
+          [0.11, -0.65, 1.86],
+          [0.68, -0.5, 1.52],
+          [1.12, 0.18, 1.09],
+        ]
+      : [
+          [-0.94, -0.46, 1.16],
+          [-0.35, -0.92, 1.45],
+          [0.38, -0.8, 0.99],
+          [1, -0.46, 0.82],
+        ],
+    terrain = (x, z) => {
+      const n = grit(x, z),
+        d = Math.hypot(x, z);
+      let h = 0.12 + 0.08 * sin(5 * x + z) * cos(3 * z) + 0.14 * cos(2 * z);
+      for (const [u, v, s] of peaks)
+        h = max(
+          h,
+          s - Math.hypot(x - u + n * 0.4, z - v) * (frost ? 1.87 : 1.36),
+        );
+      const river = 1 - smooth(0.1, 0.37, abs(x - 0.19 * sin(4 * z)));
+      return (
+        -0.34 +
+        (h + n * (0.45 + h) - 0.35 * river * smooth(-0.65, 0.2, z)) *
+          (1 - smooth(1.37, 1.94, d))
+      );
+    };
+  for (let i = 0; i < pos.count; i++) {
+    let x = pos.getX(i),
+      y = pos.getY(i),
+      z = pos.getZ(i);
+    const edge = 1.88 + grit(2 * x, 2 * z) * 0.5;
+    x *= edge;
+    z *= edge;
+    const n = grit(x, z),
+      top = y >= 0;
+    const h = top
+      ? terrain(x, z)
+      : -0.34 + y * (0.66 + n * 1.4 + 0.14 * sin(14 * x + 13 * z));
+    const shade = rock
+      .clone()
+      .lerp(heath, smooth(-0.35, -0.13, h) * (1 - smooth(0.06, 0.38, h)))
+      .lerp(snow, smooth(frost ? -0.22 : 0.52, frost ? 0.65 : 0.96, h + n * 3))
+      .multiplyScalar((0.67 + rand(0.42) + n * 1.42) * (top ? 1 : 0.72));
+    pos.setXYZ(i, x, h, z);
+    colors.push(shade.r, shade.g, shade.b);
+  }
+  topo.setAttribute("color", new T.Float32BufferAttribute(colors, 3));
+  topo.computeVertexNormals();
+  mesh(
+    dome,
+    topo,
+    new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 }),
+  ).castShadow = false;
+  const water = mesh(
+    dome,
+    new T.CylinderGeometry(1.65, 1.64, 0.045, 64),
+    new T.MeshStandardMaterial({
+      color: frost ? 0x7ecfff : 0x269688,
+      roughness: 0.16,
+      emissive: 0x0a3943,
+    }),
+    0,
+    -0.323,
+    0,
+  );
+  water.castShadow = false;
+  const cottages = [],
+    lights = [],
+    grove = [];
+  for (let i = 0; i < 8; i++) {
+    const x = (i % 2 ? 1 : -1) * (0.5 + 0.29 * (i % 4 > 1) + rand(0.08)),
+      z = 0.22 + Math.floor(i / 4) * 0.41 + rand(0.12),
+      y = terrain(x, z),
+      h = i === 0 ? 0.49 : 0.14 + rand(0.08);
+    cottages.push([x, y + h / 2 - 0.05, z, 0.19, h + 0.1, 0.16, 0xc89968]);
+    for (const side of [-1, 1]) {
+      cottages.push([
+        x + side * 0.06,
+        y + h + 0.05,
+        z,
+        0.19,
+        0.025,
+        0.22,
+        frost ? 0xeafaff : 0x9a4027,
+        0,
+        0,
+        -side * 0.77,
+      ]);
+      lights.push([
+        x + side * 0.048,
+        y + h - 0.055,
+        z + 0.082,
+        0.032,
+        0.056,
+        0.005,
+        0xffcc62,
+      ]);
+      lights.push([
+        x + side * 0.096,
+        y + h - 0.055,
+        z,
+        0.004,
+        0.056,
+        0.034,
+        0xffe7a5,
+      ]);
+    }
+  }
+  batch(dome, cube, cottages, false);
+  batch(dome, cube, lights, false, new T.MeshBasicMaterial());
+  // Staggered sprays of drooping needles keep the conifers legible in silhouette.
+  const needles = [];
+  for (let j = 0; j < 42; j++) {
+    const a = j * 2.4,
+      y = (j + 1) / 43,
+      l = (1 - y) * (0.15 + rand(0.19)) + 0.025;
+    needles.push(
+      0,
+      y + 0.024,
+      0,
+      l * sin(a - 0.57),
+      y - l * 0.5,
+      l * cos(a - 0.57),
+      l * sin(a + 0.57),
+      y - l * 0.5,
+      l * cos(a + 0.57),
+    );
+  }
+  const fir = new T.BufferGeometry();
+  fir.setAttribute("position", new T.Float32BufferAttribute(needles, 3));
+  fir.computeVertexNormals();
+  for (let j = 0; j < (frost ? 150 : 430); j++) {
+    const x = rand(3.6) - 1.8,
+      z = rand(3.6) - 1.8,
+      y = terrain(x, z);
+    if (
+      y < -0.28 ||
+      y > 0.5 ||
+      Math.hypot(x, z) > 1.73 ||
+      (abs(x) < 0.98 && z > 0.1 && z < 0.9)
+    )
+      continue;
+    const h = 0.18 + rand(0.43) * (z > 1 ? 0.4 : 1);
+    grove.push([
+      x,
+      y - 0.035,
+      z,
+      h * 0.86,
+      h,
+      h * 0.86,
+      frost
+        ? j % 3
+          ? 0x36607c
+          : 0xb4d6da
+        : [0x164637, 0x325621, 0x728634, 0x1b6356][j % 4],
+      0,
+      rand(tau),
+    ]);
+  }
+  batch(
+    dome,
+    fir,
+    grove,
+    false,
+    new T.MeshStandardMaterial({ side: T.DoubleSide }),
+  );
+  // Reflected clerestory and lamp glints follow the eye. No extra scene capture.
+  const crystal = new T.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    vertexShader: `
+      varying vec3 n,v;
+      void main(){
+        vec4 p=modelMatrix*vec4(position,1.);
+        n=mat3(modelMatrix)*normal;
+        v=cameraPosition-p.xyz;
+        gl_Position=projectionMatrix*viewMatrix*p;
+      }`,
+    fragmentShader: `
+      varying vec3 n,v;
+      void main(){
+        vec3 N=normalize(n), V=normalize(v), R=reflect(-V,N);
+        float edge=pow(1.-max(0.,dot(N,V)),3.);
+        vec2 uv=vec2(atan(R.x,R.z)*3.81972,R.y*3.);
+        vec2 cell=abs(fract(uv)-.5);
+        float frame=1.-smoothstep(.42,.49,max(cell.x,cell.y));
+        float pane=smoothstep(.23,.28,R.y)*(1.-smoothstep(.80,.85,R.y))*frame;
+        float light=pow(max(0.,dot(R,normalize(vec3(-.72,.52,.39)))),12.);
+        float glint=pow(max(0.,dot(R,normalize(vec3(.86,.33,.29)))),135.);
+        vec3 tint=mix(vec3(.33,.63,.84),vec3(1.,.8,.49),smoothstep(-.3,.2,R.x));
+        float alpha=.025+.65*edge+pane*(.084+.55*light)+.9*glint;
+        gl_FragColor=vec4(tint+light*.56+glint, min(.96,alpha));
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`,
+  });
+  mesh(dome, new T.SphereGeometry(2.12, 64, 40), crystal).castShadow = false;
+  ring(dome, 0, 0, 0, 2.11, 0xffeaad);
+  ring(dome, 0, -0.41, 0, 2.11).rotation.x = PI / 2;
+  return dome;
 }

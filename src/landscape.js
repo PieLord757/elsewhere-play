@@ -88,57 +88,282 @@ function dress(surface, style, repeatX, repeatY, depth) {
 }
 function quayDetails(city, ground) {
   const blocks = [],
-    trim = [],
+    timber = [],
     awnings = [],
-    posts = [];
-  for (let side of [-1, 1])
+    harvest = [],
+    pots = [];
+  const rand = seeded(4217),
+    wood = 0x633422;
+  const dyes = [0x9c3321, 0x185956, 0xa97124, 0x66455a, 0x9c3321];
+  const crops = [0xcf351b, 0xc88718, 0x789021, 0x8b3528, 0xebb84a, 0x455e21];
+  for (const side of [-1, 1]) {
     for (let j = 0; j < 8; j++) {
       const z = 11 - 2.7 * j,
-        x = side * (8.8 + 0.6 * sin(j));
-      let y = ground(x, z);
-      for (let k = 0; k < 4; k++) {
-        blocks.push([
-          x,
-          y - 0.8 - k * 0.21,
-          z + k * 0.16,
-          2 + k * 0.22,
-          1.65,
-          2.6,
-          0xe2ae78,
-        ]);
-      }
-      posts.push(
-        [x - 0.8 * side, y + 1.28, z - 1, 0.07, 2.93, 0.07, 0x513532],
-        [x + 0.8 * side, y + 1.28, z + 1, 0.07, 2.93, 0.07, 0x513532],
+        x = side * (9.03 + 0.18 * sin(j)),
+        y = max(-0.16, ground(x, z) + 0.055),
+        h = y + 2.58 + rand(0.23),
+        counter = x - 0.67 * side,
+        dye = dyes[(j + side + 1) % dyes.length];
+      blocks.push(
+        [x, y - 1.43, z, 2.49, 2.86, 2.68, 0xb98961],
+        [x, y - 0.093, z, 2.65, 0.18, 2.68, 0xe2be89],
       );
+      // Side frames carry a cantilever and a low fruit stand.
+      for (const q of [-1, 1]) {
+        const edge = z + q * 1.125;
+        timber.push(
+          [x, h - 0.11, edge, 2.41, 0.103, 0.091, wood, 0, 0, 0.149 * side],
+          [
+            x + side * 0.97,
+            (h + y) * 0.5,
+            edge,
+            0.113,
+            h - y + 0.13,
+            0.113,
+            wood,
+          ],
+          [
+            x - side * 1.006,
+            (h + y - 0.22) * 0.5,
+            edge,
+            0.092,
+            h - y - 0.22,
+            0.092,
+            wood,
+          ],
+          [counter, y + 0.42, edge, 0.88, 0.84, 0.085, 0x784224],
+          [
+            counter + side * q * 0.397,
+            y + 0.92,
+            z,
+            0.056,
+            0.178,
+            2.34,
+            0x985333,
+          ],
+        );
+        if (!isSoftware)
+          timber.push(
+            [
+              x - 0.74 * side,
+              h - 0.56,
+              edge,
+              0.839,
+              0.066,
+              0.066,
+              wood,
+              0,
+              0,
+              side * 0.85,
+            ],
+            [
+              x + side * q * 0.992,
+              h - 0.087 + q * 0.14,
+              z,
+              0.1,
+              0.09,
+              2.47,
+              wood,
+            ],
+          );
+      }
+      timber.push(
+        [counter, y + 0.795, z, 0.85, 0.101, 2.35, 0x945623],
+        [counter - side * 0.327, y + 0.405, z, 0.075, 0.77, 2.25, 0x61301a],
+      );
+      for (let k = 0; k < 4; k++)
+        timber.push([
+          counter,
+          y + 0.919,
+          z - 0.1 * 11 + k * 0.734,
+          0.78,
+          0.177,
+          0.05,
+          0xb47743,
+        ]);
       for (let k = 0; k < 9; k++)
         awnings.push([
           x,
-          y + 2.62,
-          z - 1.15 + k * 0.28,
-          2.63,
-          0.065,
-          0.29,
-          k % 2 ? 0xffddaa : j % 3 ? 0xac3525 : 0x207d80,
+          h,
+          z + (k - 4) * 0.28,
+          2.53,
+          1,
+          0.281,
+          k % 2 ? 0xffebc5 : dye,
           0,
-          0,
-          0.14 * side,
+          side > 0 ? 0 : PI,
         ]);
-      for (let k = 0; k < 5; k++)
-        trim.push([
-          x - 0.9 * side,
-          y + 0.32,
-          z + 0.39 * k - 0.78,
-          0.37,
-          0.32,
-          0.35,
-          [0xd64818, 0xc8aa35, 0x447c34][(j + k) % 3],
-        ]);
+      for (let k = 0; k < 3; k++) {
+        const big = (j + k) % 4 === 0;
+        for (let m = 0; m < (isSoftware ? 1 : big ? 4 : 13); m++) {
+          const pitch = big ? 0.309 : 0.203,
+            col =
+              m >= 9 ? ((m - 9) % 2) - 0.5 : big ? (m % 2) - 0.5 : (m % 3) - 1,
+            row =
+              m >= 9
+                ? Math.floor((m - 9) / 2) - 0.5
+                : big
+                  ? Math.floor(m / 2) - 0.5
+                  : Math.floor(m / 3) - 1,
+            size = isSoftware ? 0.24 : big ? 0.16 : 0.104 + rand(0.012);
+          harvest.push([
+            counter + col * pitch + rand(0.024),
+            y + 0.85 + size + (m >= 9 ? 0.16 : 0),
+            z + (k - 1) * 0.734 + row * pitch + rand(0.024),
+            size,
+            size * (big ? 1.2 : 0.96),
+            size,
+            crops[(k + 2 * j) % 6],
+            rand(0.24),
+            rand(PI),
+          ]);
+        }
+      }
+      if (!isSoftware)
+        for (let k = 0; k < 3; k++) {
+          const w = 0.25 + rand(0.088);
+          pots.push([
+            x + 0.59 * side,
+            y,
+            z - 0.71 + k * 0.71,
+            w,
+            0.52 + rand(0.389),
+            w,
+            k === 1 ? 0x8e4524 : 0xc07942,
+          ]);
+        }
     }
+  }
+  // Each stripe sags between supports and rolls into a scalloped hem.
+  const sail = new T.PlaneGeometry(
+      1,
+      1,
+      isSoftware ? 2 : 6,
+      isSoftware ? 2 : 4,
+    ),
+    pts = sail.attributes.position;
+  for (let i = 0; i < pts.count; i++) {
+    const u = pts.getX(i),
+      v = pts.getY(i),
+      edge = u < -0.499,
+      along = edge ? -0.481 : u,
+      wave = cos(PI * v);
+    pts.setXYZ(
+      i,
+      along,
+      0.378 * along -
+        0.081 * (1 - 4 * along * along) -
+        (edge ? 0.17 + 0.073 * wave : 0.017 * wave),
+      -v,
+    );
+  }
+  sail.computeVertexNormals();
   finishSurface(batch(city, cube, blocks), "limestone", 1, 1);
-  finishSurface(batch(city, cube, awnings), "cloth", 3, 1);
-  finishSurface(batch(city, rod, posts), "wood", 1, 3);
-  batch(city, round, trim);
+  finishSurface(
+    batch(
+      city,
+      sail,
+      awnings,
+      true,
+      new T.MeshStandardMaterial({ side: T.DoubleSide }),
+    ),
+    "cloth",
+    3,
+    1,
+  );
+  finishSurface(batch(city, cube, timber), "wood", 1, 1);
+  const fruit = ball.clone();
+  fruit.setAttribute("normal", fruit.attributes.position.clone());
+  batch(
+    city,
+    fruit,
+    harvest,
+    false,
+    new T.MeshStandardMaterial({ roughness: 0.56 }),
+  );
+  if (pots.length) {
+    const profile = [
+      [0.48, 0],
+      [0.53, 0.063],
+      [0.91, 0.41],
+      [1, 0.666],
+      [0.86, 0.79],
+      [0.45, 0.91],
+      [0.51, 0.979],
+      [0.46, 1],
+      [0.34, 0.98],
+      [0.31, 0.73],
+    ].map(([a, b]) => new T.Vector2(a, b));
+    const urn = new T.LatheGeometry(profile, 12);
+    finishSurface(
+      batch(
+        city,
+        urn,
+        pots,
+        false,
+        new T.MeshStandardMaterial({ side: T.DoubleSide }),
+      ),
+      "plaster",
+    );
+  }
+  if (!isSoftware) {
+    // Scatter stones along the historical shoreline. Sample the bank on
+    // both sides to follow the actual meanders and leave the channel clear.
+    const stones = [],
+      reeds = [],
+      shore = seeded(7539);
+    for (let side of [-1, 1])
+      for (let k = 0; k < 135; k++) {
+        const z = 17 - k * 0.204,
+          river = 7 * sin(0.13 * z);
+        let lo = 0,
+          hi = 8;
+        for (let n = 0; n < 8; n++) {
+          const mid = (lo + hi) / 2;
+          if (ground(river + side * mid, z) < -0.86) lo = mid;
+          else hi = mid;
+        }
+        const x = river + side * (lo + shore(0.69) - 0.18);
+        if (abs(x) > 7.54 || shore() < 0.19) continue;
+        const y = ground(x, z),
+          s = 0.065 + shore(0.28);
+        stones.push([
+          x,
+          y - 0.034,
+          z,
+          s,
+          s * 0.68,
+          s * 1.36,
+          k % 3 ? 0x87664c : 0xb6976c,
+          shore(0.26),
+          shore(PI),
+          shore(0.27),
+        ]);
+        if (shore() < 0.34)
+          for (let n = 0; n < 14; n++) {
+            const h = 0.31 + shore(0.63);
+            reeds.push([
+              x + shore(0.32) - 0.16,
+              y + h * 0.32,
+              z + shore(0.39) - 0.19,
+              0.019,
+              h,
+              0.027,
+              n % 3 ? 0x7c8029 : 0xb8a147,
+              shore(0.8) - 0.4,
+              shore(PI),
+              shore(0.54) - 0.27,
+            ]);
+          }
+      }
+    if (stones.length)
+      finishSurface(
+        batch(city, fruit, stones, false, new T.MeshStandardMaterial()),
+        "limestone",
+      );
+    if (reeds.length)
+      batch(city, new T.ConeGeometry(1, 1, 3, 1, true), reeds, false);
+  }
   const people = seq(6, (i) => {
     let a = ranger(i % 2 === 0);
     city.add(a);
@@ -149,7 +374,7 @@ function quayDetails(city, ground) {
     people.forEach((a, i) => {
       let f = 0.22 * t + i * 1.92,
         x = (i % 2 ? 1 : -1) * (7.11 + 0.46 * sin(f * 2)),
-        z = 2 + 8.3 * sin(f);
+        z = 2 + 4.1 * sin(f) - (i % 2 ? 4 : -4);
       a.position.set(x, max(ground(x, z), -0.8), z);
       a.rotation.y = cos(f) > 0 ? PI : 0;
       a.tick(t + i, true);
@@ -331,13 +556,55 @@ function glassDistricts(rooms) {
       ]);
     }
   }
-  batch(rooms[1], rod, limbs);
-  batch(rooms[1], round, canopy);
-  const willow = batch(rooms[1], ball, fronds, false);
-  batch(rooms[2], new T.CylinderGeometry(0.08, 1, 1, 5), ice);
-  batch(rooms[2], round, frost);
-  dress(batch(rooms[3], cube, stacks), 1, 0.62, 1.77, 0.075);
-  batch(rooms[3], new T.ConeGeometry(1, 1, 4), roofs);
+  finishSurface(batch(rooms[1], rod, limbs), "bark", 1, 3);
+  const crown = isSoftware ? round : new T.IcosahedronGeometry(1, 2);
+  if (!isSoftware) {
+    const p = crown.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+      const r = 1 + 0.13 * sin(14 * x + 3 * z) * cos(7 * y - 5 * z);
+      p.setXYZ(i, x * r, y * r, z * r);
+    }
+  }
+  finishSurface(
+    batch(rooms[1], crown, canopy, true, new T.MeshStandardMaterial()),
+    "bark",
+    4,
+    2,
+  );
+  // Four folded triangles per leaf replace twenty faces on each of 13,392 buds.
+  const blade = new T.BufferGeometry();
+  blade.setAttribute(
+    "position",
+    new T.Float32BufferAttribute(
+      [0, 1, 0, -1, 0.12, 0, 0, 0, 0.8, 1, 0.12, 0, 0, -1, -0.73],
+      3,
+    ),
+  );
+  blade.setIndex([0, 1, 2, 0, 2, 3, 1, 4, 2, 2, 4, 3]);
+  blade.computeVertexNormals();
+  const willow = batch(
+    rooms[1],
+    blade,
+    fronds,
+    false,
+    new T.MeshStandardMaterial({ side: T.DoubleSide }),
+  );
+  batch(
+    rooms[2],
+    new T.CylinderGeometry(0.08, 1, 1, isSoftware ? 5 : 8),
+    ice,
+    true,
+    new T.MeshStandardMaterial({
+      flatShading: true,
+      roughness: 0.16,
+      metalness: 0.24,
+      emissive: 0x092944,
+    }),
+  );
+  batch(rooms[2], round, frost, true, new T.MeshStandardMaterial());
+  finishSurface(batch(rooms[3], cube, stacks), "plaster", 1, 3);
+  finishSurface(batch(rooms[3], new T.ConeGeometry(1, 1, 4), roofs), "slate", 4, 1);
   batch(rooms[3], cube, windows, false, new T.MeshBasicMaterial());
   const galaxy = batch(
     rooms[4],

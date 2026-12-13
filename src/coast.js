@@ -156,7 +156,29 @@ function archipelago(solids) {
           ]);
     }
   }
-  grass(scene, coastGround, (x, z) => coastGround(x, z) > 1, 19000);
+  const pineCount = pine.length;
+  const field = group();
+  grass(field, coastGround, (x, z) => coastGround(x, z) > 1, 19000);
+  // Keep the same random stream for the rest of the islands.
+  for (const tile of leafTiles) {
+    const m = tile.mesh;
+    if (m.parent !== field) continue;
+    const a = m.instanceMatrix.array,
+      colors = m.instanceColor.array;
+    let count = 0;
+    for (let i = 0; i < m.count; i++) {
+      const offset = i * 16;
+      if (inPierGarden(a[offset + 12], a[offset + 14])) continue;
+      if (count !== i) {
+        a.copyWithin(count * 16, offset, offset + 16);
+        colors.copyWithin(count * 3, i * 3, i * 3 + 3);
+      }
+      count++;
+    }
+    tile.total = m.count = count;
+    m.computeBoundingSphere();
+  }
+  if (!isSoftware) pierGarden();
   trees(scene, orchard, [0xe8778e, 0xe6a4c7, 0xa766a0]);
   // A broken aqueduct points at the last island. Each span has a navigable arch.
   for (let i = 0; i < 12; i++) {
@@ -253,14 +275,16 @@ function archipelago(solids) {
     ).rotation.z = -a;
   }
   batch(scene, new T.CylinderGeometry(0.13, 1, 2, 7), ridge, false);
-  groundCover(
-    scene,
-    ball,
-    needles,
-    new T.MeshStandardMaterial({ flatShading: true }),
-    120,
-  );
-  if (!isSoftware) batch(scene, ball, rock, false);
+  const coastalForest = !isSoftware && typeof window !== "undefined";
+  if (!coastalForest)
+    groundCover(
+      scene,
+      ball,
+      needles,
+      new T.MeshStandardMaterial({ flatShading: true }),
+      120,
+    );
+  if (!isSoftware) finishSurface(batch(scene, ball, rock, false), "rock");
   dress(batch(scene, cube, tile), 1, 1.5, 2, 0.065);
   // One continuous canopy retains the full silhouette in software.
   if (isSoftware) {
@@ -277,12 +301,22 @@ function archipelago(solids) {
       ];
     });
     batch(scene, cone, crowns);
+  } else if (coastalForest) {
+    // The rest of the cone batch is rooftops, not trees.
+    batch(
+      scene,
+      woodlandCross(2.55, 1.38),
+      pine.slice(0, pineCount),
+      true,
+      woodlandMat("pine"),
+    );
+    finishSurface(batch(scene, cone, pine.slice(pineCount)), "slate", 3, 2);
   } else batch(scene, cone, pine);
   batch(scene, rod, bark);
   groundCover(
     scene,
     ball,
-    flowers,
+    flowers.filter(([x, , z]) => !inPierGarden(x, z)),
     new T.MeshStandardMaterial({ flatShading: true }),
     75,
   );
@@ -320,7 +354,7 @@ function coast() {
   // A closed migration path doubles as a hands-free trip around the coast.
   const route = new T.CatmullRomCurve3(
     [
-      [-10, 15, -13],
+      [-32, 23, -15],
       [-68, 37, -96],
       [-153, 68, -184],
       [0, 75, -224],
@@ -809,6 +843,7 @@ function memorialPier(solids) {
     roofs = [],
     lamps = [],
     cords = [],
+    bands = [],
     banners = [],
     halos = [];
   const gold = 0xcd8841,
@@ -838,7 +873,44 @@ function memorialPier(solids) {
         black,
       ]);
     brass.push([x, y - 0.52 * s, z, 0.049 * s, 0.33 * s, 0.049 * s, 0x97281b]);
-    if (!isSoftware) halos.push(x, y, z);
+    if (!isSoftware) {
+      halos.push(x, y, z);
+      for (let i = -2; i <= 2; i++) {
+        let r = (0.236 - 0.011 * i * i) * s;
+        bands.push([
+          x,
+          y + i * 0.12 * s,
+          z,
+          r,
+          (i === 0 ? 0.022 : 0.012) * s,
+          r,
+          0x592618,
+        ]);
+      }
+      for (let f of [-1, 1]) {
+        bands.push([
+          x,
+          y + f * 0.302 * s,
+          z,
+          0.197 * s,
+          0.038 * s,
+          0.197 * s,
+          gold,
+        ]);
+        for (let side of [-1, 1])
+          brass.push([
+            x + side * 0.153 * s,
+            y,
+            z + f * 0.153 * s,
+            0.019 * s,
+            0.56 * s,
+            0.019 * s,
+            black,
+            0,
+            PI / 4,
+          ]);
+      }
+    }
   }
   // Path of worn paving stones. Leave the center open for a direct takeoff.
   for (let i = 0; i < 27; i++) {
@@ -890,6 +962,44 @@ function memorialPier(solids) {
           -f * 0.83,
         );
         light(x + f * 1.15, crown - 0.99, z, 0.98 - 0.1 * j);
+        if (!isSoftware) {
+          // Copper ridge caps and tile seams follow the turned eaves.
+          for (let a = 0; a < 8; a++) {
+            const u = a * 0.5 - 0.25;
+            bands.push([
+              x + f * (0.17 + 0.32 * u),
+              crown + 0.213 + 0.046 * (u - 2.3) ** 2,
+              z,
+              0.042,
+              1.53,
+              0.042,
+              a % 2 ? 0x547d74 : 0x26343a,
+              PI / 2,
+            ]);
+          }
+          for (let face of [-1, 1]) {
+            timber(
+              x + f * 0.203,
+              crown - h * 0.47,
+              z + face * 0.277,
+              0.046,
+              h - 1.12,
+              0.046,
+              0x7d4a36,
+            );
+            for (let k = 0; k < 4; k++)
+              timber(
+                x + f * (0.48 + 0.171 * k),
+                crown - 0.21 + 0.041 * k,
+                z + face * 0.225,
+                0.112,
+                0.26,
+                0.16,
+                umber,
+                f * 0.48,
+              );
+          }
+        }
         // Deep, swept copper eaves over each memorial post.
         for (let a = 0; a < 4; a++)
           roofs.push([
@@ -933,36 +1043,47 @@ function memorialPier(solids) {
           z + 0.44,
         );
         finishSurface(a, "cloth", 1, 2);
-        banners.push(a);
-        for (let dx of [-0.44, 0.44])
-          brass.push([x + dx, crown - 2.07, z + 0.63, 0.029, 2.9, 0.02, gold]);
-        for (let k = 0; k < 18; k++) {
-          const angle = (k * tau) / 18;
+        const g = a.geometry;
+        banners.push({ a, rest: g.attributes.position.clone() });
+        // The embroidery is part of the cloth, including at the moving hem.
+        g.setAttribute("loom", silk.attributes.uv.clone());
+        a.material.onBeforeCompile = (shader) => {
+          shader.vertexShader =
+            "attribute vec2 loom; varying vec2 threadUV;\n" +
+            shader.vertexShader.replace(
+              "#include <begin_vertex>",
+              "#include <begin_vertex>\nthreadUV=loom;",
+            );
+          shader.fragmentShader =
+            "varying vec2 threadUV;\n" +
+            shader.fragmentShader.replace(
+              "#include <color_fragment>",
+              `
+            #include <color_fragment>
+            vec2 clothP=(threadUV-vec2(.5,.59))*vec2(1.,2.89);
+            float edgeDist=min(.5-abs(clothP.x),2.89*min(threadUV.y,1.-threadUV.y));
+            float phi=atan(clothP.y,clothP.x);
+            float r=length(clothP);
+            float petals=abs(r-.207-.05*cos(12.*phi))-.012;
+            float fillet=min(abs(edgeDist-.044)-.012,abs(edgeDist-.08)-.005);
+            float rays=min(abs(r-.322)-.008,min(abs(r-.285)-.007,petals));
+            float ornament=min(fillet,min(rays,abs(clothP.x)+abs(clothP.y)-.13));
+            float aa=max(.002,fwidth(ornament));
+            diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.94,.52,.126),1.-smoothstep(-aa,aa,ornament));
+          `,
+            );
+        };
+        timber(x, crown - 0.56, z + 0.44, 1.32, 0.062, 0.063, black);
+        for (let f of [-1, 1])
           brass.push([
-            x + 0.26 * cos(angle),
-            crown - 1.88 + 0.26 * sin(angle),
-            z + 0.63,
-            0.05,
-            0.104,
-            0.04,
-            cream,
-            0,
-            0,
-            angle,
+            x + f * 0.59,
+            crown - 0.56,
+            z + 0.44,
+            0.07,
+            0.09,
+            0.09,
+            gold,
           ]);
-        }
-        brass.push([
-          x,
-          crown - 1.88,
-          z + 0.63,
-          0.2,
-          0.2,
-          0.025,
-          gold,
-          0,
-          0,
-          PI / 4,
-        ]);
       }
       if (j < 3 && !isSoftware) {
         // Hang the lanterns on a bowed rope running down each side.
@@ -1029,20 +1150,57 @@ function memorialPier(solids) {
       }
     }
   }
+  let paver = cube;
+  if (!isSoftware) {
+    const outline = new T.Shape();
+    outline.moveTo(-0.456, -0.36);
+    for (const [x, z] of [
+      [-0.33, -0.47],
+      [0.399, -0.46],
+      [0.47, -0.38],
+      [0.461, 0.368],
+      [0.367, 0.469],
+      [-0.406, 0.47],
+      [-0.47, 0.419],
+    ])
+      outline.lineTo(x, z);
+    outline.closePath();
+    paver = new T.ExtrudeGeometry(outline, {
+      depth: 0.878,
+      bevelThickness: 0.061,
+      bevelSize: 0.03,
+      bevelSegments: 1,
+    })
+      .center()
+      .rotateX(-PI / 2);
+    finishSurface(
+      batch(scene, new T.CylinderGeometry(1, 1, 1, 12), bands, false),
+      "bronze",
+    );
+  }
   for (const [rows, kind] of [
     [stone, "limestone"],
     [wood, "wood"],
     [brass, "bronze"],
     [roofs, "slate"],
   ]) {
-    const item = batch(scene, cube, rows);
+    const item = batch(scene, rows === stone ? paver : cube, rows);
     finishSurface(item, kind, 1, 1);
   }
   if (!isSoftware) batch(scene, rod, cords, false);
   const bright = new T.MeshBasicMaterial({
     color: C(0xffffff).multiplyScalar(2.3),
   });
-  batch(scene, new T.CylinderGeometry(1, 0.91, 1, 8), lamps, false, bright);
+  const shade = isSoftware
+    ? new T.CylinderGeometry(1, 0.91, 1, 8)
+    : new T.LatheGeometry(
+        Array.from(
+          { length: 13 },
+          (_, i) => new T.Vector2(0.99 - 0.007 * (i - 6) ** 2, i / 12 - 0.5),
+        ),
+        16,
+      );
+  batch(scene, shade, lamps, false, bright);
   const glows = new T.BufferGeometry();
   glows.setAttribute("position", new T.Float32BufferAttribute(halos, 3));
   const haze = new T.Points(
@@ -1079,8 +1237,25 @@ function memorialPier(solids) {
       2.5 * sin(0.34 * t),
       2 * cos(0.2 * t),
     );
-    for (const [i, a] of banners.entries())
-      a.rotation.x = 0.044 * sin(2.7 * t + i * 2);
+    for (const [i, { a, rest }] of banners.entries()) {
+      if (a.position.distanceTo(cam.position) > 45) continue;
+      const g = a.geometry,
+        pos = g.attributes.position;
+      for (let k = 0; k < pos.count; k++) {
+        const x = rest.getX(k),
+          drop = 1 - g.attributes.loom.getY(k),
+          wave = 3.4 * t + 2 * i - 8 * drop + 3 * x;
+        pos.setXYZ(
+          k,
+          x + drop * drop * (0.22 + 0.13 * sin(wave)),
+          rest.getY(k) + 0.07 * drop * drop * cos(wave),
+          rest.getZ(k) +
+            drop * (0.25 + 0.18 * sin(wave) + 0.07 * sin(1.9 * wave)),
+        );
+      }
+      pos.needsUpdate = true;
+      g.computeVertexNormals();
+    }
   };
 }
 
@@ -1211,4 +1386,137 @@ function bellPassage() {
       });
     },
   };
+}
+
+// Close foliage has arched blades, folded petals and rooted stems.
+function inPierGarden(x, z) {
+  return abs(x) < 13 && z < 7 && z > -21;
+}
+function pierGarden() {
+  const rand = seeded(3482),
+    clumps = [],
+    heads = [];
+  function patch(flower) {
+    const vertices = [],
+      colors = [],
+      indices = [];
+    function point(x, y, z, tint) {
+      vertices.push(x, y, z);
+      colors.push(...C(tint).toArray());
+      return colors.length / 3 - 1;
+    }
+    function leaf(angle, length, height, start, width, base, tip) {
+      const x = cos(angle),
+        z = sin(angle),
+        dx = width * z,
+        dz = -width * x,
+        elbow = start + height * 0.71 + length * 0.24;
+      let n = point(-dx, start, -dz, base);
+      point(dx, start, dz, base);
+      point(x * length * 0.37 - dx, elbow, z * length * 0.37 - dz, tip);
+      point(x * length * 0.37 + dx, elbow, z * length * 0.37 + dz, tip);
+      point(x * length, start + height, z * length, tip);
+      indices.push(n, n + 2, n + 1, n + 1, n + 2, n + 3, n + 2, n + 4, n + 3);
+    }
+    if (flower) {
+      for (let i = 0; i < 2; i++) {
+        const dx = 0.009 * i,
+          dz = 0.009 * (1 - i);
+        let n = point(-dx, 0, -dz, 0x30422a);
+        point(dx, 0, dz, 0x30422a);
+        point(-dx, 0.82, -dz, 0x839333);
+        point(dx, 0.82, dz, 0x839333);
+        indices.push(n, n + 2, n + 1, n + 1, n + 2, n + 3);
+        leaf(i * PI, 0.15, 0.17, 0.24 + i * 0.19, 0.036, 0x43542c, 0x9ba339);
+      }
+      for (let i = 0; i < 7; i++)
+        leaf(
+          (i * tau) / 7,
+          0.103,
+          0.038 + 0.027 * cos(i),
+          0.81,
+          0.033,
+          0xffac33,
+          0xffecd2,
+        );
+      let n = point(0, 0.859, 0, 0xffb31b);
+      for (let i = 0; i < 7; i++) {
+        const a = (tau * i) / 7;
+        point(0.042 * cos(a), 0.835, 0.042 * sin(a), 0xf88010);
+        indices.push(n, n + 1 + i, n + 1 + ((i + 1) % 7));
+      }
+    } else {
+      for (let i = 0; i < 5; i++)
+        leaf(
+          i * 2.4,
+          0.055 + 0.075 * i,
+          0.72 - 0.13 * i,
+          0,
+          0.017,
+          0x37401a,
+          i % 2 ? 0xc6bf64 : 0xd6cc8d,
+        );
+    }
+    const shape = new T.BufferGeometry();
+    shape.setAttribute("position", new T.Float32BufferAttribute(vertices, 3));
+    shape.setAttribute("color", new T.Float32BufferAttribute(colors, 3));
+    shape.setIndex(indices);
+    shape.computeVertexNormals();
+    const mat = new T.MeshLambertMaterial({
+      vertexColors: true,
+      side: T.DoubleSide,
+    });
+    mat.onBeforeCompile = (s) => {
+      s.uniforms.breeze = wind;
+      s.vertexShader =
+        "uniform float breeze;\n" +
+        s.vertexShader.replace(
+          "#include <begin_vertex>",
+          `
+        #include <begin_vertex>
+        vec2 anchor=instanceMatrix[3].xz;
+        float gust=sin(1.8*breeze+dot(anchor,vec2(.82,.37)))+.38*sin(3.2*breeze+anchor.y);
+        transformed.xz+=position.y*position.y*gust*vec2(.16,.066);
+      `,
+        );
+    };
+    groundCover(scene, shape, flower ? heads : clumps, mat, flower ? 36 : 28);
+  }
+  for (let i = 0; i < 4800; i++) {
+    const x = rand(26) - 13,
+      z = rand(28) - 21;
+    if (abs(x) < 1.79 + rand(0.43) && z < 3.5 && z > -17) continue;
+    const y = coastGround(x, z);
+    if (y < 1) continue;
+    const s = 0.31 + rand(0.52) + 0.12 * sin(x * 3 + z),
+      yaw = rand(tau);
+    clumps.push([
+      x,
+      y - 0.065,
+      z,
+      s,
+      s,
+      s,
+      i % 2 ? 0xbebe78 : 0xffffcf,
+      0,
+      yaw,
+    ]);
+    if (i % 6 === 0 && sin(x * 1.6) + cos(z * 1.2) > 0.35) {
+      const h = 0.62 + rand(0.44);
+      heads.push([
+        x,
+        y - 0.06,
+        z,
+        h,
+        h,
+        h,
+        i % 3 ? 0xffffff : 0xff9c6d,
+        0,
+        yaw,
+        rand(0.45) - 0.225,
+      ]);
+    }
+  }
+  patch(false);
+  patch(true);
 }

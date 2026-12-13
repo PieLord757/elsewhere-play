@@ -32,6 +32,7 @@ let source = [
   "reflections",
   "bounce",
   "ambience",
+  "woodland",
   "controls",
 ]
   .map((x) => read(x + ".js"))

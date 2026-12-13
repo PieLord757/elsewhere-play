@@ -76,8 +76,8 @@ function terminatorCities(a, s, i, peaks) {
       const off = V(rand(1.3) - 0.65, 0, rand(1.3) - 0.65).applyQuaternion(
         orientation,
       );
-      const height = 0.32 + rand() ** 3 * h * 0.59;
-      const width = 0.11 + rand(0.35);
+      const height = 0.07 + rand() ** 4 * h * 0.18;
+      const width = 0.048 + rand(0.12);
       const center = v
         .clone()
         .multiplyScalar(s + height * 0.45)
@@ -109,7 +109,7 @@ function terminatorCities(a, s, i, peaks) {
   batch(a, cube, lamps, false, new T.MeshBasicMaterial());
   if (isSoftware) return;
   const halo = new T.Mesh(
-    new T.SphereGeometry(s * 1.08, 48, 28),
+    new T.SphereGeometry(s * 1.038, 72, 48),
     new T.ShaderMaterial({
       side: T.BackSide,
       transparent: true,
@@ -118,7 +118,7 @@ function terminatorCities(a, s, i, peaks) {
       uniforms: { hue: { value: C(glows[i]) } },
       vertexShader: `varying vec3 n,v;void main(){vec4 q=modelViewMatrix*vec4(position,1.);v=q.xyz;n=normalMatrix*normal;gl_Position=projectionMatrix*q;}`,
       fragmentShader: `varying vec3 n,v;uniform vec3 hue;void main(){float l=abs(dot(normalize(n),normalize(v)));
- gl_FragColor=vec4(hue,.56*smoothstep(.03,.41,l));
+ gl_FragColor=vec4(hue,.36*smoothstep(.03,.31,l));
  #include <colorspace_fragment>
  }`,
     }),
@@ -211,7 +211,7 @@ function launchBed(a, s) {
       }
     }
   }
-  finishSurface(batch(a, cube, planks, false), "slate", 1, 1);
+  finishSurface(batch(a, cube, planks, false), "metal", 1, 1);
   finishSurface(batch(a, cube, trim, false), "bronze", 1, 1);
   if (rivets.length) batch(a, cube, rivets, false);
   batch(a, cube, lights, false, new T.MeshBasicMaterial());
@@ -357,4 +357,317 @@ function lensRail(planets, loc) {
     power.value += (found.size / 5 - power.value) * (1 - exp(-dt * 1.65));
     for (const tick of relics) tick(dt);
   };
+}
+
+// A single seamless 256 KiB scalar field for the mountain ridges, clouds and
+// shorelines of all five worlds. Sampling in sphere space avoids polar seams.
+let orbitalNoise;
+function orbitalField() {
+  if (orbitalNoise) return orbitalNoise;
+  const data = new Uint8Array(64 ** 3);
+  const random = seeded(463);
+  for (let i = 0; i < data.length; i++) data[i] = random(256);
+  const t = new T.Data3DTexture(data, 64, 64, 64);
+  t.format = T.RedFormat;
+  t.wrapS = t.wrapT = t.wrapR = T.RepeatWrapping;
+  t.minFilter = t.magFilter = T.LinearFilter;
+  t.needsUpdate = true;
+  orbitalNoise = t;
+  return t;
+}
+
+function geologicalPlanet(parent, radius, kind) {
+  const material = new T.ShaderMaterial({
+    uniforms: {
+      strata: { value: orbitalField() },
+      clock: wind,
+      kind: { value: kind },
+      radius: { value: radius },
+      air: {
+        value: C([0x94c7ed, 0xffa053, 0x51ddd7, 0xb0cfff, 0xe198f5][kind]),
+      },
+      basin: {
+        value: C([0x2f4340, 0x602d29, 0x083252, 0x315778, 0x42183e][kind]),
+      },
+      summit: {
+        value: C([0xa9ac83, 0xfa994e, 0x70a870, 0xdeeeff, 0xdb78a0][kind]),
+      },
+    },
+    vertexShader: `
+      varying vec3 pointOnSphere, world;
+      void main(){
+        pointOnSphere=position;
+        world=(modelMatrix*vec4(position,1.)).xyz;
+        gl_Position=projectionMatrix*viewMatrix*vec4(world,1.);
+      }`,
+    fragmentShader: `
+      varying vec3 pointOnSphere, world;
+      uniform highp sampler3D strata;
+      uniform float clock, radius;
+      uniform int kind;
+      uniform vec3 air, basin, summit;
+      float grain(vec3 p){return texture(strata,p/64.).r;}
+      float terrain(vec3 p){
+        return .46*grain(p)+.26*grain(p.yzx*2.17)+.145*grain(p.zxy*4.51)+
+               .088*grain(p*9.32)+.047*grain(p*19.3);
+      }
+      float impact(vec3 p,vec3 center,float r){
+        float x=length(p-normalize(center))/r;
+        return -.27*(1.-smoothstep(.68,1.,x))+.17*(1.-smoothstep(.0,.25,abs(x-1.)))
+              +.1*(1.-smoothstep(.01,.2,x));
+      }
+      void main(){
+        vec3 n=normalize(pointOnSphere);
+        vec3 eye=normalize(cameraPosition-world);
+        vec3 sun=normalize(vec3(kind==1||kind==4?.86:-.86,.54,.10));
+        float orbit=smoothstep(.35,1.6,length(cameraPosition-world)/radius);
+        float incidence=max(dot(n,eye),0.);
+        float daylight=dot(n,sun);
+        vec3 p=n*5.8+float(kind)*11.;
+        float bend=terrain(p*.69);
+        p+=vec3(bend,grain(p*.91),grain(p.yxz*.67))*1.65;
+        float h=terrain(p);
+        float ridge=1.-abs(terrain(p*4.1)*2.-1.);
+        float grit=grain(n*340.);
+        h+=.24*(ridge-.78)+.035*(grit-.5);
+        if(kind==1||kind==3){
+          vec3 q=n*(1.+.022*(ridge-.8));
+          h+=impact(q,vec3(.65,.16,.82),.22)+impact(q,vec3(.57,.41,.89),.066)
+            +impact(q,vec3(.89,-.25,.71),.12)+impact(q,vec3(.37,.04,1.),.05)
+            +impact(q,vec3(-.48,.32,.74),.32)+impact(q,vec3(.2,.45,-1.),.24);
+        }
+        float sea=kind==2 ? 1.-smoothstep(.47,.513,h) : 0.;
+        float land=mix(h,.49,sea);
+        vec3 rock=mix(basin,summit,smoothstep(.28,.75,land));
+        rock*=.36+.66*ridge*ridge+.27*grit;
+        vec3 ground=mix(rock,basin+vec3(.01,.23,.21)*smoothstep(.34,.51,h),sea);
+        float cap=smoothstep(.83,.95,abs(n.y)+.27*(h-.5));
+        ground=mix(ground,vec3(.86,.84,.79),cap);
+        // Derive surface normals from the same fields that color the relief.
+        vec3 pos=n*(1.+.023*land);
+        vec3 relief=normalize(cross(dFdx(pos),dFdy(pos)));
+        vec3 normal=normalize(mix(n,relief,.73*smoothstep(.0,.39,incidence)));
+        float diffuse=max(dot(normal,sun),0.);
+        vec3 lit=ground*(vec3(.043,.058,.09)+diffuse*1.38);
+        lit+=vec3(1.,.81,.56)*sea*pow(max(dot(reflect(-sun,normal),eye),0.),38.);
+        // Settlements track the shoreline, and recede as the sun rises.
+        float lamps=smoothstep(.71,.91,grit)*smoothstep(.56,.73,grain(p*3.5));
+        lit+=vec3(1.8,.86,.27)*lamps*(1.-sea)*(1.-smoothstep(-.23,.29,daylight))*orbit;
+        if(kind==0||kind==2||kind==4){
+          vec3 weather=n*vec3(8.,13.,8.)+vec3(clock*.022,0.,0.);
+          weather+=vec3(2.6*bend,2.8*grain(n*4.),1.4*ridge);
+          float cloud=terrain(weather);
+          float veil=smoothstep(.53,.77,cloud)*orbit;
+          lit=mix(lit,vec3(.83,.91,1.)*(.064+1.23*max(daylight,0.)),veil*.87);
+        }
+        vec3 local=ground*(.58+.52*diffuse);
+        vec3 color=mix(local,lit,orbit);
+        color+=air*(.13+.89*smoothstep(-.56,.65,daylight))*
+               (pow(1.-min(incidence,1.),4.3)+.012)*orbit;
+        gl_FragColor=vec4(color,1.);
+        #include <colorspace_fragment>
+      }`,
+  });
+  return mesh(
+    parent,
+    new T.SphereGeometry(1, 96, 64),
+    material,
+    0,
+    0,
+    0,
+    radius,
+  );
+}
+
+// Pressure vessel, insulated docking collars, articulated photovoltaic arrays.
+function ferryHull(ship, blue) {
+  const shell = [
+    [0, -1.98],
+    [0.37, -1.98],
+    [0.3, -1.69],
+    [0.53, -1.57],
+    [0.56, -1.48],
+    [0.56, -1.04],
+    [0.61, -0.94],
+    [0.61, 0.66],
+    [0.58, 0.72],
+    [0.58, 1.03],
+    [0.33, 1.67],
+    [0.29, 1.72],
+    [0, 1.72],
+  ].map(([r, x]) => new T.Vector2(r, x));
+  const body = mesh(ship, new T.LatheGeometry(shell, 32), 0xe7ddcd);
+  body.rotation.z = -PI / 2;
+  finishSurface(body, "metal", 3, 2);
+  const ribs = [],
+    cells = [],
+    strips = [],
+    light = [];
+  for (const x of [
+    -1.55, -1.38, -1.3, -1.02, -0.86, -0.8, 0.49, 0.64, 0.79, 1.02,
+  ]) {
+    const radius = x < -1 || x > 0.65 ? 0.58 : 0.63;
+    ribs.push([
+      x,
+      0,
+      0,
+      radius,
+      0.047,
+      radius,
+      x === -0.8 || x === 0.49 ? 0xef913e : blue,
+      0,
+      0,
+      PI / 2,
+    ]);
+  }
+  for (let j = 0; j < 12; j++) {
+    const a = (j * tau) / 12;
+    // Two rows of viewing ports between the hull bands.
+    for (const x of [-0.36, 0.14]) {
+      strips.push([
+        x,
+        0.61 * cos(a),
+        0.61 * sin(a),
+        0.32,
+        0.045,
+        0.19,
+        blue,
+        a,
+      ]);
+      light.push([
+        x,
+        0.636 * cos(a),
+        0.636 * sin(a),
+        0.23,
+        0.012,
+        0.112,
+        j % 3 ? 0xe9c58b : 0x72c2ea,
+        a,
+      ]);
+    }
+    ribs.push([
+      -1.24,
+      0.55 * cos(a),
+      0.55 * sin(a),
+      0.039,
+      0.57,
+      0.039,
+      0x8a8884,
+      0,
+      0,
+      PI / 2,
+    ]);
+  }
+  light.push([-1.985, 0, 0, 0.015, 0.49, 0.49, 0xffaa62]);
+  for (const side of [-1, 1]) {
+    strips.push([0, 0, side * 2.1, 0.1, 0.15, 3.28, 0xcfc9ad]);
+    for (let i = 0; i < 6; i++) {
+      const z = side * (0.97 + i * 0.5);
+      cells.push([0, 0.07, z, 2.58, 0.044, 0.474, i % 2 ? 0x214274 : 0x213960]);
+      strips.push([0, 0.07, z + side * 0.245, 2.65, 0.068, 0.02, 0xbbc0c5]);
+    }
+    for (let k = -6; k <= 6; k++)
+      strips.push([k * 0.216, 0.07, side * 2.22, 0.014, 0.056, 3, 0xa8afb8]);
+  }
+  finishSurface(batch(ship, rod, ribs, false), "metal", 1, 1);
+  finishSurface(batch(ship, cube, strips, false), "metal", 1, 1);
+  batch(
+    ship,
+    cube,
+    cells,
+    false,
+    new T.MeshStandardMaterial({ metalness: 0.26, roughness: 0.21 }),
+  );
+  batch(ship, cube, light, false, new T.MeshBasicMaterial());
+}
+
+// Build inset shutters, service ladders and elevated cooling tanks. All
+// components share a handful of draws, even viewed from the opposite pole.
+function portDetails(base, walls) {
+  const hardware = [],
+    pipes = [],
+    lamps = [];
+  const steel = 0x8897a1,
+    black = 0x18212d,
+    gold = 0xffa442;
+  for (let j = 0; j < walls.length; j += 2) {
+    const [x, , z, , , , , , angle] = walls[j],
+      h = walls[j + 1][1];
+    const add = (list, u, y, v, w, b, d, color) => {
+      list.push([
+        x + u * cos(angle) + v * sin(angle),
+        y,
+        z - u * sin(angle) + v * cos(angle),
+        w,
+        b,
+        d,
+        color,
+        0,
+        angle,
+      ]);
+    };
+    for (let s of [-1, 1]) {
+      add(hardware, -0.73, h - 0.66, 0.38 * s, 0.095, 1.4, 0.09, steel);
+      add(hardware, -0.74, h - 0.75, 0.47 * s, 0.074, 1.37, 0.068, black);
+      add(hardware, -0.735, h - 0.34, 0.135 * s, 0.052, 0.21, 0.03, black);
+      add(hardware, 0.1, h - 0.68, 0.61 * s, 0.88, 0.51, 0.046, black);
+      for (let k = 0; k < 5; k++)
+        add(
+          hardware,
+          0.1,
+          h - 0.86 + k * 0.091,
+          0.65 * s,
+          0.83,
+          0.027,
+          0.068,
+          steel,
+        );
+    }
+    add(hardware, -0.73, h - 0.9, 0, 0.066, 0.85, 0.63, black);
+    for (let k = 0; k < 7; k++)
+      add(
+        hardware,
+        -0.767,
+        h - 1.23 + k * 0.11,
+        0,
+        0.027,
+        0.089,
+        0.58,
+        k === 4 ? gold : steel,
+      );
+    if (j % 6 === 0) {
+      add(pipes, 0.29, h + 0.55, 0.29, 0.25, 0.98, 0.25, 0xdcd7c9);
+      for (const y of [0.21, 0.31, 0.86, 0.98])
+        add(
+          pipes,
+          0.29,
+          h + y,
+          0.29,
+          0.267,
+          0.057,
+          0.267,
+          y === 0.86 ? gold : black,
+        );
+      add(pipes, 0.29, h + 1.23, 0.29, 0.048, 0.42, 0.048, steel);
+      add(lamps, 0.29, h + 1.47, 0.29, 0.06, 0.08, 0.06, 0xff522b);
+    }
+    if (j % 8 === 2) {
+      add(pipes, -0.57, h + 0.77, -0.46, 0.025, 1.54, 0.025, steel);
+      add(lamps, -0.57, h + 1.56, -0.46, 0.05, 0.055, 0.05, 0xff9765);
+      for (let k = 0; k < 4; k++)
+        add(
+          hardware,
+          -0.57,
+          h + 0.95 + 0.13 * k,
+          -0.46,
+          0.026,
+          0.026,
+          0.66 - 0.1 * k,
+          0xa9b6bc,
+        );
+    }
+  }
+  finishSurface(batch(base, cube, hardware, false), "metal", 1, 1);
+  finishSurface(batch(base, rod, pipes, false), "metal", 1, 1);
+  batch(base, cube, lamps, false, new T.MeshBasicMaterial());
 }

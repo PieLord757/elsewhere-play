@@ -34,6 +34,7 @@ require("esbuild").buildSync({
       "reflections.js",
       "bounce.js",
       "ambience.js",
+      "woodland.js",
       "controls.js",
     ]
       .map(read)
@@ -93,12 +94,12 @@ for (let [i, n] of [
     "Fly across the drowned coast, hear the dead and bring your brother home.",
   ][i];
   let root = "https://sathwik.com/elsewhere-play/";
-  let image = root + "elsewhere-game-" + Math.max(0, i - 1) + "-cover.jpg?v=32";
+  let image = root + "elsewhere-game-" + Math.max(0, i - 1) + "-cover.jpg?v=33";
   html = html
     .replace(
       "<style>",
       `<meta property="og:type" content="website"><meta property="og:title" content="${title}"><meta property="og:description" content="${desc}"><meta name="description" content="${desc}"><meta property="og:image" content="${image}"><meta property="og:url" content="${root + (n ? n + "/" : "")}"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:image" content="${image}"><meta name="twitter:title" content="${title}"><meta name="twitter:description" content="${desc}"><style>`,
     )
-    .replace('game.js"', 'game.js?v=32"');
+    .replace('game.js"', 'game.js?v=33"');
   fs.writeFileSync(path + "index.html", html);
 }

@@ -1,222 +1,596 @@
-// The controlled traveller has articulated knees and elbows. Crowd actors
-// retain their smaller rig. Batch each rigid bone into one indexed mesh.
+// Only the player uses the articulated traveller. Bake all of the trim for a
+// rigid segment into one mesh. The crowd keeps the inexpensive distant rig.
 function journeyRanger() {
   const actor = group(),
-    hips = group(actor, 0, 1, 0),
+    hips = group(actor, 0, 1.07, 0),
     chest = group(hips),
-    head = group(chest, 0, 0.74, 0);
-  const parts = new Map(),
-    alloy = 0xf5b55c,
-    leather = 0x6f3620,
-    hide = 0xab5731,
-    ink = 0x302536,
-    teal = 0x176268,
-    deep = 0x173f4a,
-    skin = 0xba7455,
-    hair = 0x281d2a,
-    red = mode === 4 ? 0xe14928 : 0xd84019;
-  function part(parent, geo, col, x, y, z, w, h, d, roll = 0, tilt = 0) {
-    let data = parts.get(parent);
-    if (!data) parts.set(parent, (data = { p: [], c: [], idx: [] }));
+    head = group(chest, 0, 0.76, -0.032),
+    parts = new Map(),
+    detail = !isSoftware,
+    brass = 0xd9a352,
+    leather = 0x62341d,
+    edge = 0xb26d3d,
+    lining = 0x361e18,
+    cloth = mode === 4 ? 0x2b575e : 0x215251,
+    dark = 0x162f36,
+    pants = 0x302f36,
+    sole = 0x241c1a,
+    hair = 0x241817,
+    skin = 0xb97b51,
+    red = mode === 4 ? 0xbe411c : 0xb63416;
+  const sphere = new T.SphereGeometry(1, detail ? 12 : 6, detail ? 8 : 4);
+  function part(
+    bone,
+    geo,
+    color,
+    x = 0,
+    y = 0,
+    z = 0,
+    w = 1,
+    h = w,
+    d = w,
+    roll = 0,
+    tilt = 0,
+    twist = 0,
+  ) {
+    let data = parts.get(bone);
+    if (!data) parts.set(bone, (data = { p: [], c: [], idx: [], uv: [] }));
     const offset = data.p.length / 3,
-      tone = C(col),
-      rot = new T.Euler(tilt, 0, roll),
-      v = V();
-    const pos = geo.attributes.position;
+      tone = C(color),
+      rot = new T.Quaternion().setFromEuler(new T.Euler(tilt, twist, roll)),
+      v = V(),
+      { position: pos, uv, color: tint } = geo.attributes;
     for (let i = 0; i < pos.count; i++) {
-      v.fromBufferAttribute(pos, i)
-        .multiply(V(w, h, d))
-        .applyEuler(rot);
+      v.fromBufferAttribute(pos, i);
+      v.x *= w;
+      v.y *= h;
+      v.z *= d;
+      v.applyQuaternion(rot);
       data.p.push(v.x + x, v.y + y, v.z + z);
-      data.c.push(tone.r, tone.g, tone.b);
+      const a = tint ? tint.getX(i) : 1;
+      data.c.push(tone.r * a, tone.g * a, tone.b * a);
+      data.uv.push(uv.getX(i), uv.getY(i));
     }
     if (geo.index) for (const i of geo.index.array) data.idx.push(offset + i);
     else for (let i = 0; i < pos.count; i++) data.idx.push(offset + i);
   }
-  const oval = (p, ...args) => part(p, round, ...args),
-    band = (p, ...args) => part(p, rod, ...args);
-  const form = (p, col, rows, depth = 1) => {
-    const geo = new T.LatheGeometry(
-      rows.map(([y, r]) => new T.Vector2(r, y)),
-      isSoftware ? 8 : 16,
-    );
-    part(p, geo, col, 0, 0, 0, 1, 1, depth);
-    geo.dispose();
-  };
-  form(
+  const oval = (parent, ...a) => part(parent, sphere, ...a),
+    block = (parent, ...a) => part(parent, cube, ...a),
+    band = (parent, ...a) => part(parent, rod, ...a);
+  // Cross sections are defined from hem to collar. Oblique folds gather
+  // at the belt and elbows. A nearly square cross section makes soft luggage.
+  function loft(root, col, rows, folds = 0, power = 1) {
+    const n = detail ? 28 : 10,
+      vertices = [],
+      uv = [],
+      colors = [],
+      faces = [];
+    const bend = (a) => Math.sign(a) * Math.pow(abs(a), power);
+    for (let j = 0; j < rows.length; j++) {
+      const [y, w, d, z = 0, x = 0] = rows[j],
+        stride = n + 1;
+      for (let i = 0; i <= n; i++) {
+        const a = (tau * i) / n,
+          u = sin(a),
+          v = -cos(a),
+          gather =
+            sin(7 * a + y * 6) +
+            0.4 * sin(13 * a - y * 8) +
+            0.37 * sin(5 * a + y * 38);
+        const grain = 1 + folds * gather;
+        vertices.push(
+          x + bend(u) * w * grain,
+          y + folds * 0.13 * sin(4 * a + 12 * y),
+          z + bend(v) * d * grain,
+        );
+        uv.push(i / n, (y - rows[0][0]) / (rows.at(-1)[0] - rows[0][0]));
+        colors.push(1 + folds * 2.5 * gather);
+        const k = j * stride + i;
+        if (i < n && j > 0)
+          faces.push(k - stride, k, k + 1, k - stride, k + 1, k + 1 - stride);
+      }
+    }
+    // Close the boot soles and luggage. Keep the rim normals distinct.
+    if (power < 1) {
+      for (const j of [0, rows.length - 1]) {
+        const [y, w, d, z = 0, x = 0] = rows[j];
+        const center = colors.length;
+        vertices.push(x, y, z);
+        uv.push(0.5, 0.5);
+        colors.push(0.84);
+        for (let i = 0; i < n; i++) {
+          const k = 3 * (j * (n + 1) + i);
+          vertices.push(vertices[k], vertices[k + 1], vertices[k + 2]);
+          uv.push(
+            0.5 + (vertices[k] - x) / (2 * w),
+            0.5 + (vertices[k + 2] - z) / (2 * d),
+          );
+          colors.push(1);
+          const a = center + 1 + i,
+            b = center + 1 + ((i + 1) % n);
+          if (j === 0) faces.push(center, a, b);
+          else faces.push(center, b, a);
+        }
+      }
+    }
+    const g = new T.BufferGeometry();
+    g.setAttribute("position", new T.Float32BufferAttribute(vertices, 3));
+    g.setAttribute("uv", new T.Float32BufferAttribute(uv, 2));
+    g.setAttribute("color", new T.Float32BufferAttribute(colors, 1));
+    g.setIndex(faces);
+    part(root, g, col);
+    g.dispose();
+  }
+  // Shoulder line, tailored coat, pleated skirt and weathered leather belt.
+  loft(
     chest,
-    teal,
+    cloth,
     [
-      [-0.25, 0.35],
-      [-0.19, 0.35],
-      [-0.02, 0.25],
-      [0.15, 0.235],
-      [0.21, 0.27],
-      [0.45, 0.32],
-      [0.54, 0.31],
-      [0.63, 0.135],
+      [-0.26, 0.314, 0.232],
+      [-0.238, 0.318, 0.222],
+      [-0.166, 0.289, 0.199],
+      [-0.084, 0.266, 0.19],
+      [0.01, 0.215, 0.161],
+      [0.075, 0.21, 0.14],
+      [0.147, 0.197, 0.148],
+      [0.18, 0.217, 0.172],
+      [0.215, 0.202, 0.163],
+      [0.266, 0.221, 0.173, -0.009],
+      [0.32, 0.228, 0.167, -0.02],
+      [0.465, 0.252, 0.174, -0.026],
+      [0.54, 0.262, 0.155],
+      [0.613, 0.237, 0.131],
+      [0.661, 0.11, 0.105],
+      [0.69, 0.092, 0.105],
     ],
-    0.74,
+    0.051,
   );
-  band(chest, leather, 0, 0.085, 0, 0.273, 0.092, 0.204);
-  band(chest, alloy, 0, -0.221, 0, 0.357, 0.027, 0.269);
-  oval(hips, ink, 0, -0.07, 0, 0.293, 0.176, 0.206);
-  oval(head, skin, 0, 0.157, -0.036, 0.208, 0.26, 0.21);
-  oval(head, hair, 0, 0.229, 0.04, 0.23, 0.245, 0.227);
-  oval(head, hair, 0, 0.432, 0.157, 0.151, 0.156, 0.147);
-  band(head, alloy, 0, 0.358, 0.155, 0.146, 0.044, 0.138);
-  oval(head, skin, 0, 0.14, -0.24, 0.029, 0.048, 0.032);
-  oval(head, 0x772e27, 0, 0.068, -0.224, 0.043, 0.011, 0.012);
-  oval(chest, red, 0, 0.625, 0, 0.355, 0.137, 0.28, -0.07);
-  oval(chest, 0xfa6b32, 0, 0.682, 0, 0.323, 0.083, 0.262, 0.098);
-  const pack = group(chest, 0, 0.315, 0.238);
-  oval(pack, leather, 0, 0, 0.036, 0.282, 0.29, 0.159);
-  oval(pack, hide, 0, 0.082, 0.109, 0.275, 0.144, 0.111);
-  oval(pack, 0x71351b, 0, -0.098, 0.12, 0.171, 0.105, 0.082);
-  oval(pack, alloy, 0, 0.002, 0.222, 0.054, 0.054, 0.018);
-  oval(pack, teal, 0, 0.002, 0.236, 0.028, 0.028, 0.012);
-  band(pack, 0xc4965a, 0, 0.241, 0.044, 0.081, 0.61, 0.087, PI / 2);
+  loft(
+    chest,
+    edge,
+    [
+      [-0.256, 0.318, 0.237],
+      [-0.241, 0.32, 0.231],
+    ],
+    0.051,
+  );
+  band(chest, leather, 0, 0.092, 0, 0.23, 0.084, 0.174);
+  block(chest, brass, 0, 0.094, -0.178, 0.082, 0.055, 0.01);
+  oval(hips, pants, 0, -0.035, 0, 0.239, 0.147, 0.162);
+  band(chest, skin, 0, 0.735, -0.024, 0.084, 0.249, 0.087);
+  // Layered scarf and windproof hood.
+  oval(chest, dark, 0, 0.554, 0.073, 0.289, 0.113, 0.202);
+  for (let i = 0; i < 4; i++)
+    oval(
+      chest,
+      [0x701c13, red, 0x98251b, red][i],
+      0,
+      0.596 + i * 0.036,
+      -0.011,
+      0.251 - i * 0.018,
+      0.068,
+      0.222 - i * 0.012,
+      sin(i * 4) * 0.12,
+    );
+  loft(head, skin, [
+    [0.01, 0.047, 0.058, -0.079],
+    [0.047, 0.093, 0.109, -0.038],
+    [0.116, 0.126, 0.142, -0.017],
+    [0.177, 0.129, 0.136, -0.019],
+    [0.247, 0.129, 0.136],
+    [0.304, 0.078, 0.094],
+    [0.318, 0.01, 0.02],
+  ]);
+  oval(head, skin, 0, 0.125, -0.155, 0.019, 0.041, 0.023);
+  oval(head, 0x81352a, 0, 0.079, -0.15, 0.035, 0.007, 0.009);
+  oval(head, hair, 0, 0.205, 0.042, 0.155, 0.162, 0.166);
+  // Swept locks wrap round the nape, then loop through a brass hair pin.
+  const bun = group(head, 0, 0.237, 0.206);
+  oval(bun, hair, 0, 0.019, 0.014, 0.092, 0.093, 0.094);
+  if (detail) {
+    for (let i = 0; i < 14; i++) {
+      const a = (tau * i) / 14;
+      oval(
+        bun,
+        [0x281817, 0x45261c, 0x341f18][i % 3],
+        0.058 * sin(a),
+        0.018 + 0.061 * cos(a),
+        0.037,
+        0.034,
+        0.066,
+        0.062,
+        0.59 - a,
+        0.29,
+      );
+    }
+    band(bun, brass, 0, 0.039, 0.012, 0.009, 0.315, 0.009, 1.09);
+    oval(bun, 0x4a9995, -0.135, 0.113, 0.011, 0.023, 0.025, 0.023);
+  }
+  const pack = group(chest, 0, 0.33, 0.227);
+  loft(
+    pack,
+    leather,
+    [
+      [-0.226, 0.137, 0.075],
+      [-0.215, 0.192, 0.098],
+      [-0.178, 0.218, 0.121],
+      [0.15, 0.212, 0.125],
+      [0.206, 0.179, 0.103],
+      [0.219, 0.11, 0.07],
+    ],
+    0.034,
+    0.5,
+  );
+  loft(
+    pack,
+    edge,
+    [
+      [0.014, 0.166, 0.124],
+      [0.039, 0.208, 0.145],
+      [0.168, 0.216, 0.14],
+      [0.217, 0.184, 0.12],
+      [0.23, 0.126, 0.071],
+    ],
+    0.019,
+    0.5,
+  );
+  oval(pack, lining, 0, -0.126, 0.107, 0.159, 0.097, 0.069);
+  oval(pack, leather, 0, -0.107, 0.111, 0.151, 0.092, 0.07);
+  // A bedroll with folded ends and retaining straps.
+  band(pack, 0x99724f, 0, 0.24, 0.032, 0.074, 0.552, 0.08, PI / 2);
   const limbs = [];
   for (const side of [-1, 1]) {
+    oval(head, skin, side * 0.127, 0.132, 0.007, 0.029, 0.047, 0.027);
     oval(
       head,
       hair,
-      side * 0.165,
-      0.301,
-      -0.123,
-      0.088,
-      0.155,
-      0.089,
-      side * 0.39,
+      side * 0.118,
+      0.204,
+      -0.039,
+      0.038,
+      0.115,
+      0.086,
+      side * 0.17,
+      0.22,
     );
-    oval(head, skin, side * 0.199, 0.15, 0, 0.046, 0.066, 0.04);
-    oval(head, ink, side * 0.081, 0.173, -0.231, 0.021, 0.029, 0.013);
-    band(
+    if (detail) {
+      oval(head, 0x38201a, side * 0.055, 0.144, -0.144, 0.023, 0.008, 0.008);
+      oval(
+        head,
+        hair,
+        side * 0.055,
+        0.173,
+        -0.145,
+        0.033,
+        0.006,
+        0.006,
+        side * 0.09,
+      );
+      oval(head, brass, side * 0.144, 0.085, 0.005, 0.007, 0.021, 0.009);
+      for (let j = 0; j < 8; j++) {
+        oval(
+          head,
+          [0x341e18, 0x251616, 0x45251f][j % 3],
+          side * (0.138 - 0.009 * j),
+          0.17 + 0.017 * j,
+          0.055,
+          0.027,
+          0.048,
+          0.14,
+          side * 0.04,
+          -0.006 - 0.025 * j,
+          side * -0.22,
+        );
+      }
+      for (let j = 0; j < 3; j++)
+        oval(
+          head,
+          hair,
+          side * (0.112 + j * 0.008),
+          0.1,
+          0.029,
+          0.008,
+          0.1,
+          0.016,
+          side * 0.09,
+          0.43 + j * 0.23,
+        );
+      band(
+        pack,
+        lining,
+        side * 0.279,
+        0.24,
+        0.032,
+        0.059,
+        0.007,
+        0.063,
+        PI / 2,
+      );
+      band(
+        pack,
+        0xc3a573,
+        side * 0.284,
+        0.24,
+        0.032,
+        0.047,
+        0.008,
+        0.051,
+        PI / 2,
+      );
+      band(pack, leather, side * 0.288, 0.24, 0.032, 0.025, 0.01, 0.03, PI / 2);
+      for (let i = 0; i < 9; i++)
+        block(
+          pack,
+          0xe6c08d,
+          side * (0.012 + 0.018 * i),
+          0.044,
+          0.15,
+          0.009,
+          0.003,
+          0.005,
+        );
+      for (let i = 0; i < 4; i++)
+        oval(
+          pack,
+          brass,
+          side * 0.117,
+          -0.04 + 0.029 * i,
+          0.163,
+          0.006,
+          0.006,
+          0.003,
+        );
+      // Cinched side pouch, flap and stud.
+      oval(pack, lining, side * 0.205, -0.08, 0.008, 0.064, 0.114, 0.083);
+      oval(pack, edge, side * 0.211, -0.026, 0.008, 0.065, 0.054, 0.092);
+      oval(pack, brass, side * 0.22, -0.049, 0.093, 0.01, 0.012, 0.009);
+    }
+    band(pack, lining, side * 0.12, 0.24, 0.032, 0.079, 0.039, 0.084, PI / 2);
+    block(pack, lining, side * 0.117, 0.096, 0.146, 0.036, 0.29, 0.025);
+    block(pack, brass, side * 0.117, 0.021, 0.16, 0.047, 0.044, 0.011);
+    block(pack, leather, side * 0.117, 0.021, 0.168, 0.033, 0.024, 0.005);
+    oval(
       chest,
       leather,
-      side * 0.205,
-      0.362,
-      -0.144,
-      0.042,
-      0.552,
-      0.043,
-      -side * 0.19,
+      side * 0.186,
+      0.42,
+      -0.125,
+      0.033,
+      0.267,
+      0.03,
+      -side * 0.12,
     );
-    band(
-      pack,
+    oval(chest, leather, side * 0.19, 0.569, 0.05, 0.041, 0.08, 0.153);
+    const hip = group(hips, side * 0.119, 0, 0),
+      knee = group(hip, 0, -0.471, 0),
+      foot = group(knee, 0, -0.466, 0);
+    loft(
+      hip,
+      pants,
+      [
+        [-0.51, 0.061, 0.066],
+        [-0.48, 0.089, 0.096],
+        [-0.439, 0.098, 0.081],
+        [-0.412, 0.093, 0.094],
+        [-0.39, 0.107, 0.105],
+        [-0.35, 0.094, 0.104],
+        [-0.246, 0.11, 0.123],
+        [-0.124, 0.121, 0.128],
+        [0.012, 0.112, 0.128],
+        [0.046, 0.09, 0.075],
+      ],
+      0.069,
+    );
+    loft(
+      knee,
       leather,
-      side * 0.176,
-      0.241,
-      0.044,
-      0.087,
-      0.044,
-      0.093,
-      PI / 2,
+      [
+        [-0.497, 0.064, 0.087],
+        [-0.47, 0.083, 0.084],
+        [-0.411, 0.077, 0.088],
+        [-0.38, 0.087, 0.092],
+        [-0.353, 0.076, 0.077],
+        [-0.264, 0.087, 0.092, 0.012],
+        [-0.166, 0.099, 0.107, 0.014],
+        [-0.121, 0.095, 0.103],
+        [-0.086, 0.105, 0.11],
+        [-0.069, 0.092, 0.095],
+      ],
+      0.04,
     );
-    band(pack, 0x482732, side * 0.136, -0.016, 0.193, 0.018, 0.305, 0.019);
-    band(pack, alloy, side * 0.136, -0.028, 0.195, 0.026, 0.036, 0.028);
-    const hip = group(hips, side * 0.144, -0.012, 0),
-      knee = group(hip, 0, -0.437, 0);
-    oval(hip, ink, 0, -0.223, 0, 0.143, 0.306, 0.145);
-    oval(knee, deep, 0, -0.126, 0, 0.113, 0.219, 0.117);
-    band(knee, leather, 0, -0.266, 0, 0.116, 0.288, 0.123);
-    band(knee, hide, 0, -0.154, 0, 0.126, 0.064, 0.13);
-    oval(knee, leather, 0, -0.431, -0.06, 0.128, 0.112, 0.19);
-    oval(knee, ink, 0, -0.495, -0.063, 0.131, 0.051, 0.193);
-    const arm = group(chest, side * 0.314, 0.5, 0),
-      elbow = group(arm, 0, -0.351, 0);
-    oval(arm, teal, 0, -0.14, 0, 0.129, 0.264, 0.134);
-    band(arm, deep, 0, -0.295, 0, 0.113, 0.09, 0.119);
-    band(arm, alloy, 0, -0.272, 0, 0.116, 0.022, 0.122);
-    oval(elbow, deep, 0, -0.129, 0, 0.096, 0.205, 0.102);
-    band(elbow, hide, 0, -0.243, 0, 0.09, 0.105, 0.093);
-    oval(elbow, skin, 0, -0.366, 0, 0.076, 0.122, 0.084);
-    limbs.push({ side, hip, knee, arm, elbow });
+    band(knee, edge, 0, -0.106, 0, 0.109, 0.052, 0.116);
+    band(knee, lining, 0, -0.353, 0, 0.086, 0.039, 0.094);
+    oval(knee, pants, 0, -0.023, 0, 0.088, 0.131, 0.09);
+    oval(foot, leather, 0, -0.057, -0.063, 0.092, 0.084, 0.172);
+    loft(
+      foot,
+      sole,
+      [
+        [-0.136, 0.088, 0.16, -0.074],
+        [-0.096, 0.095, 0.167, -0.074],
+        [-0.082, 0.094, 0.164, -0.074],
+      ],
+      0,
+      0.69,
+    );
+    if (detail) {
+      for (let i = 0; i < 6; i++)
+        block(
+          knee,
+          lining,
+          0,
+          -0.165 - i * 0.043,
+          -0.087,
+          0.088,
+          0.012,
+          0.016,
+          0.18 * sin(i * 4),
+        );
+      for (let h of [-0.117, -0.352])
+        block(knee, brass, side * 0.089, h, 0.011, 0.017, 0.031, 0.046);
+      block(foot, sole, 0, -0.122, 0.037, 0.149, 0.025, 0.11);
+    }
+    const arm = group(chest, side * 0.264, 0.549, 0),
+      elbow = group(arm, 0, -0.349, 0);
+    loft(
+      arm,
+      cloth,
+      [
+        [-0.386, 0.065, 0.069],
+        [-0.323, 0.074, 0.078],
+        [-0.302, 0.084, 0.09],
+        [-0.282, 0.08, 0.076],
+        [-0.212, 0.089, 0.083],
+        [-0.157, 0.082, 0.091],
+        [-0.1, 0.102, 0.103],
+        [-0.03, 0.108, 0.111],
+        [0.024, 0.094, 0.093],
+        [0.067, 0.065, 0.061],
+        [0.073, 0.006, 0.006],
+      ],
+      0.057,
+    );
+    band(arm, dark, 0, -0.263, 0, 0.093, 0.062, 0.096);
+    band(arm, edge, 0, -0.231, 0, 0.094, 0.011, 0.097);
+    loft(
+      elbow,
+      dark,
+      [
+        [-0.327, 0.051, 0.052],
+        [-0.178, 0.065, 0.06],
+        [-0.137, 0.068, 0.073],
+        [-0.11, 0.08, 0.079],
+        [-0.08, 0.07, 0.069],
+        [-0.064, 0.079, 0.079],
+        [0.012, 0.061, 0.072],
+        [0.049, 0.048, 0.048],
+      ],
+      0.084,
+    );
+    band(elbow, leather, 0, -0.265, 0, 0.068, 0.11, 0.069);
+    band(elbow, edge, 0, -0.305, 0, 0.069, 0.015, 0.073);
+    oval(elbow, leather, 0, -0.365, 0, 0.048, 0.084, 0.066);
+    oval(
+      elbow,
+      lining,
+      -side * 0.035,
+      -0.373,
+      -0.045,
+      0.021,
+      0.063,
+      0.027,
+      0,
+      0.46,
+    );
+    if (detail)
+      for (let i = 0; i < 4; i++)
+        oval(
+          elbow,
+          lining,
+          0,
+          -0.427,
+          0.036 - 0.024 * i,
+          0.033,
+          0.063 - 0.006 * abs(i - 2),
+          0.016,
+        );
+    limbs.push({ side, hip, knee, foot, arm, elbow });
   }
+  sphere.dispose();
   const material = new T.MeshStandardMaterial({
     vertexColors: true,
-    roughness: 0.83,
+    roughness: 0.84,
   });
-  for (const [bone, { p, c, idx }] of parts) {
+  for (const [bone, { p, c, idx, uv }] of parts) {
     const geo = new T.BufferGeometry();
     geo.setAttribute("position", new T.Float32BufferAttribute(p, 3));
+    geo.setAttribute("uv", new T.Float32BufferAttribute(uv, 2));
     geo.setAttribute("color", new T.Float32BufferAttribute(c, 3));
     geo.setIndex(idx);
     geo.computeVertexNormals();
-    mesh(bone, geo, material);
+    const m = mesh(bone, geo, material);
+    if (bone !== head && bone !== bun) {
+      finishSurface(
+        m,
+        bone === pack || limbs.some((a) => a.knee === bone || a.foot === bone)
+          ? "leather"
+          : "cloth",
+      );
+      if (m.material !== material) m.material.bumpScale = 0.004;
+    }
   }
-  // A continuous strip bends along its length without gaps between joints.
-  const silk = new T.PlaneGeometry(1, 1, 3, 16),
-    strands = silk.attributes.position;
-  const scarf = mesh(
-    chest,
-    silk,
-    new T.MeshStandardMaterial({ color: red, side: T.DoubleSide }),
-    -0.19,
-    0.642,
-    0.239,
-  );
+  const silk = new T.PlaneGeometry(1, 1, 5, 20),
+    strands = silk.attributes.position,
+    scarf = mesh(
+      chest,
+      silk,
+      new T.MeshStandardMaterial({ color: red, side: T.DoubleSide }),
+      -0.174,
+      0.65,
+      0.16,
+    );
   scarf.frustumCulled = false;
+  finishSurface(scarf, "cloth");
   let previous = 0,
     stride = 0,
-    air = 0;
+    air = 0,
+    phase = 0;
   actor.tick = (t, moving) => {
-    const dt = clamp(t - previous, 0, 0.075);
+    const dt = clamp(t - previous, 0, 0.075),
+      ease = 1 - exp(-12 * dt);
     previous = t;
-    const ease = 1 - exp(-12 * dt);
     air = mix(air, scene.userData.airborne ? 1 : 0, ease);
     stride = mix(stride, moving ? 1 - air : 0, ease);
-    const phase = 10 * t,
-      sw = sin(phase) * stride,
+    phase += dt * 10.8;
+    const sw = sin(phase) * stride,
       breath = sin(2.3 * t);
-    let support = 0;
-    hips.rotation.y = 0.067 * sw;
+    hips.rotation.y = 0.092 * sw;
     chest.rotation.set(
-      -0.105 * stride - 0.025 * breath,
-      -0.18 * sw + 0.034 * breath,
-      0.028 * sw,
+      -0.118 * stride - 0.018 * breath,
+      -0.224 * sw + 0.026 * breath,
+      0.033 * sw,
     );
     head.rotation.set(
-      0.063 * stride + 0.029 * cos(1.5 * t),
-      0.06 * sw + 0.115 * sin(t * 0.93),
-      -0.023 * sw,
+      0.098 * stride + 0.024 * cos(1.55 * t),
+      0.106 * sw + 0.094 * sin(0.93 * t),
+      -0.028 * sw,
     );
-    pack.rotation.x = 0.053 * stride * cos(phase * 2);
-    for (const { side, hip, knee, arm, elbow } of limbs) {
-      hip.rotation.x = side * 0.51 * sw + 0.05 - 0.16 * air;
-      knee.rotation.x =
-        -0.1 - 0.69 * max(0, side * cos(phase)) * stride - 0.31 * air;
-      // Use the lower boot as the support point. The knee and boot each
-      // swing about the local X axis, so no world raycast is needed.
-      const bootAngle = hip.rotation.x + knee.rotation.x;
-      const sine = sin(bootAngle),
-        cosine = cos(bootAngle);
+    pack.rotation.x = 0.061 * stride * cos(2 * phase - 0.5);
+    bun.rotation.x = 0.08 * stride * sin(2 * phase - 0.9) + 0.024 * breath;
+    let support = 0;
+    for (const { side, hip, knee, foot, arm, elbow } of limbs) {
+      const swing = max(0, side * cos(phase)) * stride;
+      hip.rotation.x =
+        0.51 * side * sw + 0.056 + 0.29 * swing + (0.21 * side - 0.09) * air;
+      knee.rotation.x = -0.106 - 0.95 * swing - 0.46 * air;
+      const shin = hip.rotation.x + knee.rotation.x,
+        ankle = -0.39 * swing - 0.36 * air;
+      foot.rotation.x = ankle - shin;
       support = max(
         support,
-        0.012 +
-          0.437 * cos(hip.rotation.x) +
-          0.495 * cosine -
-          0.063 * sine +
-          Math.hypot(0.051 * cosine, 0.193 * sine),
+        0.471 * cos(hip.rotation.x) +
+          0.466 * cos(shin) +
+          0.14 * cos(ankle) -
+          0.234 * sin(ankle),
       );
-      arm.rotation.x = -0.18 - side * 0.58 * sw + 0.035 * breath;
-      arm.rotation.z = side * (0.105 + 0.027 * breath + 0.89 * air);
-      elbow.rotation.x = 0.27 + 0.34 * stride;
+      arm.rotation.x = -0.18 - side * 0.58 * sw + 0.03 * breath;
+      arm.rotation.z = side * (0.118 + 0.023 * breath + 0.94 * air);
+      elbow.rotation.x = 0.3 + 0.43 * stride + 0.11 * side * sw;
     }
     hips.position.y = mix(support, 1.14, air);
     const lift = clamp(stride + air);
     for (let i = 0; i < strands.count; i++) {
-      const u = Math.floor(i / 4) / 16,
-        w = (i % 4) / 3 - 0.5;
+      const u = Math.floor(i / 6) / 20,
+        w = (i % 6) / 5 - 0.5;
       strands.setXYZ(
         i,
-        w * (0.18 - 0.049 * u) - 0.31 * u + 0.15 * u * sin(4 * t - 5 * u),
-        -0.86 * u * (1 - lift) +
-          u * 0.09 * sin(t * 5 - 7 * u) +
+        w * (0.125 - 0.029 * u) - 0.221 * u + 0.126 * u * sin(4 * t - 5 * u),
+        -0.81 * u * (1 - lift) +
+          0.081 * u * sin(t * 5 - 7 * u) +
           w * 0.049 * sin(6 * u + t * 3),
-        0.25 * (1 - exp(-u * 10)) +
-          0.81 * u * lift +
-          0.15 * u +
+        0.305 * (1 - exp(-u * 14)) +
+          0.74 * u * lift +
+          0.085 * u +
           0.014 * cos(w * 7),
       );
     }

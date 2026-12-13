@@ -97,6 +97,7 @@ function atmosphere() {
     )
       return;
     matsSeen.add(m);
+    if (m.userData.terrain) m.customProgramCacheKey = () => "bank-weather-v33";
     m.onBeforeCompile = (prog) => {
       prog.uniforms.sunClock = wind;
       prog.vertexShader =
@@ -137,6 +138,25 @@ function atmosphere() {
  outgoingLight+=vec3(.23,.126,.054)*grazing;
  #include <opaque_fragment>`,
           );
+      if (m.userData.terrain) {
+        prog.uniforms.landGrass = { value: surfacePair("grass")[0] };
+        prog.uniforms.landRock = { value: surfacePair("rock")[0] };
+        prog.fragmentShader =
+          "uniform sampler2D landGrass, landRock;\n" +
+          prog.fragmentShader.replace(
+            "#include <map_fragment>",
+            `
+ vec3 face=normalize(cross(dFdx(stonePos),dFdy(stonePos)));
+ float patchiness=coat(stonePos*.29)*.68+coat(stonePos*1.63)*.32;
+ float bluff=smoothstep(.12,.43,1.-abs(face.y)+.18*(patchiness-.5));
+ float green=smoothstep(.29,.76,patchiness+clamp(diffuse.g-diffuse.r,-.24,.23));
+ vec3 soil=texture2D(map,vMapUv).rgb;
+ vec3 turf=texture2D(landGrass,stonePos.xz*.48).rgb*vec3(.85,1.04,.72);
+ vec3 crag=texture2D(landRock,(stonePos.xz+stonePos.y*vec2(.61,.47))*.22).rgb;
+ diffuseColor.rgb*=mix(mix(soil,turf,green),crag*vec3(.86,.88,1.),bluff);
+`,
+          );
+      }
     };
   });
   const lamps = [];
@@ -300,6 +320,13 @@ function filmPass() {
   return () => {
     let w = canvas.width,
       h = canvas.height;
+    // Resolve subpixel railings and branches on fast devices only.
+    const samples =
+      graphics.level === 0 && !isSoftware && w * h <= 2800000 ? 4 : 0;
+    if (target.samples !== samples) {
+      target.dispose();
+      target.samples = samples;
+    }
     if (target.width !== w || target.height !== h) {
       target.setSize(w, h);
       bloom.setSize(Math.ceil(w / 4), Math.ceil(h / 4));
@@ -342,6 +369,9 @@ function drawScene() {
   cinema();
 }
 function planetSurface(a, s, c) {
+  const kind = [0x88af5c, 0xfb9d65, 0x5aab98, 0xacc6f5, 0xda90cd].indexOf(c);
+  if (kind >= 0 && !isSoftware && typeof window !== "undefined")
+    return geologicalPlanet(a, s, kind);
   let globe = mesh(a, new T.IcosahedronGeometry(1, 5), c, 0, 0, 0, s);
   globe.material = globe.material.clone();
   globe.material.flatShading = false;

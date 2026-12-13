@@ -80,6 +80,28 @@ function riverHorizon(ground, city) {
         [x, y + 4.46, z, 0.56, 0.32, 0.58, 0xe9ae58],
       );
     }
+    if (!isSoftware)
+      for (const z of [29, 33, 36]) {
+        for (const [h, w] of [
+          [0.18, 0.74],
+          [1.61, 0.76],
+          [1.95, 0.48],
+          [2.04, 0.41],
+        ])
+          tiles.push([side * 3.64, y + h, z, w, 0.073, w, 0xc89e62]);
+        for (let k = 0; k < 8; k++)
+          timber.push([
+            side * 3.64 + 0.14 * sin((k * PI) / 4),
+            y + 3.12,
+            z + 0.14 * cos((k * PI) / 4),
+            0.11,
+            2.28,
+            0.11,
+            0x915137,
+            0,
+            (k * PI) / 4,
+          ]);
+      }
     timber.push([side * 3.6, y + 4.78, 32, 0.36, 0.41, 9, 0x522f27]);
   }
   for (let a = 0; a < 12; a++) {
@@ -134,8 +156,8 @@ function riverHorizon(ground, city) {
   finishSurface(batch(city, cube, timber), "wood", 2, 1);
   finishSurface(batch(city, cube, tiles), "limestone");
   if (vines.length) {
-    batch(city, ball, vines);
-    batch(city, ball, flowers, false);
+    gardenSprig(city, vines);
+    gardenSprig(city, flowers, true);
     batch(city, cube, chain, false);
   }
 }
@@ -290,4 +312,66 @@ function swiftHouse(ground, lake) {
     }
     shape.attributes.position.needsUpdate = true;
   };
+}
+
+// Fold the leaves down from a central rib. Five overlapping petals cup each flower.
+function gardenSprig(parent, instances, flower = false) {
+  const vertices = [],
+    indices = [],
+    tints = [];
+  function vert(x, y, z, v) {
+    vertices.push(x, y, z);
+    tints.push(v, v, v * 0.93);
+  }
+  if (flower) {
+    for (let k = 0; k < 5; k++) {
+      const a = (tau * k) / 5,
+        offset = vertices.length / 3;
+      vert(0, 0.24, 0, 0.54);
+      for (let j = 0; j < 5; j++) {
+        const b = (j - 2) * 0.32,
+          l = 1.17 - 0.103 * (j - 2) ** 2;
+        vert(l * sin(a + b), -0.63 + 0.1 * (j - 2) ** 2, l * cos(a + b), 1.4);
+        if (j) indices.push(offset, offset + j, offset + j + 1);
+      }
+    }
+  } else {
+    for (let j = 0; j <= 5; j++) {
+      const u = j / 5,
+        x = 2 * u - 1,
+        w = Math.pow(Math.sin(PI * u), 0.74) * (1.21 - 0.59 * u);
+      const y = 0.73 * Math.sin(PI * u) - 0.41 * x;
+      vert(x, y - w * 0.64, -w, 0.61 + 0.32 * u);
+      vert(x, y, 0, 1.18);
+      vert(x, y - w * 0.54, w, 0.75 + 0.18 * u);
+      if (j)
+        for (let e = 0; e < 2; e++) {
+          const i = 3 * j + e;
+          indices.push(i - 3, i, i - 2, i, i + 1, i - 2);
+        }
+    }
+  }
+  const g = new T.BufferGeometry();
+  g.setAttribute("position", new T.Float32BufferAttribute(vertices, 3));
+  g.setAttribute("color", new T.Float32BufferAttribute(tints, 3));
+  g.setIndex(indices);
+  g.computeVertexNormals();
+  const m = new T.MeshLambertMaterial({
+    vertexColors: true,
+    side: T.DoubleSide,
+  });
+  m.onBeforeCompile = (s) => {
+    s.uniforms.breeze = wind;
+    s.vertexShader =
+      "uniform float breeze;\n" +
+      s.vertexShader.replace(
+        "#include <begin_vertex>",
+        `
+ #include <begin_vertex>
+ vec3 p0=instanceMatrix[3].xyz;
+ transformed.y+=.23*(position.x+.8)*sin(2.*breeze+p0.x*1.1+p0.z*.66);
+ `,
+      );
+  };
+  batch(parent, g, instances, !flower, m);
 }

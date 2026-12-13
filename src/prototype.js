@@ -387,14 +387,14 @@ function terrain(height, palette, size = 170, res = 156) {
   }
   geo.setAttribute("color", new T.Float32BufferAttribute(cols, 3));
   geo.computeVertexNormals();
-  let m = mesh(
-    scene,
-    geo,
-    new T.MeshStandardMaterial({ flatShading: true, vertexColors: true }),
-  );
+  let m = mesh(scene, geo, new T.MeshStandardMaterial({ vertexColors: true }));
   m.castShadow = false;
   if (isSoftware && size > 170) splitLandscape(m, res, size === 2200 ? 1 : 2);
-  dress(m, 0, size / 6, size / 6, 0.12);
+  if (!isSoftware && typeof window !== "undefined") {
+    finishSurface(m, "soil", size / 3.75, size / 3.75);
+    m.material.userData.terrain = true;
+    m.material.bumpScale = 0.07;
+  } else dress(m, 0, size / 6, size / 6, 0.12);
   return m;
 }
 function trees(parent, points, colors) {
@@ -430,6 +430,8 @@ function trees(parent, points, colors) {
       ]);
     }
   }
+  if (!isSoftware && typeof window !== "undefined" && points.length)
+    return woodlandTrees(parent, points, leaves);
   batch(parent, rod, trunks);
   // A full forest draws these crowns in the sun, camera and water passes.
   // The detailed outer leaves hide the simpler core.
@@ -454,8 +456,8 @@ function grass(parent, f, filter, count = 27000) {
       0.043,
       [0x9eae44, 0x81993c, 0xe6cb67, 0x648535][i % 4],
       0.14,
-      0,
-      r(-0.45, 0.45),
+      i * 2.39996,
+      r(-0.31, 0.31),
     ]);
     if (i % 9 == 0)
       dots.push([
@@ -478,8 +480,10 @@ function grass(parent, f, filter, count = 27000) {
         "#include <begin_vertex>\n transformed.x+=sin(clock*1.7+instanceMatrix[3].x*.77+instanceMatrix[3].z*.3)*.85*(position.y+.5);",
       );
   };
+  const meadowStart = leafTiles.length;
   groundCover(parent, new T.ConeGeometry(1, 1, 3, 1, true), blades, mat, 48);
   groundCover(parent, ball, dots, new T.MeshLambertMaterial(), 45);
+  if (!isSoftware && typeof window !== "undefined") woodlandMeadow(meadowStart);
 }
 const wind = { value: 0 };
 function water(col, y) {
@@ -833,6 +837,10 @@ function animal(type, parent) {
   return a;
 }
 function miniature(parent, type) {
+  if (type < 2 && !isSoftware) {
+    for (let j = 0; j < 66; j++) r();
+    return diorama(parent, type);
+  }
   let a = group(parent);
   let c = [0x608673, 0xbad9ff, 0xe5834e, 0xa26bce][type];
   mesh(a, round, c, 0, -0.43, 0, 2, 0.53, 1.82);

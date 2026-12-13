@@ -1,0 +1,147 @@
+// Exercise the published HTML and minified bundle with a clean Chrome profile.
+// Run from src after build.cjs. Optionally pass the self-contained HTML file.
+const fs = require("node:fs"),
+  http = require("node:http"),
+  os = require("node:os"),
+  path = require("node:path"),
+  { spawn } = require("node:child_process");
+const offline = process.argv[2],
+  routes = ["eons", "falling-up", "soulshift", "worlds-within", "afterlife"];
+const profile = fs.mkdtempSync(path.join(os.tmpdir(), "elsewhere-render-"));
+let child,
+  index = 0,
+  done = false;
+function finish(code) {
+  if (done) return;
+  done = true;
+  clearTimeout(timeout);
+  server.close();
+  child?.kill();
+  setTimeout(() => {
+    fs.rmSync(profile, { force: true, recursive: true, maxRetries: 5 });
+    process.exit(code);
+  }, 900);
+}
+function probe() {
+  const report = (msg) =>
+    fetch("/result", { method: "POST", body: String(msg) }).then(
+      async (response) => {
+        const next = await response.text();
+        if (next) location.replace(next);
+      },
+    );
+  window.addEventListener("error", (e) =>
+    report(e.message || "Resource failed"),
+  );
+  window.addEventListener("unhandledrejection", (e) => report(e.reason));
+  console.error = (...args) => report(args.join(" ").slice(0, 600));
+  const images = [];
+  window.Image = class extends Image {
+    constructor(...args) {
+      super(...args);
+      images.push(this);
+    }
+  };
+  window.addEventListener("load", () => {
+    document.querySelector("#skip").click();
+    let frames = 0;
+    function check() {
+      if (++frames < 12) return requestAnimationFrame(check);
+      const canvas = document.querySelector("canvas"),
+        gl = canvas.getContext("webgl2");
+      if (!gl || gl.isContextLost() || gl.getError() !== gl.NO_ERROR)
+        return report("WebGL failed");
+      const ctx = document.createElement("canvas").getContext("2d");
+      ctx.drawImage(canvas, 0, 0, 32, 18);
+      const rgb = ctx.getImageData(0, 0, 32, 18).data;
+      if (new Set(rgb.filter((_, i) => i % 4 === 0)).size < 12)
+        return report("Blank canvas");
+      const sheets = images.filter((i) =>
+        /\.webp$|^data:image\/webp/.test(i.src),
+      );
+      if (
+        !sheets.length ||
+        sheets.some((i) => !i.naturalWidth || i.width !== i.height)
+      )
+        return report("Missing detail textures. Check hardware acceleration.");
+      report("ok");
+    }
+    requestAnimationFrame(check);
+  });
+}
+const timeout = setTimeout(() => finish(1), 150000);
+function target() {
+  return "/" + routes[index] + "/?variant=" + (index + 1);
+}
+const server = http.createServer((req, res) => {
+  const file = req.url.split("?")[0];
+  if (file === "/result") {
+    let msg = "";
+    req
+      .on("data", (data) => (msg += data))
+      .on("end", () => {
+        console.log(routes[index], msg);
+        if (msg !== "ok") {
+          res.end();
+          finish(1);
+          return;
+        }
+        index++;
+        res.end(index === routes.length ? "" : target());
+        if (index === routes.length) finish(0);
+      });
+    return;
+  }
+  if (file === "/" + routes[index] + "/") {
+    const html = fs.readFileSync(offline || ".." + file + "index.html", "utf8");
+    res.setHeader("Content-Type", "text/html");
+    res.end(
+      html.replace(
+        "<canvas>",
+        () => "<script>(" + probe + ")()</script><canvas>",
+      ),
+    );
+    return;
+  }
+  if (
+    !offline &&
+    [
+      "/game.js",
+      "/earth.webp",
+      "/masonry.webp",
+      "/Cinzel.ttf",
+      "/firmament.png",
+    ].includes(file)
+  ) {
+    if (file.endsWith(".js"))
+      res.setHeader("Content-Type", "application/javascript");
+    res.end(fs.readFileSync(".." + file));
+    return;
+  }
+  res.writeHead(404);
+  res.end();
+});
+server.listen(0, "127.0.0.1", () => {
+  const chrome =
+    process.env.CHROME_BIN ||
+    (process.platform === "darwin"
+      ? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+      : "google-chrome");
+  child = spawn(
+    chrome,
+    [
+      "--headless",
+      "--no-first-run",
+      "--enable-gpu",
+      "--user-data-dir=" + profile,
+      "--window-size=1024,680",
+      "http://127.0.0.1:" + server.address().port + target(),
+    ],
+    { stdio: "ignore" },
+  );
+  child.on("error", (e) => {
+    console.error(e);
+    finish(1);
+  });
+  child.on("exit", () => finish(1));
+});

@@ -121,3 +121,9 @@ Press V during play for a clear view. Press V again to restore the interface. Th
 * In Afterlife, ring the departure bell. Take flight and pass through five echoes to unlock an updraft above the lantern path.
 
 The Sun dynasty calculates two bounces of indirect light on a voxel grid when the scene loads. It fades the effect as the city changes. Water uses a separate reflection camera at the two highest settings. The highest setting also samples the sun shadow map along view rays to light the air. The new tile surfaces use procedural color, relief and roughness maps.
+
+## Rendering checks
+
+Run `node build.cjs` and then `node render.test.cjs` from src. The test opens each release entry point in a temporary Chrome profile. It checks for WebGL errors, missing detail images and blank frames after the opening film. Use a machine with hardware acceleration. Set CHROME_BIN if Chrome is outside its default location. Pass a standalone HTML file as the first argument to test its inline assets.
+
+The renderer reads 13 original generated surface tiles from masonry.webp and earth.webp. It derives color, surface relief and roughness from each tile. A procedural texture remains available if a sheet fails to load. Software rendering uses reduced geometry and simpler materials. The highest quality setting uses four samples per pixel for smoother edges.
