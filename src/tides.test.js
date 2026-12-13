@@ -119,3 +119,79 @@
     "Tide saga passed all 25 flights, construction, finale, cargo and reload",
   );
 }
+{
+  startSaga(4, true);
+  const active = () => book.tides.strait.fight;
+  function use(name) {
+    const b = tools().find((b) => !b.hidden && b.textContent.startsWith(name));
+    if (!b) throw Error("Serpent missing " + name);
+    b.onclick();
+    tick();
+  }
+  use("Challenge");
+  for (let i = 0; i < 60 && !active().lost; i++) tick(0.5);
+  if (!active().lost) throw Error("Serpent did not catch idle player");
+  tick();
+  use("Retry serpent");
+  for (let n = 0; n < 3; n++) {
+    if (n) use("Challenge");
+    let landed = false;
+    for (let k = 0; k < 2800 && active().phase < 3 && !active().lost; k++) {
+      if (btn.textContent === "Spread wings") {
+        act();
+        tick();
+      }
+      extraKey("KeyF");
+      keys.KeyW = true;
+      keys.ShiftLeft = active().phase !== 2;
+      if (tools().some((b) => !b.hidden && b.textContent === "Chime now"))
+        extraKey("KeyC");
+      tick(0.033);
+      if (!landed && active().phase === 1) {
+        startSaga(4, false);
+        landed = true;
+        if (active().phase !== 1) throw Error("Lost serpent checkpoint");
+      }
+    }
+    keys.KeyW = keys.ShiftLeft = false;
+    if (active().phase !== 3)
+      throw Error(
+        "Serpent stalled " +
+          JSON.stringify(active()) +
+          " at " +
+          p.toArray() +
+          " " +
+          $("#mission").textContent,
+      );
+    tick();
+    use(n === 1 ? "Release the serpent" : "Shelter the serpent");
+    startSaga(4, false);
+    if (book.tides.strait.wins !== n + 1) throw Error("Lost serpent victory");
+    console.log("Serpent round", n + 1);
+  }
+  if (
+    book.tides.strait.embers !== 1 ||
+    book.tides.strait.bonds !== 2 ||
+    book.tides.amber !== 42
+  )
+    throw Error("Serpent boon");
+}
+{
+  bossRequested = sagaRequested = featureRequested = true;
+  delete store[sagaKey(4)];
+  start(4);
+  if (!film?.rail || !book.tides.strait.fight)
+    throw Error("Direct sky serpent launch");
+  skyMotion();
+  direct(1 / 30);
+  tick();
+  if (!Number.isFinite(cam.position.length()) || !book.tides.strait.fight)
+    throw Error("Serpent cinematic");
+  tools()
+    .find((b) => b.textContent === "Return to coast")
+    .onclick();
+  tick();
+  if (book.tides.strait.fight || book.tides.flights)
+    throw Error("Coast restore");
+  console.log("Direct sky serpent launch passed");
+}

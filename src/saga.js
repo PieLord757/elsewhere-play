@@ -213,3 +213,126 @@ function openSaga() {
   if (mode !== 3 || book.citySaga?.world === 0) film.rail = rail;
   direct(0);
 }
+
+// Encounter state is published by the active world each simulation tick.
+// Audio and graphics consume it only on a rendered frame.
+let bossRequested = false,
+  directBoss = false;
+const clash = { name: "", life: 1, danger: 0, beat: 0, next: 0, hit: 0 };
+function bossPulse(name, remainingFraction, dangerFraction = 0) {
+  const left = clamp(remainingFraction);
+  clash.live = true;
+  if (clash.name === name && left < clash.life - 0.001) clash.hit = 1;
+  clash.name = name;
+  clash.life = left;
+  clash.danger = clamp(dangerFraction);
+}
+// Z slows the complete simulation, including player motion and invulnerability.
+// Input sampling and camera rotation stay at display speed. Never refill in menus.
+function focusStep(dt) {
+  if (!clash.live) {
+    clash.focus = false;
+    return dt;
+  }
+  const wanted = !!keys.KeyZ || clash.touch;
+  if (!wanted) clash.empty = false;
+  clash.focus = !!(wanted && !clash.empty && clash.reserve > 0);
+  if (clash.focus) {
+    const used = min(dt, clash.reserve);
+    clash.reserve -= used;
+    if (clash.reserve <= 0) clash.empty = true;
+    return dt - used * 0.65;
+  }
+  clash.reserve = min(3, clash.reserve + dt * 0.16);
+  return dt;
+}
+const focusControl = $("#focusTime");
+focusControl.onpointerdown = (e) => {
+  e.preventDefault();
+  focusControl.setPointerCapture(e.pointerId);
+  clash.touch = true;
+};
+focusControl.onlostpointercapture =
+  focusControl.onpointercancel =
+  focusControl.onpointerup =
+    () => {
+      clash.touch = false;
+    };
+function resetClash() {
+  clash.reserve = 3;
+  clash.empty = clash.focus = clash.touch = false;
+  clash.live = false;
+  clash.name = "";
+  clash.hit = clash.next = clash.beat = 0;
+  $("#encounter").hidden = true;
+}
+function clashFrame(dt) {
+  const panel = $("#encounter");
+  panel.hidden =
+    !clash.live ||
+    !!film ||
+    !$("#book").hidden ||
+    !$("#options").hidden ||
+    document.hidden ||
+    document.body.classList.contains("switching");
+  if (panel.hidden) {
+    clash.touch = false;
+    return;
+  }
+  $("#focusLine").style.transform = "scaleX(" + clash.reserve / 3 + ")";
+  panel.classList.toggle("focus", clash.focus);
+  const caption = clash.focus
+    ? "Release to resume"
+    : clash.empty
+      ? "Release to recharge"
+      : "Hold Z to focus";
+  if (focusControl.textContent !== caption) focusControl.textContent = caption;
+  const title = $("#enemy");
+  if (title.textContent !== clash.name) title.textContent = clash.name;
+  $("#remaining").style.transform = "scaleX(" + clash.life + ")";
+  $("#threat").style.transform = "scaleX(" + clash.danger + ")";
+  panel.classList.toggle("danger", clash.danger > 0.68);
+  panel.classList.toggle("hit", clash.hit > 0.45);
+  clash.hit = max(0, clash.hit - dt * 4);
+  if (!sounding || !audio || audio.state !== "running") return;
+  const now = audio.currentTime;
+  if (now < clash.next) return;
+  const step = clash.beat++ % 16;
+  const accent = step % 4 === 0;
+  const final = clash.life < 0.38;
+  const tonic = [-9, -12, -7, -10, -5][mode];
+  // Damped drums, a low ostinato and a warning on the upbeat.
+  function voice(key, bend, level, duration, shape) {
+    const osc = audio.createOscillator(),
+      gain = audio.createGain(),
+      hz = 110 * 2 ** (key / 12);
+    osc.type = shape;
+    osc.frequency.setValueAtTime(hz * bend, now);
+    osc.frequency.exponentialRampToValueAtTime(hz, now + duration * 0.34);
+    gain.gain.setValueAtTime(0, now);
+    gain.gain.linearRampToValueAtTime(level, now + 0.008);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+    osc.connect(gain).connect(master);
+    osc.start(now);
+    osc.stop(now + duration);
+  }
+  if (accent || step === 6 || (final && step === 13))
+    voice(tonic - 4, 2.6, 0.099, 0.41, "sine");
+  if (step % 2 === 0)
+    voice(
+      tonic + [0, 7, 0, 3, 0, 10, 7, 5][step / 2],
+      1.004,
+      0.046,
+      0.39,
+      "triangle",
+    );
+  if (step === 0 || step === 8)
+    voice(tonic + (step ? 15 : 19), 0.994, 0.035, 1.72, "sine");
+  if (clash.danger > 0.6 && step % 2)
+    voice(tonic + 31, 1.14, 0.029, 0.145, "triangle");
+  clash.next =
+    now +
+    (clash.focus ? 105 : 60) /
+      (2 *
+        ([92, 115, 104, 112, 94][mode] + (final ? 18 : 0) + clash.danger * 10));
+}

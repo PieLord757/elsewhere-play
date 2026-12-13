@@ -1,5 +1,17 @@
 # Elsewhere
 
+## Boss fights
+
+Choose **Boss fight** in [the launcher](https://sathwik.com/elsewhere-play/stories/) for immediate entry. Use the campaign journal for detailed controls. Hold Z or the focus button to slow the encounter for up to three seconds. Release it to recharge. Enable sound from the menu for music that responds to danger.
+
+* [Soulshift](https://sathwik.com/elsewhere-play/soulshift/?chapter=boss). Press F to face a beast. Approach with W. Strike with Space. Press C when the warning turns gold. Pick up the amber. Equip two relics. Dream hunt records and relics stay separate from the valley campaign.
+* [Afterlife](https://sathwik.com/elsewhere-play/afterlife/?chapter=boss). Track the serpent with F. Hold Shift and W to catch the ribbons. Press C when a bell turns white. Release Shift for the crown.
+* [Falling Up](https://sathwik.com/elsewhere-play/falling-up/?chapter=boss). Steer with WASD. Dash with Space. Approach the gold echo and match the beat.
+* [Worlds Within](https://sathwik.com/elsewhere-play/worlds-within/?chapter=boss). Face the seal with F. Sprint with Shift. Vault the clock hand with Q. Ring the bell with Space on white. Escort each child to safety.
+* [Eons](https://sathwik.com/elsewhere-play/eons/?chapter=boss). Start with Space. Use Q to change eras and A or D to move. Seal with Space when the rings meet. Press C to rewind.
+
+Run `node simulate.cjs --boss` for direct launch, save isolation and focus checks. Run `node simulate.cjs --routes` for the complete encounter tests. Use `CHAPTERS=boss node render.test.cjs` to test all five fight links locally.
+
 ## Campaigns
 
 [Choose a campaign](https://sathwik.com/elsewhere-play/stories/). Press J for the journal. Save a bookmark before a difficult decision. Loading one swaps it with your current save. Each campaign keeps four bookmarks, story scenes and an active time estimate in this browser. The original stories keep their own saves.

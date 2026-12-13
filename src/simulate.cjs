@@ -44,6 +44,7 @@ let source = [
   "saga",
   "kingdom",
   "fleet",
+  "crownbeast",
   "packs",
   "citysaga",
   "tides",
@@ -94,49 +95,52 @@ const result = require("esbuild").buildSync({
       read("simulation-helpers.js") +
       (endurance !== -1
         ? enduranceSuite()
-        : process.argv.includes("--night")
-          ? read("citysaga.test.js")
-          : process.argv.includes("--migration")
-            ? read("migration.test.js")
-            : process.argv.includes("--routes")
-              ? read("kingdom.test.js") +
-                read("fleet.test.js") +
-                read("migration.test.js") +
-                read("citysaga.test.js") +
-                read("tides.test.js")
-              : read("isles.test.js") +
-                read("progression.test.js") +
-                read("branches.test.js") +
-                read("skies.test.js") +
-                read("scenes.test.js") +
-                read("coast.test.js") +
-                read("encounters.test.js") +
-                read("living.test.js") +
-                read("undersea.test.js") +
-                read("discovery.test.js") +
-                read("graphics.test.js") +
-                read("feature.test.js") +
-                read("lineage.test.js") +
-                read("dilation.test.js") +
-                read("convoy.test.js") +
-                read("nested.test.js") +
-                read("seven.test.js") +
-                `for(let i=0;i<5;i++)if(records(i).length!==endings[i].length)throw Error("Missing ending "+i+JSON.stringify(records(i)));
+        : process.argv.includes("--boss")
+          ? read("clash.test.js")
+          : process.argv.includes("--night")
+            ? read("citysaga.test.js")
+            : process.argv.includes("--migration")
+              ? read("migration.test.js")
+              : process.argv.includes("--routes")
+                ? read("kingdom.test.js") +
+                  read("fleet.test.js") +
+                  read("migration.test.js") +
+                  read("citysaga.test.js") +
+                  read("tides.test.js")
+                : read("isles.test.js") +
+                  read("progression.test.js") +
+                  read("branches.test.js") +
+                  read("skies.test.js") +
+                  read("scenes.test.js") +
+                  read("coast.test.js") +
+                  read("encounters.test.js") +
+                  read("living.test.js") +
+                  read("undersea.test.js") +
+                  read("discovery.test.js") +
+                  read("graphics.test.js") +
+                  read("feature.test.js") +
+                  read("lineage.test.js") +
+                  read("dilation.test.js") +
+                  read("convoy.test.js") +
+                  read("nested.test.js") +
+                  read("seven.test.js") +
+                  `for(let i=0;i<5;i++)if(records(i).length!==endings[i].length)throw Error("Missing ending "+i+JSON.stringify(records(i)));
   console.log("24 endings saved across 5 chapters");` +
-                (process.argv.includes("--walk")
-                  ? read("traversal.test.js")
-                  : "") +
-                read("saga.test.js") +
-                read("kingdom.test.js") +
-                read("fleet.test.js") +
-                read("packs.test.js") +
-                read("migration.test.js") +
-                read("citysaga.test.js") +
-                read("tides.test.js") +
-                "\nsagaRequested=false;\nfeatureRequested=false;\n" +
-                (process.argv.includes("--full")
-                  ? read("stress.test.js")
-                  : read("expeditions.test.js"))),
+                  (process.argv.includes("--walk")
+                    ? read("traversal.test.js")
+                    : "") +
+                  read("saga.test.js") +
+                  read("clash.test.js") +
+                  read("kingdom.test.js") +
+                  read("fleet.test.js") +
+                  read("packs.test.js") +
+                  read("migration.test.js") +
+                  read("citysaga.test.js") +
+                  read("tides.test.js") +
+                  "\nsagaRequested=false;\nfeatureRequested=false;\n" +
+                  (process.argv.includes("--full")
+                    ? read("stress.test.js")
+                    : read("expeditions.test.js"))),
     resolveDir: process.cwd(),
   },
   bundle: true,

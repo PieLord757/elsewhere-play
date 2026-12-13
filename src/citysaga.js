@@ -605,7 +605,7 @@ function citySaga() {
     const { item, key } = job;
     const credits =
       1 + (s.rush ? 2 : 0) + (!s.bruises ? 1 : 0) + (!publicWorks ? 1 : 0);
-    s.coins += credits;
+    s.coins += credits + (s.wyrm.wins >= 3 ? 1 : 0);
     s.homes[key] = (publicWorks ? 1 : -1) * min(6, grades(key) + 1);
     const line = item[publicWorks ? 6 : 7];
     s.log.push([item[2], item[publicWorks ? 4 : 5], line]);
@@ -671,19 +671,21 @@ function citySaga() {
   const upgrades = kitNames.map((n, i) => tool(n, () => buy(i)));
   function jump() {
     if (film || transit || !world || toolReady > 0) return;
-    invulnerable = 1.4 + 0.24 * s.kits[2];
+    invulnerable = 1.4 + (s.wyrm.wins >= 2 ? 0.64 : 0) + 0.24 * s.kits[2];
     toolReady = 4;
     note(12);
   }
   const dodge = tool("Shelter", jump);
   extraKey = (k) => {
+    if (s.wyrm?.active) return encounter.key(k);
     if (k === "KeyF") aim();
     if (k === "KeyQ") jump();
     if (k === "KeyB") home();
   };
   $("#keys").textContent =
-    "WASD   Move    Space   Talk or enter the next globe    F   Face route    Q   Shelter or brake    Shift   Sprint    B   Return to Lio";
+    "Challenge controls    F faces target    Q vaults    Space rings the bell    B leaves    WASD   Move    Space   Talk or enter the next globe    F   Face route    Q   Shelter or brake    Shift   Sprint    B   Return to Lio";
   journal = () => {
+    if (s.wyrm?.active) return encounter.log();
     const data = [1, 2, 3, 4]
       .map(
         (w) =>
@@ -697,6 +699,7 @@ function citySaga() {
       )
       .join("");
     return (
+      encounter.log() +
       "<h3>" +
       arcs[Math.floor(phase() / 4)] +
       "</h3><p>" +
@@ -1199,7 +1202,10 @@ function citySaga() {
       }
       if (
         dist(stamp.position) <
-        1.18 + 0.19 * s.kits[0] + 0.055 * tier(previous, false)
+        1.18 +
+          (s.wyrm.wins >= 1 ? 0.31 : 0) +
+          0.19 * s.kits[0] +
+          0.055 * tier(previous, false)
       ) {
         s.marks++;
         save();
@@ -1207,7 +1213,13 @@ function citySaga() {
       }
     }
   }
+  const encounter = nightPostWyrm(s, rooms, settle);
   update = (dt) => {
+    if (s.wyrm.active) {
+      shield.visible = false;
+      return encounter.tick(dt);
+    }
+    encounter.challenge.hidden = !!world || !!s.taken || !!transit;
     clock += dt;
     invulnerable = max(0, invulnerable - dt);
     toolReady = max(0, toolReady - dt);
@@ -1334,4 +1346,775 @@ function citySaga() {
     );
     district(dt);
   };
+}
+
+// A second mechanism lives under the observatory floor. The post office
+// stays intact during the descent. Only the current watch is ever at risk.
+function nightPostWyrm(s, rooms, settle) {
+  const b = (s.wyrm ??= {
+    active: false,
+    wins: 0,
+    phase: 0,
+    deaths: 0,
+    perfect: 0,
+  });
+  const lore = [
+    [
+      "The Bell Eater",
+      "The clock swallowed Fen’s little brother. Pull the gold seals from its scales before the last chime.",
+      "Fen counts the bells again. This time a child answers. Your satchel catches seals from farther away.",
+    ],
+    [
+      "The Hollow Tide",
+      "The nursery clock was built to swallow floods. Someone has put a passenger train inside it. Jump the blue tide.",
+      "The passengers pour onto the platform. The engineer stitches a second sail into your kite. Shelter lasts longer.",
+    ],
+    [
+      "The First Postmaster",
+      "The last face in the gears is Lio’s. He paid for the road with all the days of his childhood. Give them back.",
+      "An old man lifts a small boy onto his shoulders. Together they sign the ledger. Each delivery now earns an extra coin.",
+    ],
+  ];
+  const brass = 0xca8038,
+    gold = 0xffdd91,
+    night = 0x17253b,
+    red = 0xfa3c28,
+    azure = 0x45ecff;
+  const name = () => lore[Math.min(2, b.wins)][0];
+  const log = () =>
+    "<h3>The Bell Eater</h3><p>" +
+    min(3, b.wins) +
+    " of 3 clocks restored. " +
+    b.deaths +
+    " broken watches. " +
+    b.perfect +
+    " flawless runs.</p>" +
+    (b.active
+      ? "<p>Shift sprints. Press F to face the next signal. Run through the seals. Jump red hands and blue waves with Q. Keep out of the dragon’s reach.</p><p>At the central bell, wait for the white flash. Press Space once. Lead each child through the gate. A broken watch sends you to the start of this phase. B returns to the post.</p>"
+      : "<p>Choose Challenge at Lio’s desk before taking a letter. Rescue the lost couriers for permanent delivery upgrades.</p>") +
+    lore
+      .slice(0, b.wins)
+      .map((row) => "<p>" + row[2] + "</p>")
+      .join("");
+  const challenge = tool("Challenge the Bell Eater", () => {
+    if (!film && !s.world && !s.taken && !b.active) begin(true);
+  });
+  const jump = tool("Vault", vault),
+    turn = tool("Face signal", face),
+    leave = tool("Leave clock", exit);
+  function show(fight) {
+    jump.hidden = leave.hidden = turn.hidden = !fight;
+    challenge.hidden = fight;
+    challenge.textContent =
+      b.wins >= 3 ? "Challenge the last watch again" : "Challenge " + name();
+  }
+  show(false);
+  let kit,
+    level,
+    phaseTime,
+    t = 0,
+    shield,
+    cool,
+    air,
+    health,
+    progress,
+    next,
+    carrying,
+    flash,
+    roar,
+    tempo,
+    ready,
+    dir = V(),
+    tail = [];
+  const pos = (a, r, h = 0) => V(sin(a) * r, h, -cos(a) * r);
+  const range = (v) => Math.hypot(p.x - v.x, p.z - v.z);
+  function geometry() {
+    const root = group(),
+      pillars = [],
+      windows = [],
+      ribs = [],
+      ticks = [];
+    mesh(root, rod, night, 0, -0.56, 0, 19.8, 1, 19.8);
+    for (let i = 0; i < 96; i++) {
+      const a = (tau * i) / 96,
+        major = i % 8 === 0;
+      function add(list, r, y, w, h, d, c) {
+        list.push([sin(a) * r, y, -cos(a) * r, w, h, d, c, 0, -a]);
+      }
+      add(
+        ticks,
+        16.5,
+        0.04,
+        major ? 0.37 : 0.11,
+        0.07,
+        major ? 3.1 : 0.92,
+        major ? gold : brass,
+      );
+      const height = 11 + 5 * cos(a * 7) + 4 * cos(a * 12);
+      add(pillars, 28, height * 0.5 - 6, 1.74, height + 13, 2, night);
+      for (let j = 1; j < height; j += 2)
+        add(windows, 26.94, j, 0.26, 0.94, 0.04, j % 3 ? gold : azure);
+      if (!major) continue;
+      add(pillars, 21, 6, 2, 14, 2, 0x5b3652);
+      for (let j of [1, 2, 10, 12, 13, 14])
+        add(ribs, 21, j, 2.4, 0.32, 2.4, brass);
+      add(windows, 19.96, 6, 0.4, 7, 0.1, gold);
+      const v = pos(a, 21, 16);
+      mesh(root, cone, brass, v.x, v.y, v.z, 2.1, 5, 2.1);
+    }
+    batch(root, cube, pillars, false);
+    batch(root, cube, windows, false, new T.MeshBasicMaterial());
+    batch(root, cube, ticks, false, new T.MeshBasicMaterial());
+    batch(root, cube, ribs, false);
+    for (const rad of [2.6, 4, 9.1, 14.9, 18.6, 19.1]) {
+      const r = ring(root, 0, 0.054, 0, rad, rad === 18.6 ? azure : brass);
+      r.rotation.x = PI / 2;
+    }
+    // Five concentric track wheels above the fighting floor are driven by
+    // a common shaft. Only the third face closes the outer escapement.
+    const crowns = seq(5, (j) => {
+      const wheel = group(root, 0, 12 + 1.67 * j, 0),
+        slats = [],
+        lamps = [];
+      for (let k = 0; k < 96; k++) {
+        const a = (k * tau) / 96;
+        const r = 21 - j * 1.54;
+        slats.push([
+          r * sin(a),
+          0,
+          r * cos(a),
+          r * 0.071,
+          0.58,
+          0.91,
+          k % 3 ? night : brass,
+          0,
+          a,
+        ]);
+        lamps.push([
+          (r - 0.5) * sin(a),
+          0,
+          (r - 0.5) * cos(a),
+          0.13,
+          0.51,
+          0.21,
+          j % 2 ? azure : gold,
+          0,
+          a,
+        ]);
+        if (k % 4 === 0)
+          slats.push([
+            (r - 0.42) * sin(a),
+            -0.22,
+            (r - 0.42) * cos(a),
+            0.48,
+            1.39,
+            1.28,
+            brass,
+            0,
+            a,
+          ]);
+      }
+      batch(wheel, cube, slats, false);
+      batch(wheel, cube, lamps, false, new T.MeshBasicMaterial());
+      return wheel;
+    });
+    const wyrm = group(root);
+    const gears = seq(17, (i) => {
+      const body = group(wyrm),
+        wheel = group(body),
+        teeth = [];
+      const r = 1.55 * (1 - i * 0.047);
+      mesh(body, round, 0x234966, 0, 0, 0, r, r, 0.95);
+      ring(wheel, 0, 0, 0, r, gold);
+      for (let n = 0; n < 14; n++) {
+        const a = (n * tau) / 14;
+        teeth.push([
+          cos(a) * r,
+          sin(a) * r,
+          0,
+          r * 0.39,
+          r * 0.23,
+          0.42,
+          brass,
+          0,
+          0,
+          a,
+        ]);
+      }
+      batch(wheel, cube, teeth, false);
+      mesh(
+        body,
+        cone,
+        brass,
+        0,
+        r * 1.13,
+        -0.28,
+        r * 0.32,
+        r,
+        0.27,
+        false,
+      ).rotation.x = -0.53;
+      for (const side of [-1, 1]) {
+        mesh(
+          body,
+          round,
+          i % 3 ? azure : gold,
+          side * r,
+          0.09,
+          0,
+          0.21,
+          0.25,
+          0.59,
+          true,
+        );
+        if (i % 2 === 0)
+          mesh(
+            body,
+            cone,
+            0xba354e,
+            side * r * 1.37,
+            0.12,
+            -0.33,
+            0.38,
+            1.3 * r,
+            0.27,
+          ).rotation.z = -side * 1.15;
+      }
+      return { body, wheel };
+    });
+    const skull = gears[0].body;
+    // The fringes open under load, then settle back against the spine.
+    const fans = seq(2, (k) => {
+      const d = k ? 1 : -1,
+        fan = group(gears[2].body, d, 0, 0),
+        plates = [],
+        filaments = [];
+      for (let j = 0; j < 13; j++) {
+        const a = 0.12 + (1.61 * j) / 12,
+          r = 3.35 + 1.2 * sin(j * 0.31);
+        plates.push([
+          d * r * 0.5 * cos(a),
+          0,
+          -r * 0.5 * sin(a),
+          r,
+          0.11,
+          0.4,
+          j % 3 ? 0x38556d : brass,
+          0,
+          d * a,
+        ]);
+        filaments.push([
+          d * r * cos(a),
+          0.06,
+          -r * sin(a),
+          0.56,
+          0.17,
+          0.22,
+          j % 2 ? gold : azure,
+          0,
+          d * a,
+        ]);
+      }
+      batch(fan, cube, plates, false);
+      batch(fan, cube, filaments, false, new T.MeshBasicMaterial());
+      return fan;
+    });
+    const motes = seq(34, (j) => [
+      0,
+      0,
+      0,
+      0.07,
+      0.26,
+      0.07,
+      j % 2 ? azure : gold,
+    ]);
+    const burst = batch(root, cube, motes, false, new T.MeshBasicMaterial());
+    burst.frustumCulled = false;
+    const halo = ring(root, 0, 0.24, 0, 1.47, azure);
+    halo.rotation.x = PI / 2;
+    const jaw = group(skull, 0, -0.64, 0.93);
+    mesh(skull, round, brass, 0, 0.25, 1.32, 1.29, 0.62, 1.57);
+    mesh(jaw, round, 0x873740, 0, 0, 0.53, 1.07, 0.32, 1.26);
+    const whiskers = [];
+    for (const side of [-1, 1]) {
+      mesh(skull, round, night, side * 0.96, 0.65, 0.94, 0.69, 0.65, 0.74);
+      mesh(skull, round, gold, side * 1.02, 0.69, 1.4, 0.52, 0.43, 0.37, true);
+      mesh(skull, round, 0x06081b, side * 1.04, 0.69, 1.74, 0.078, 0.34, 0.08);
+      mesh(
+        skull,
+        cone,
+        brass,
+        side * 1.08,
+        1.83,
+        -0.15,
+        0.45,
+        2.36,
+        0.45,
+      ).rotation.z = -side * 0.34;
+      for (let k = 0; k < 3; k++) {
+        mesh(
+          skull,
+          cone,
+          0xfff1b2,
+          side * 0.74,
+          -0.26,
+          1.5 + k * 0.38,
+          0.12,
+          0.58,
+          0.12,
+        ).rotation.x = PI;
+        mesh(
+          skull,
+          cone,
+          gold,
+          side * (1.11 + k * 0.14),
+          1.71 + k * 0.41,
+          -0.08,
+          0.16,
+          1.12,
+          0.13,
+        ).rotation.z = -side * 1.1;
+      }
+      const fin = group(skull, side * 0.62, 0.21, 2.36);
+      const curve = new T.CatmullRomCurve3(
+        [
+          [0, 0, 0],
+          [side * 1.4, -0.3, 0.58],
+          [side * 2.7, 0.33, 0.09],
+          [side * 3.3, 0.63, -0.95],
+          [side * 4.8, 0.24, -1.67],
+        ].map((v) => V(...v)),
+      );
+      mesh(
+        fin,
+        new T.TubeGeometry(curve, 24, 0.07, 5, false),
+        gold,
+        0,
+        0,
+        0,
+        1,
+        1,
+        1,
+        true,
+      );
+      whiskers.push(fin);
+    }
+    const hand = group(root),
+      wave = ring(root, 0, 0.37, 0, 1, azure);
+    wave.rotation.x = PI / 2;
+    const bars = [];
+    for (let j = 0; j < 3; j++) {
+      const beam = group(hand);
+      beam.rotation.y = (tau * j) / 3;
+      box(beam, red, 0, 0.28, 10, 0.44, 0.41, 16, true);
+      box(beam, brass, 0, 0.12, 10, 1, 0.1, 16);
+      for (let i = 0; i < 6; i++)
+        mesh(beam, cone, gold, 0, 0.67, 3 + i * 2.75, 0.26, 0.62, 0.26);
+      bars.push(beam);
+    }
+    const dial = group(root),
+      cage = group(root),
+      latch = gem(root, 0, 1, 0);
+    for (let j = 0; j < 8; j++) {
+      const a = (j * tau) / 8;
+      mesh(cage, rod, brass, sin(a), 1, cos(a), 0.061, 2, 0.061);
+    }
+    const child = ranger(true);
+    root.add(child);
+    child.scale.setScalar(0.68);
+    const player = ranger(false);
+    root.add(player);
+    const bell = mesh(dial, cone, brass, 0, 3.46, 0, 1.54, 2.06, 1.54);
+    mesh(dial, round, gold, 0, 2.56, 0, 0.32, 0.48, 0.32, true);
+    const timing = ring(dial, 0, 2.43, 0, 1.54, gold);
+    timing.rotation.x = PI / 2;
+    timing.material = timing.material.clone();
+    const pulse = ring(dial, 0, 0.11, 0, 2, azure);
+    pulse.rotation.x = PI / 2;
+    const port = group(root, 0, 0, 15.5);
+    ring(port, 0, 1.78, 0, 1.92, azure);
+    ring(port, 0, 1.78, 0, 2.15, gold);
+    return {
+      root,
+      gears,
+      crowns,
+      fans,
+      halo,
+      burst,
+      jaw,
+      whiskers,
+      hand,
+      wave,
+      bars,
+      child,
+      player,
+      dial,
+      cage,
+      latch,
+      bell,
+      timing,
+      pulse,
+      port,
+    };
+  }
+  function reset() {
+    phaseTime = progress = air = cool = 0;
+    shield = 2.6;
+    health = 5;
+    carrying = false;
+    ready = false;
+    p.set(0, 0, 12);
+    yaw = 0;
+    pitch = -0.21;
+    dir.set(0.12, 0, 0.96);
+    flash = 0;
+    tail = seq(17, (i) => pos(-i * 0.182, 8 + i * 0.35, 2));
+    next = b.phase === 1 ? V() : pos(0.65, 12);
+  }
+  function begin(intro) {
+    b.active = true;
+    level = min(2, b.wins);
+    kit ??= geometry();
+    kit.root.visible = true;
+    for (const room of rooms) room.visible = false;
+    for (const tag of tags) tag.enabled = false;
+    for (const el of $("#tools").children) el.hidden = true;
+    show(true);
+    reset();
+    save();
+    tick(0);
+    if (intro) shot(name(), lore[level][1], V(0, 2, -7), 6, 7);
+  }
+  function exit() {
+    if (film) return;
+    b.active = false;
+    kit.root.visible = false;
+    show(false);
+    settle();
+    veil = 1;
+  }
+  function face() {
+    if (!next || film) return;
+    yaw = Math.atan2(p.x - next.x, p.z - next.z);
+  }
+  function vault() {
+    if (film || cool > 0) return;
+    air = 0.83;
+    cool = 1.83;
+    note(18);
+  }
+  function ringBell() {
+    if (film) return;
+    if (b.phase !== 1 || range(V()) > 2.65) return face();
+    if (!ready) {
+      tell("Wait for the white flash.");
+      return;
+    }
+    flash = 0.67;
+    ready = false;
+    b.chime = Math.floor(phaseTime / tempo);
+    progress++;
+    note(18 + progress);
+  }
+  function struck() {
+    if (shield > 0 || air > 0) return;
+    health--;
+    shield = 2.1;
+    b.hit = true;
+    tell("Cracked! Press Q to vault the next sweep.");
+    note(1);
+    if (!health) {
+      b.deaths++;
+      reset();
+      save();
+      shot(
+        "A second hand",
+        "Time folds back to your last checkpoint. Sprint with Shift. Vault hazards with Q.",
+        V(0, 2, 0),
+        4,
+        3,
+      );
+    }
+  }
+  function advance() {
+    b.phase++;
+    b.chime = -1;
+    if (b.phase === 3) {
+      b.phase = 0;
+      if (!b.hit) b.perfect++;
+      b.hit = false;
+      if (b.wins < 3) {
+        s.coins += 4 + b.wins * 3;
+        b.wins++;
+      }
+      exit();
+      shot(nameFor(level), lore[level][2], V(0, 2, 1.6), 8, 3);
+    } else {
+      save();
+      reset();
+      shot(
+        b.phase === 1 ? "The brass tongue" : "The letters open",
+        b.phase === 1
+          ? "Stand under the bell. Press Space each time it shines white."
+          : "The children are free. Reach each child and escort them to the blue gate.",
+        V(0, 2, 0),
+        5,
+        4,
+      );
+    }
+  }
+  function nameFor(i) {
+    return [
+      "The boy who counted",
+      "The last platform",
+      "The postmaster’s birthday",
+    ][i];
+  }
+  function tick(dt) {
+    t += dt;
+    phaseTime += dt;
+    shield = max(0, shield - dt);
+    air = max(0, air - dt);
+    cool = max(0, cool - dt);
+    const {
+      gears,
+      jaw,
+      whiskers,
+      hand,
+      wave,
+      bars,
+      child,
+      player,
+      dial,
+      cage,
+      latch,
+      bell,
+      timing,
+      pulse,
+      port,
+    } = kit;
+    const chase = b.phase === 0,
+      chime = b.phase === 1,
+      rescue = b.phase === 2;
+    const count = (chase ? 3 : chime ? 2 : 1) + level;
+    const speed = keys.ShiftLeft || keys.ShiftRight ? 9.3 : 5.8;
+    const input = inputs();
+    p.addScaledVector(input, dt * speed);
+    const radius = Math.hypot(p.x, p.z);
+    if (radius > 17.65) {
+      p.x *= 17.65 / radius;
+      p.z *= 17.65 / radius;
+    }
+    p.y = 0.03 + (air > 0 ? 2.1 * sin((PI * air) / 0.83) : 0);
+    player.position.copy(p);
+    player.tick(t, input.lengthSq() > 0.02);
+    if (input.lengthSq() > 0.02)
+      player.rotation.y = Math.atan2(-input.x, -input.z);
+    player.visible = shield <= 0 || shield > 1.4 || sin(t * 24) > -0.45;
+    kit.halo.visible = air > 0 || shield > 0;
+    kit.halo.position.copy(p);
+    kit.halo.position.y += 0.24;
+    kit.crowns.forEach((wheel, k) => {
+      wheel.visible = k < 3 + level;
+      wheel.rotation.y = t * (k % 2 ? -1 : 1) * (0.068 + k * 0.016);
+    });
+    kit.fans.forEach((fan, k) => {
+      fan.scale.setScalar(1 + level * 0.24);
+      fan.rotation.z = (k ? 1 : -1) * (0.37 + 0.41 * sin(t * 2));
+    });
+    flash = max(0, flash - dt);
+    kit.burst.visible = flash > 0;
+    if (flash) {
+      const points = kit.burst.instanceMatrix.array;
+      for (let i = 0; i < kit.burst.count; i++) {
+        const d = (0.72 - flash) * (3 + (i % 5));
+        points[16 * i + 12] = p.x + cos(i * 2.4) * d;
+        points[16 * i + 13] =
+          p.y + 1 + sin((PI * flash) / 0.72) * (1.8 + (i % 3));
+        points[16 * i + 14] = p.z + sin(i * 2.4) * d;
+      }
+      kit.burst.instanceMatrix.needsUpdate = true;
+    }
+    const head = tail[0];
+    // The head predicts a short sprint, but its acceleration is limited.
+    // Reconstruct the rest of the spine with fixed length constraints.
+    const target = chime
+      ? pos(t * 0.51, 8.7)
+      : p.clone().addScaledVector(input, 1.35 + level * 0.46);
+    target.y = 2;
+    const seek = target.sub(head);
+    if (seek.lengthSq() > 1e-6) dir.lerp(seek.normalize(), 1 - exp(-dt * 2.46));
+    head.addScaledVector(dir, dt * (chime ? 6 : 4.21 + level * 1.04));
+    head.y = 2;
+    for (let i = 0; i < tail.length; i++) {
+      const segment = tail[i],
+        model = gears[i];
+      if (i) {
+        let link = segment.clone().sub(tail[i - 1]);
+        if (link.lengthSq() < 0.001) link.set(0, 0, -1);
+        segment
+          .copy(tail[i - 1])
+          .addScaledVector(link.normalize(), 1.9 - i * 0.05);
+      }
+      model.body.position.copy(segment);
+      model.body.position.y +=
+        sin(t * 2.15 - i * 0.48) * (0.53 + 0.11 * i) +
+        i * 0.31 +
+        (chime ? 3 : 0);
+      const normal = i ? tail[i - 1].clone().sub(segment) : dir;
+      model.body.rotation.y = Math.atan2(normal.x, normal.z);
+      model.body.rotation.z = 0.27 * sin(t * 2 - i * 0.32);
+      model.wheel.rotation.z = t * (i % 2 ? -0.81 : 0.81);
+    }
+    roar = range(head);
+    jaw.rotation.x = 0.21 + 0.26 * sin(4 * t) + max(0, 1 - roar / 7) * 0.75;
+    whiskers.forEach(
+      (w, i) => (w.rotation.z = (i ? 1 : -1) * 0.29 * sin(4 * t)),
+    );
+    const theta = (level === 1 ? -1 : 1) * phaseTime * (0.43 + 0.13 * level);
+    hand.rotation.y = theta;
+    for (let i = 0; i < 3; i++) {
+      bars[i].visible = i <= level;
+      const a = theta + (i * tau) / 3;
+      if (
+        bars[i].visible &&
+        radius > 2.8 &&
+        p.x * sin(a) + p.z * cos(a) > 2 &&
+        abs(p.x * cos(a) - p.z * sin(a)) < 0.51
+      )
+        struck();
+    }
+    const tidalRadius = (phaseTime * (level + 3)) % 21;
+    wave.visible = level > 0;
+    wave.scale.setScalar(max(0.1, tidalRadius));
+    if (wave.visible && abs(radius - tidalRadius) < 0.52 && radius > 2.8)
+      struck();
+    if (!chime && roar < 2.39) struck();
+    if (film) return;
+    port.visible = rescue;
+    child.visible = rescue;
+    dial.visible = chime;
+    cage.visible = rescue && !carrying;
+    latch.visible = chase;
+    let prompt,
+      button = "Face target";
+    if (chase) {
+      const a =
+        0.76 + progress * 2.31 + sin(phaseTime * 0.96) * (0.19 + level * 0.066);
+      next = pos(a, progress % 2 ? 13.4 : 10.4);
+      latch.position.copy(next);
+      latch.position.y = 1.6 + 0.21 * sin(5 * t);
+      latch.rotation.y = t * 2;
+      if (range(next) < 1.92) {
+        progress++;
+        flash = 0.68;
+        note(16 + progress);
+        shield = max(shield, 1.32);
+      }
+      prompt = "Catch the gold seals. Shift sprints. Q vaults the red hand.";
+    } else if (chime) {
+      next = V();
+      tempo = 2.22 - 0.19 * level;
+      const beat = phaseTime / tempo,
+        beatIndex = Math.floor(beat),
+        cycle = beat - beatIndex;
+      const windowOpen = cycle > 0.56 && cycle < 0.87 - 0.035 * level;
+      ready = windowOpen && b.chime !== beatIndex;
+      pulse.scale.setScalar(0.35 + (1 - cycle) * 2.8);
+      timing.material.color.set(ready ? 0xffffff : brass);
+      timing.scale.setScalar(ready ? 1.2 : 0.79);
+      bell.rotation.z = 0.36 * sin(tau * beat);
+      if (radius <= 2.65) {
+        button = ready ? "Ring now" : "Wait for white";
+        prompt = "Press Space once at the white flash.";
+        if (cycle > 0.94 && b.chime !== beatIndex) struck();
+      } else prompt = "Reach the brass bell in the centre.";
+    } else {
+      if (!carrying) {
+        next = pos(2.35 + progress * 1.97 + level * 0.32, 12.7);
+        child.position.copy(next);
+        cage.position.copy(next);
+        child.wave(t, true);
+        if (range(next) < 2.1) {
+          carrying = true;
+          note(18);
+          shield = max(shield, 1.5);
+        }
+      } else {
+        next = port.position;
+        child.position.lerp(p, 1 - exp(-dt * 4.4));
+        child.position.y = 0.03;
+        child.rotation.y = player.rotation.y;
+        child.tick(t, true);
+        if (range(next) < 1.95 && child.position.distanceTo(next) < 3) {
+          carrying = false;
+          progress++;
+          note(25);
+          shield = max(shield, 1.7);
+        }
+      }
+      prompt = carrying
+        ? "Stay by the blue gate until the child passes."
+        : "Reach the child inside the brass cage.";
+    }
+    const forward = V(-sin(yaw), 0, -cos(yaw));
+    cam.position.copy(p).addScaledVector(forward, -6.9);
+    const eyeRadius = Math.hypot(cam.position.x, cam.position.z);
+    if (eyeRadius > 19.2) {
+      cam.position.x *= 19.2 / eyeRadius;
+      cam.position.z *= 19.2 / eyeRadius;
+    }
+    cam.position.y = 4.8 + 0.38 * p.y;
+    // Leave a clear sightline when the serpent passes behind the courier.
+    const view = new T.Line3(cam.position,p.clone().add(V(0,1.1,0)));
+    const nearest = V();
+    for (const { body } of gears) {
+      view.closestPointToPoint(body.position,true,nearest);
+      const behind = (body.position.x-p.x)*forward.x + (body.position.z-p.z)*forward.z < -0.5;
+      body.visible = !(behind && body.position.distanceToSquared(nearest)<15);
+    }
+    cam.lookAt(
+      p
+        .clone()
+        .addScaledVector(forward, 2.43)
+        .setY(1.56 + clamp(pitch, -0.5, 0.5) * 3 + 0.48 * p.y),
+    );
+    const light = level === 2 ? 0x572039 : level === 1 ? 0x154978 : 0x382e66;
+    sky.material.uniforms.high.value.set(light);
+    sky.material.uniforms.low.value.set(0xf2a55b);
+    sky.material.uniforms.night.value = 0.72;
+    scene.fog.color.set(light);
+    if (progress >= count) {
+      advance();
+      return;
+    }
+    $("#chapter").textContent = name();
+    goal(prompt);
+    info(
+      headingTo(next) +
+        "    " +
+        progress +
+        " of " +
+        count +
+        "    " +
+        health +
+        " hearts",
+    );
+    meter(cool ? "Vault in " + Math.ceil(cool) : "Vault ready");
+    action(button, chime ? ringBell : face);
+    if (typeof bossPulse === "function")
+      bossPulse(
+        name(),
+        clamp(1 - (b.phase + progress / count) / 3),
+        clamp(max(1 - roar / 10, 1 - health / 5)),
+      );
+  }
+  function key(k) {
+    if (k === "KeyF") face();
+    if (k === "KeyQ") vault();
+    if (k === "KeyB") exit();
+  }
+  if (b.active) begin(false);
+  else if (typeof directBoss !== "undefined" && directBoss) begin(true);
+  return { challenge, key, tick, log };
 }

@@ -98,3 +98,97 @@
     "River Crown passed all eight provinces, three courier seals, 32 shipments, treaty split, save and second dynasty",
   );
 }
+
+{
+  startSaga(0, true);
+  const mother = () => book.kingdom.serpent;
+  const press = (label) => {
+    const t = tools().find((t) => !t.hidden && t.textContent.startsWith(label));
+    if (!t) throw Error("Missing action " + label);
+    t.onclick();
+    tick();
+  };
+  const checkMother = (value, reason) => {
+    if (!value)
+      throw Error(
+        reason +
+          " " +
+          btn.textContent +
+          " " +
+          $("#mission").textContent +
+          " " +
+          $("#status").textContent,
+      );
+  };
+  press("Confront");
+  checkMother(mother().active, "No river dragon");
+  press("Difficulty");
+  press("Difficulty");
+  act();
+  tick(2.5);
+  const before = clash.danger;
+  extraKey("KeyC");
+  tick();
+  checkMother(clash.danger < before, "Failed rewind");
+  tick(15);
+  checkMother(btn.textContent === "Retry chapter", "Missed levee");
+  const route = (hard) => {
+    for (let stage = 0; stage < 3; stage++) {
+      if (stage === 1) startSaga(0, false);
+      checkMother((mother().stage || 0) === stage, "Stage lost on reload");
+      act();
+      tick();
+      for (let wave = 0; wave < 3 + stage + (hard ? 2 : 0); wave++) {
+        for (
+          let step = 0;
+          step < 120 && btn.textContent !== "Seal now";
+          step++
+        ) {
+          const hint = $("#mission").textContent,
+            status = $("#status").textContent;
+          if (hint.includes("Q to")) {
+            const desired = [
+              "Dune sea",
+              "Sun dynasty",
+              "Wildwood",
+              "Inland sea",
+            ].findIndex((a) => hint.includes(a));
+            if (Math.round(+slider.value / 333) !== desired) extraKey("KeyQ");
+            const lanes = ["Left", "Center", "Right"];
+            const x = lanes.findIndex((a) => hint.includes(a));
+            const y = lanes.findIndex((a) => status.startsWith(a));
+            if (x >= 0 && x !== y) extraKey(x > y ? "KeyD" : "KeyA");
+          }
+          tick(0.04);
+        }
+        checkMother(btn.textContent === "Seal now", "Missed crossing");
+        act();
+        tick();
+      }
+    }
+    checkMother(mother().stage === 3, "Final offer missing");
+  };
+  route(true);
+  press("Protect the boats");
+  press("Replay dragon");
+  press("Difficulty");
+  route(false);
+  act();
+  tick();
+  press("Return to charter");
+  startSaga(0, false);
+  checkMother(
+    !mother().active &&
+      mother().wins === 2 &&
+      mother().gifts.includes("Rain") &&
+      mother().gifts.includes("Scales"),
+    "Gifts lost",
+  );
+  bossRequested = true;
+  startSaga(0, true);
+  checkMother(mother()?.active && clash.live, "Direct river dragon route");
+  press("Return to charter");
+  console.log(
+    "The drowned mother passed three phases, retry, rewind, two difficulties, replay and both civic gifts",
+  );
+}

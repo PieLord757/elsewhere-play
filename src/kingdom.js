@@ -108,6 +108,18 @@ function kingdom(ground, lake, city, grove, ages) {
     history: [],
     best: 0,
   });
+  function awaken() {
+    s.serpent ??= { wins: 0, gifts: [], best: 0, level: 0 };
+    s.serpent.active = true;
+    save();
+  }
+  if (directBoss) awaken();
+  if (s.serpent?.active) return riverSerpent(s, lake, city, grove, ages);
+  tool("Confront the river dragon", () => {
+    if (film) return;
+    awaken();
+    start(0);
+  });
   const id = s.province,
     realm = crownProvinces[id],
     root = id + s.year * 8;
@@ -160,14 +172,26 @@ function kingdom(ground, lake, city, grove, ages) {
   const scarcity = (realm[3] + s.year) % 4;
   const rivals = () => s.votes.filter((x) => x === 2).length;
   const foodAid = () => Math.floor(s.votes.filter((x) => x === 1).length / 2);
-  const current = () => max(0, 3 - Math.floor(rivals() / 2) + min(3, b.loss));
+  const current = () =>
+    max(
+      0,
+      3 -
+        Math.floor(rivals() / 2) +
+        min(3, b.loss) -
+        (s.serpent?.gifts.includes("Scales") ? 2 : 0),
+    );
   const imports = () =>
     [
       foodAid(),
       Math.floor(rivals() / 2),
       foodAid(),
       Math.floor(rivals() / 2),
-    ].map((v, k) => v + (k === scarcity && b.caches.length === 3 ? 2 : 0));
+    ].map(
+      (v, k) =>
+        v +
+        (k === scarcity && b.caches.length === 3 ? 2 : 0) +
+        (s.serpent?.gifts.includes("Rain") && k === 2 ? 1 : 0),
+    );
   const climateNames = ["Blight", "Broken chain", "Dry wells", "Closed port"];
   const coord = seq(12, (i) => {
     const z = 27 - Math.floor(i / 2) * 10 + random(2) - 1;
@@ -803,6 +827,14 @@ function kingdom(ground, lake, city, grove, ages) {
     return report;
   }
   journal = () =>
+    "<h3>The drowned mother</h3><p>Confront the river dragon to protect Hearth. Earn rain to supply one water in every province or scales to resist whirlpools.</p>" +
+    (s.serpent?.wins
+      ? "<p>Defenses won    " +
+        s.serpent.wins +
+        "    Gifts    " +
+        s.serpent.gifts.join(", ") +
+        "</p>"
+      : "") +
     "<h3>" +
     familyName +
     " dynasty    " +
@@ -1043,6 +1075,649 @@ function kingdom(ground, lake, city, grove, ages) {
             ages[era] +
             "    " +
             (nearText() || places[target]),
+    );
+  };
+}
+
+// A separate camera keeps all three defenses readable while the player
+// changes the actual valley era. Run progress belongs to this dynasty.
+function riverSerpent(kingdomState, lake, city, grove, ages) {
+  const data = kingdomState.serpent;
+  const chapters = [
+    [
+      "The bronze alarm",
+      "The river rose up with a face. Sia rings the warning bell. Protect the gates by returning each surge to its own century.",
+    ],
+    [
+      "Lanterns in the surf",
+      "Those are eggs among the waves. The flood has taken her nest. Steer the rescue lantern to catch them.",
+    ],
+    [
+      "Two rivers",
+      "The river splits. The first vision lies. Wait for the current to turn, then seal the true crossing.",
+    ],
+    [
+      "What the river wants",
+      "The eggs are safe. The mother offers the city a season of rain or a cloak of scales for every pilot.",
+    ],
+  ];
+  const levels = ["Story", "Tempest", "Maelstrom"],
+    lanes = ["Left", "Center", "Right"];
+  const colors = [0xffbe56, 0xff7458, 0x98ff89, 0x46eaff];
+  const gold = 0xf8c961,
+    marine = 0x0e3957,
+    ink = 0x091a33,
+    teal = 0x168483,
+    frost = 0xa8ffee;
+  const base = group();
+  const head = group(base);
+  const mouth = group(head, 0, -1.04, 1);
+  const sphere = new T.SphereGeometry(1, 22, 14);
+  function oval(parent, c, x, y, z, w, h, d, glow = false) {
+    return mesh(parent, sphere, c, x, y, z, w, h, d, glow);
+  }
+  oval(head, marine, 0, 0.05, 0, 3.12, 2.64, 3.27);
+  oval(head, teal, 0, -0.12, 2.46, 2.15, 1.44, 2.77);
+  oval(head, ink, 0, -1.02, 2.26, 1.98, 0.4, 2.77);
+  oval(mouth, marine, 0, -0.58, 1.44, 2.12, 0.71, 2.7);
+  oval(mouth, 0xff6471, 0, -0.06, 1.63, 1.86, 0.24, 2.48, true);
+  const throat = oval(head, frost, 0, -1.2, 3.3, 1.11, 0.8, 0.74, true);
+  const whiskers = [];
+  for (const side of [-1, 1]) {
+    oval(head, ink, side * 2.16, 0.57, 1.86, 0.93, 0.79, 0.87);
+    oval(head, gold, side * 2.25, 0.54, 2.16, 0.86, 0.65, 0.79, true);
+    oval(head, ink, side * 2.4, 0.54, 2.87, 0.16, 0.57, 0.14);
+    oval(head, teal, side * 2.13, 1.34, 1.75, 1.64, 0.48, 0.79).rotation.z =
+      side * 0.34;
+    oval(head, ink, side * 0.94, 0.4, 4.57, 0.41, 0.25, 0.34);
+    for (let j = 0; j < 6; j++) {
+      const x = side * (1.81 - j * 0.26),
+        z = 3.27 + 1.38 * sin(j * 0.29);
+      mesh(
+        head,
+        cone,
+        0xffe4b6,
+        x,
+        -1.13,
+        z,
+        0.22,
+        j === 0 ? 1.42 : 0.77,
+        0.22,
+      ).rotation.x = PI;
+      mesh(mouth, cone, 0xe1f9d4, x, -0.03, z - 1, 0.13, 0.62, 0.13);
+    }
+    const horn = group(head, side * 1.61, 1.61, -0.92);
+    horn.rotation.z = -side * 0.53;
+    horn.rotation.x = -0.58;
+    mesh(horn, cone, gold, 0, 2.35, 0, 0.82, 6, 0.82);
+    for (let j = 0; j < 4; j++) {
+      mesh(
+        horn,
+        cone,
+        gold,
+        side * 0.74,
+        j + 0.97,
+        0,
+        0.38,
+        2.35,
+        0.37,
+      ).rotation.z = -side * 0.75;
+      mesh(
+        horn,
+        rod,
+        marine,
+        0,
+        j + 0.3,
+        0,
+        0.74 - j * 0.119,
+        0.13,
+        0.74 - j * 0.119,
+      );
+    }
+    for (let j = 0; j < 7; j++) {
+      const fin = mesh(
+        head,
+        cone,
+        j % 2 ? teal : gold,
+        side * 3.25,
+        1.45 - j * 0.54,
+        -1.1,
+        0.85,
+        4.3,
+        0.35,
+      );
+      fin.rotation.set(-0.65, 0, side * (-0.7 - j * 0.23));
+    }
+    let stalk = group(head, side * 1.38, -0.26, 4.1);
+    const links = [];
+    for (let j = 0; j < 13; j++) {
+      const r = 0.131 - j * 0.008;
+      mesh(stalk, rod, frost, side * 0.49, 0, 0, r, 0.99, r, true).rotation.z =
+        PI / 2;
+      links.push(stalk);
+      stalk = group(stalk, side * 0.96, 0, 0);
+    }
+    whiskers.push(links);
+  }
+  const scaleGem = gem(head, 0, 1.82, 2.4, frost);
+  const bodySphere = new T.SphereGeometry(
+    1,
+    isSoftware ? 8 : 14,
+    isSoftware ? 6 : 10,
+  );
+  const spine = seq(38, (i) => {
+    const section = group(base);
+    const ratio = 1 - 0.77 * (i / 38) ** 2;
+    section.scale.setScalar(ratio);
+    mesh(section, bodySphere, i % 2 ? marine : teal, 0, 0, 0, 2.32, 2.38, 3.15);
+    mesh(section, bodySphere, 0xc6ad79, 0, -1.29, 0, 1.9, 1.23, 2.68);
+    mesh(
+      section,
+      cone,
+      i % 3 ? gold : frost,
+      0,
+      2.38,
+      -0.25,
+      0.75,
+      2.55,
+      0.63,
+      i % 3 === 0,
+    ).rotation.x = -0.7;
+    for (const side of [-1, 1]) {
+      mesh(
+        section,
+        cone,
+        teal,
+        side * 2.2,
+        0.49,
+        -0.85,
+        0.4,
+        2.2,
+        0.67,
+      ).rotation.z = -side * 1.26;
+      mesh(
+        section,
+        round,
+        frost,
+        side * 2.22,
+        0.25,
+        0.74,
+        0.16,
+        0.21,
+        0.47,
+        true,
+      );
+    }
+    return section;
+  });
+  const fringe = group(spine.at(-1));
+  for (let j = -4; j <= 4; j++) {
+    const fin = mesh(
+      fringe,
+      cone,
+      j % 2 ? gold : teal,
+      j * 1.13,
+      0.32,
+      -6,
+      1.55,
+      15,
+      1.1,
+    );
+    fin.rotation.set(-PI * 0.5, 0, j * 0.21);
+  }
+  const halo = group(base);
+  for (let j = 0; j < 3; j++) {
+    const arc = ring(halo, 0, 0, 0, 6 + j * 0.64, j === 1 ? gold : frost);
+    arc.rotation.x = j * 0.23;
+  }
+  const runes = [];
+  for (let i = 0; i < 48; i++) {
+    const a = (i * tau) / 48;
+    runes.push([
+      6.4 * sin(a),
+      6.4 * cos(a),
+      0,
+      0.19,
+      i % 3 ? 0.55 : 1.51,
+      0.24,
+      gold,
+      0,
+      0,
+      -a,
+    ]);
+  }
+  batch(halo, cube, runes, false, new T.MeshBasicMaterial());
+  const beacon = group(base, 0, 10, 14);
+  const pilot = ranger(true);
+  beacon.add(pilot);
+  pilot.rotation.y = PI;
+  pilot.scale.setScalar(1.15);
+  mesh(beacon, rod, marine, 0, -0.31, 0, 1.78, 0.53, 1.78);
+  const shield = ring(beacon, 0, 1.65, 0, 2.31, frost);
+  const pulse = ring(base, 0, 0, 0, 2.1, gold);
+  const pads = seq(3, (i) => {
+    const dock = group(base, (i - 1) * 7, 9.5, 14);
+    mesh(dock, rod, ink, 0, -5, 0, 2.71, 10, 2.71);
+    for (let j = 0; j < 4; j++)
+      mesh(dock, rod, gold, 0, -j * 0.59, 0, 2.82, 0.17, 2.82);
+    const light = ring(dock, 0, 0.45, 0, 2.7, gold);
+    light.rotation.x = PI / 2;
+    return light;
+  });
+  const charge = group(base);
+  const shell = oval(charge, 0xffebaf, 0, 0, 0, 0.98, 1.39, 0.96, true);
+  const fracture = group(base);
+  for (let j = 0; j < 6; j++) {
+    const angle = (tau * j) / 6;
+    mesh(
+      fracture,
+      cone,
+      0xff6b59,
+      2.4 * sin(angle),
+      2.4 * cos(angle),
+      0,
+      0.25,
+      0.97,
+      0.28,
+      true,
+    ).rotation.z = -angle;
+  }
+  const sparks = seq(4, (i) => {
+    const spark = gem(charge, 0, 0, 0, colors[i]);
+    spark.scale.setScalar(1.55);
+    return spark;
+  });
+  const eggs = seq(3, (i) =>
+    oval(base, 0xeaffff, (i - 1) * 2.48, 13, 5, 0.64, 0.91, 0.68, true),
+  );
+  const wake = seq(5, (i) => {
+    const a = ring(base, 0, 0, 0, 3 + i, 0x8df7fb);
+    a.rotation.x = PI / 2;
+    return a;
+  });
+  const glints = seq(32, (i) =>
+    mesh(base, ball, frost, 0, 0, 0, 0.09, 0.22, 0.09, true),
+  );
+  // Use the articulated nodes as a skeleton, drawing all horns, scales,
+  // eyes, wearer and whiskers in shared batches regardless of pose.
+  const buckets = new Map();
+  for (const parent of [head, ...spine, pilot]) {
+    parent.traverse((part) => {
+      if (!part.isMesh || part.isInstancedMesh) return;
+      const key = part.geometry.uuid + part.material.type;
+      if (!buckets.has(key)) buckets.set(key, []);
+      buckets.get(key).push(part);
+      part.visible = false;
+    });
+  }
+  const assemblies = [...buckets.values()].map((parts) => {
+    const first = parts[0],
+      geo = first.geometry,
+      mat = first.material.clone();
+    mat.color.set(0xffffff);
+    const instances = new T.InstancedMesh(geo, mat, parts.length);
+    instances.frustumCulled = false;
+    instances.instanceMatrix.setUsage(T.DynamicDrawUsage);
+    parts.forEach((part, i) => instances.setColorAt(i, part.material.color));
+    if (geo === cone) finishSurface(instances, "bronze");
+    if (geo === rod) finishSurface(instances, "wood");
+    scene.add(instances);
+    return { parts, instances };
+  });
+  function updateScales() {
+    base.updateMatrixWorld(true);
+    for (const { parts, instances } of assemblies) {
+      parts.forEach((part, i) => instances.setMatrixAt(i, part.matrixWorld));
+      instances.instanceMatrix.needsUpdate = true;
+    }
+  }
+  const light = new T.PointLight(0x56f0ff, 100, 32);
+  head.add(light);
+  light.position.set(0, 0, 5);
+  let age = 1,
+    clock = 0,
+    previous = elapsed,
+    flash = 0,
+    scare = 0,
+    progress = 0;
+  let wave = 0,
+    strength = 0,
+    reversals = 0,
+    aim = 1,
+    running = false,
+    loss = false,
+    ended = false;
+  let lane = 1,
+    need = 0;
+  let stage = data.stage || 0;
+  const count = () => [3, 4, 5][stage] + data.level;
+  const hearts = () => [5, 4, 3][data.level];
+  const windowOpen = () =>
+    progress >= [0.6, 0.72, 0.8][data.level] && progress <= 1;
+  function draw() {
+    const seed = wave + (data.wins * 3 + kingdomState.province);
+    need = (seed * 3 + stage + data.level + 1) % 4;
+    lane = stage === 0 ? 1 : (seed * 2 + stage) % 3;
+    if (stage === 2 && progress < 0.47) {
+      lane = (lane + 1) % 3;
+      need = (need + 2) % 4;
+    }
+  }
+  function tellStage() {
+    shot(chapters[stage][0], chapters[stage][1], V(0, 15, -1), 6, 4);
+  }
+  function prepare() {
+    wave = 0;
+    progress = 0;
+    aim = 1;
+    draw();
+    strength = hearts();
+    reversals = 3 - data.level;
+    running = false;
+    loss = false;
+  }
+  prepare();
+  function leave() {
+    data.active = false;
+    save();
+    start(0);
+  }
+  function finish(name) {
+    if (stage !== 3 || ended) return;
+    if (!data.gifts.includes(name)) data.gifts.push(name);
+    data.wins++;
+    data.best = max(data.best, data.level + 1);
+    data.stage = 0;
+    save();
+    ended = true;
+    shot(
+      "A new channel",
+      name === "Rain"
+        ? "She lifts her head. A storm crosses the dry hills. Your cisterns will receive an extra unit of water in every province."
+        : "A line of blue scales appears on each hull. Crossing a current now costs less strength.",
+      head.position.clone(),
+      7,
+    );
+  }
+  const aligned = () =>
+    aim === lane &&
+    age === need &&
+    abs(beacon.position.x - (lane - 1) * 7) < 0.8;
+  function resolve(success) {
+    if (success) {
+      if (progress >= 0.85 && progress <= 0.94 && strength < hearts()) {
+        strength++;
+        tell("Perfect seal. A damaged gate rises.");
+      }
+      flash = 1;
+      note(24);
+      wave++;
+      if (wave >= count()) {
+        stage++;
+        data.stage = stage;
+        save();
+        prepare();
+        tellStage();
+        return;
+      }
+    } else {
+      strength--;
+      scare = 1;
+      note(-7);
+      if (!strength) {
+        loss = true;
+        running = false;
+        tell("Hearth fell. Retry this chapter to restore the city.");
+        return;
+      }
+    }
+    progress = 0;
+    draw();
+  }
+  function use() {
+    if (film) return;
+    if (ended) return leave();
+    if (stage === 3) return finish("Rain");
+    if (!running) {
+      prepare();
+      running = true;
+      return;
+    }
+    if (stage === 2 && progress < 0.47)
+      return tell("Let the first vision pass.");
+    if (!windowOpen()) return tell("Wait for the two rings to meet.");
+    if (!aligned())
+      return tell("Line up with the marked gate and match the era.");
+    resolve(true);
+  }
+  function cycle() {
+    if (stage < 3)
+      slider.value = 333 * ((Math.round(+slider.value / 333) + 1) % 4);
+  }
+  function move(n) {
+    if (stage > 0 && stage < 3) aim = clamp(aim + n, 0, 2);
+  }
+  function rewind() {
+    if (!running || reversals <= 0) return;
+    progress = max(stage === 2 && progress >= 0.47 ? 0.48 : 0, progress - 0.4);
+    reversals--;
+    draw();
+    note(7);
+  }
+  const left = tool("Left", () => move(-1)),
+    right = tool("Right", () => move(1)),
+    shift = tool("Next era", cycle),
+    again = tool("Rewind", rewind);
+  const level = tool("", () => {
+    if (running || stage === 3) return;
+    data.level = (data.level + 1) % 3;
+    save();
+    prepare();
+  });
+  const scales = tool("Protect the boats", () => finish("Scales"));
+  const retry = tool("Replay dragon", () => {
+    stage = data.stage = 0;
+    ended = false;
+    save();
+    prepare();
+  });
+  tool("Return to charter", leave);
+  extraKey = (k) => {
+    if (k === "KeyQ") cycle();
+    if (k === "KeyC") rewind();
+    if (k === "KeyA" || k === "ArrowLeft") move(-1);
+    if (k === "KeyD" || k === "ArrowRight") move(1);
+  };
+  $("#keys").textContent =
+    "Q   Next era    A and D   Change lane    Space   Start or seal    C   Rewind an approaching wave";
+  journal = () =>
+    "<h3>The drowned mother</h3><p>" +
+    chapters[stage][1] +
+    "</p><p>Press Q to cycle through time or drag the clock. Move with A or D. When the rings meet, press Space. Each miss costs one gate. Seal with 6 to 15 percent remaining to repair a gate. C rewinds the wave. The last chapter changes targets halfway through. Wait for the second vision.</p><p>Every chapter saves separately. Leaving or reloading restarts the current chapter. Both gifts carry over between provinces.</p><p>Wins    " +
+    data.wins +
+    "    Best    " +
+    (levels[data.best - 1] || "Unranked") +
+    "    Gifts    " +
+    data.gifts.join(", ") +
+    "</p>";
+  return (v) => {
+    const dt = clamp(elapsed - previous, 0, 0.085);
+    previous = elapsed;
+    clock += dt;
+    age = Math.round(v);
+    if (running) {
+      progress += dt / ([6.7, 5.2, 4][data.level] - (stage === 1 ? 0.65 : 0));
+      if (progress > 1) resolve(false);
+    }
+    draw();
+    flash = max(0, flash - dt * 1.7);
+    scare = max(0, scare - dt * 1.85);
+    city.scale.y = min(city.scale.y, 0.64);
+    grove.scale.y *= 0.35;
+    const surge = running ? progress : 0,
+      calm = stage === 3;
+    const x = sin(clock * 0.75) * (calm ? 3 : 7);
+    const y = (calm ? 13.5 : 18) + 1.28 * sin(clock * 1.35) + flash * 2;
+    head.position.set(x, y, -7 + 5 * surge + sin(clock * 0.91) * 2);
+    head.rotation.set(0.17 + 0.09 * cos(clock), -0.084 * x, 0.11 * sin(clock));
+    mouth.rotation.x = 0.17 + 0.47 * surge + 0.08 * sin(clock * 3);
+    throat.scale.setScalar(0.56 + surge * 0.71);
+    scaleGem.rotation.y = clock * 1.2;
+    whiskers.forEach((chain, i) =>
+      chain.forEach((node, j) => {
+        node.rotation.z =
+          (i ? 1 : -1) * (0.18 * sin(clock * 2 - 0.33 * j) - 0.05);
+        node.rotation.y = 0.24 * sin(clock + j * 0.37);
+      }),
+    );
+    halo.position.copy(head.position);
+    halo.position.z -= 3.8;
+    halo.rotation.z = clock * 0.34;
+    let last = head.position;
+    spine.forEach((seg, i) => {
+      const t = (i + 1) / 38;
+      const a = t * 6.18 + clock * 0.45;
+      seg.position.set(
+        x * (1 - t) + sin(a) * 23 * t,
+        y * (1 - t) + 3 * t + sin(t * 11 - clock * 1.6) * 6 * t,
+        -7 - 18 * t - 17 * t * cos(a) + surge * 5 * (1 - t),
+      );
+      // The tail covers more ground per joint than the neck. Stretch
+      // each scale along its tangent to avoid gaps while the beast turns.
+      seg.scale.z = max(seg.scale.x, seg.position.distanceTo(last) * 0.27);
+      seg.lookAt(last);
+      last = seg.position;
+    });
+    eggs.forEach((e, i) => {
+      e.visible = stage >= 2 || (stage === 1 && i < wave);
+      e.position.y = 9 + sin(clock + i) * 0.7;
+      e.position.z = 4;
+    });
+    wake.forEach((a, i) => {
+      const u = (clock * 0.44 + i * 0.2) % 1;
+      a.position.set(last.x, lake.position.y + 0.16 + 0.17 * u, last.z);
+      a.scale.setScalar(0.48 + u * 1.9);
+    });
+    p.set(0, 15.5, 25);
+    cam.position.set(
+      (aim - 1) * 1.26 + 0.11 * scare * sin(clock * 60),
+      15.8 + 0.16 * scare * cos(clock * 71),
+      26 + flash * 1.46,
+    );
+    cam.lookAt(V(0, 13.8, 0));
+    const targetX = (lane - 1) * 7;
+    beacon.position.x = mix(
+      beacon.position.x,
+      (aim - 1) * 7,
+      1 - exp(-14 * dt),
+    );
+    pilot.tick(clock, abs(beacon.position.x - (aim - 1) * 7) > 0.15);
+    pilot.wave(clock, flash > 0.2);
+    shield.visible = !calm;
+    charge.visible = running;
+    charge.position
+      .copy(head.position)
+      .add(V(0, -1, 4))
+      .lerp(V(targetX, 11.8, 14), surge);
+    sparks.forEach((spark, i) => {
+      spark.visible = i === need;
+      spark.rotation.z = clock * 1.5;
+    });
+    shell.visible = stage === 1;
+    fracture.visible = running && stage === 2 && progress < 0.47;
+    fracture.position.copy(charge.position);
+    fracture.rotation.z = clock * 3;
+    const open = windowOpen() && running;
+    pulse.position.set(targetX, 11.65, 14);
+    pulse.scale.setScalar(open ? 1.1 : 1.3 + 1.3 * (1 - surge));
+    pulse.visible = !calm;
+    pads.forEach((o, i) => {
+      o.visible = !calm && i === lane;
+    });
+    glints.forEach((o, i) => {
+      const a = (tau * i) / 32,
+        u = (clock + i * 0.27) % 1;
+      o.position.set(
+        targetX + sin(a) * (1 + flash * 5),
+        10 + u * (4 + flash * 9),
+        14 + cos(a) * (1 + flash * 5),
+      );
+      o.visible = running || flash > 0;
+    });
+    updateScales();
+    left.hidden = right.hidden = stage === 0 || calm;
+    level.hidden = running || calm;
+    level.textContent = "Difficulty    " + levels[data.level];
+    shift.hidden = calm;
+    again.hidden = !running || !reversals;
+    scales.hidden = !calm || ended;
+    retry.hidden = !ended;
+    slider.hidden = calm;
+    if (!calm)
+      bossPulse(
+        "The drowned mother",
+        1 - (stage + wave / count()) / 3,
+        running ? progress : 0,
+      );
+    const correct = aligned();
+    const falseImage = stage === 2 && progress < 0.47;
+    $("#chapter").textContent = chapters[stage][0];
+    goal(
+      ended
+        ? "Gift secured. Return to Hearth or try a harder current."
+        : calm
+          ? "Choose rain for every province or scales for your pilots."
+          : loss
+            ? "The levee broke. Retry this chapter."
+            : !running
+              ? chapters[stage][1]
+              : falseImage
+                ? "Wait for the true crossing. The first image lies."
+                : (stage ? "A or D to " + lanes[lane] + ". " : "") +
+                  "Q to " +
+                  ages[need] +
+                  ". Press Space when the rings meet.",
+    );
+    info(
+      calm
+        ? "Victories    " + data.wins
+        : lanes[aim] +
+            "    " +
+            ages[age] +
+            "    " +
+            (running
+              ? Math.ceil((1 - progress) * 100) + "% to impact"
+              : levels[data.level]),
+    );
+    meter(
+      calm
+        ? data.gifts.join("    ")
+        : "Gates " +
+            strength +
+            "    Seals " +
+            wave +
+            " of " +
+            count() +
+            "    Rewinds " +
+            reversals,
+    );
+    action(
+      ended
+        ? "Return to charter"
+        : calm
+          ? "Call rain"
+          : !running
+            ? loss
+              ? "Retry chapter"
+              : "Begin crossing"
+            : open && correct
+              ? "Seal now"
+              : falseImage
+                ? "Watch the current"
+                : !correct
+                  ? "Align the gate"
+                  : "Wait for gold",
+      use,
     );
   };
 }

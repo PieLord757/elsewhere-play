@@ -44,12 +44,13 @@ require("esbuild").buildSync({
       "nested.js",
       "seven.js",
       "saga.js",
-"kingdom.js",
-"fleet.js",
-"packs.js",
-"citysaga.js",
-"tides.js",
-"controls.js",
+      "kingdom.js",
+      "fleet.js",
+      "crownbeast.js",
+      "packs.js",
+      "citysaga.js",
+      "tides.js",
+      "controls.js",
     ]
       .map(read)
       .join("\n"),
@@ -114,6 +115,6 @@ for (let [i, n] of [
       "<style>",
       `<meta property="og:type" content="website"><meta property="og:title" content="${title}"><meta property="og:description" content="${desc}"><meta name="description" content="${desc}"><meta property="og:image" content="${image}"><meta property="og:url" content="${root + (n ? n + "/" : "")}"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:image" content="${image}"><meta name="twitter:title" content="${title}"><meta name="twitter:description" content="${desc}"><style>`,
     )
-    .replace('game.js"', 'game.js?v=40"');
+    .replace('game.js"', 'game.js?v=41"');
   fs.writeFileSync(path + "index.html", html);
 }

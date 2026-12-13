@@ -16,6 +16,12 @@ function fleetSaga(planets, loc) {
     best: {},
     selected: 0,
   });
+  if (directBoss) {
+    if (!s.hunt || s.hunt.ending)
+      s.hunt = { round: 0, choices: [], failures: 0, seen: 0 };
+    s.hunt.active = true;
+  }
+  if (s.hunt?.active) return leviathanHunt(s);
   const names = loc
     .map((q) => q[5])
     .concat([
@@ -712,6 +718,21 @@ function fleetSaga(planets, loc) {
     const level = s.rig[selectedRig];
     if (level < 4) purchase((level + 1) * 68, () => s.rig[selectedRig]++);
   }
+  const hunt = tool(
+    s.hunt?.ending
+      ? "Hunt again"
+      : s.hunt
+        ? "Hunt the next giant"
+        : "Hunt the lantern eater",
+    () => {
+      if (s.flight || s.council || film) return;
+      if (!s.hunt || s.hunt.ending)
+        s.hunt = { round: 0, choices: [], failures: 0, seen: 0 };
+      s.hunt.active = true;
+      save();
+      start(1);
+    },
+  );
   const shopToggle = tool("Shipyard", () => {
     shop = !shop;
   });
@@ -754,6 +775,13 @@ function fleetSaga(planets, loc) {
   $("#keys").textContent =
     "Space   Launch or dock    W   Thrust    A D   Strafe    S   Brake    Shift   Boost    F   Toggle guidance    Q   Next contract    B   Buy cargo";
   journal = () =>
+    (s.hunt
+      ? "<h3>Song of the giants</h3><p>" +
+        s.hunt.choices.length +
+        " of 4 creatures answered. " +
+        (s.hunt.ending || "Choose Hunt at the dock to return.") +
+        "</p>"
+      : "") +
     "<h3>Captain’s log</h3><p>" +
     s.stage +
     " of " +
@@ -838,6 +866,7 @@ function fleetSaga(planets, loc) {
   function refresh() {
     const ground = !s.flight && !s.council;
     const job = selected();
+    hunt.hidden = !ground || shop;
     shopToggle.hidden = !ground;
     label(shopToggle, shop ? "Contracts" : "Shipyard");
     contracts.hidden = !ground || shop;
@@ -1210,5 +1239,783 @@ function fleetSaga(planets, loc) {
     target.copy(destination());
     animate(elapsed, dt);
     refresh();
+  };
+}
+
+// Song of the giants takes place over the orbital docks. The pilot, resonance
+// points and attack shadows all use the same plane. Perspective is cosmetic.
+function leviathanHunt(s) {
+  const b = s.hunt;
+  const giants = [
+    [
+      "Mother of the shoal",
+      "The gold windows on her back are the cabin lights of the missing fleet. Mara wants her brother out. The giant wants her calf.",
+      0x155065,
+      0x7dfff4,
+      "Burn a beacon",
+      "Carry the calf",
+      "The little one follows your lamp. Mara’s brother answers from inside its belly.",
+    ],
+    [
+      "The copper sail",
+      "The rings on this one turn against its flight. Jun recognizes the old company chains. The links carry the names of striking miners.",
+      0x9a371a,
+      0xffae43,
+      "Unbind the sail",
+      "Keep its harness",
+      "Jun stamps the names onto the hull. For the first time the miners have a memorial that moves.",
+    ],
+    [
+      "The silent choir",
+      "A thousand eggs drift in the wake. Their shells carry the same three notes, but one has gone quiet.",
+      0x492777,
+      0xee9aff,
+      "Take the egg",
+      "Wake the nest",
+      "Three notes come back through the hull. The eggs begin to sing in different keys.",
+    ],
+    [
+      "The lantern eater",
+      "The lights go dark in every harbor. In the silence you hear Mara’s brother counting. He is keeping a space open for the last ship.",
+      0x152c51,
+      0xffdd82,
+      "Open the passage",
+      "Guard the shoal",
+      "",
+    ],
+  ];
+  const index = min(3, b.choices.length),
+    [name, line, skin, glow] = giants[index];
+  const anchor = V(14, 105, -24);
+  const set = group();
+  set.position.copy(anchor);
+  const titan = group(set),
+    face = group(titan);
+  const headMat = new T.MeshStandardMaterial({
+    color: skin,
+    metalness: 0.58,
+    roughness: 0.34,
+  });
+  const pearl = new T.MeshStandardMaterial({
+    color: 0xfce5cb,
+    metalness: 0.43,
+    roughness: 0.32,
+  });
+  const fire = new T.MeshBasicMaterial({ color: C(glow).multiplyScalar(2.5) });
+  const oval = new T.SphereGeometry(
+    1,
+    isSoftware ? 12 : 28,
+    isSoftware ? 8 : 16,
+  );
+  const length = 18 + index * 3;
+  // Paired segmented fans and swept lateral horns give each family a distinct silhouette.
+  mesh(face, oval, headMat, 0, 0, 0, 6, 4.2, 8);
+  mesh(face, oval, pearl, 0, -1.6, 1.1, 5.3, 2.92, 7.14);
+  const jaw = group(face, 0, -2, -0.6);
+  mesh(jaw, oval, 0x242137, 0, 0, 3, 5.5, 1.18, 6);
+  mesh(jaw, oval, pearl, 0, -0.65, 3, 5.2, 1.15, 5.8);
+  const eyes = [],
+    fans = [];
+  for (const side of [-1, 1]) {
+    const eye = group(face, side * 4.16, 0.35, 5.48);
+    eyes.push(eye);
+    mesh(eye, oval, 0x081126, 0, 0, 0, 1.55, 1.18, 1.35);
+    mesh(eye, oval, fire, side * 0.26, 0, 0.53, 1.22, 0.97, 1.1, true);
+    mesh(eye, oval, 0x061532, side * 0.45, 0, 1.49, 0.28, 0.71, 0.22);
+    mesh(eye, oval, 0xffffff, side * 0.59, 0.38, 1.63, 0.12, 0.14, 0.12, true);
+    const ridges = [],
+      spots = [];
+    for (let j = 0; j < 25; j++) {
+      const u = j / 25;
+      const x = side * (2.95 + u * (index === 3 ? 13 : 6)),
+        y = 2.7 + u * u * (5 + 2 * index);
+      ridges.push([
+        x,
+        y,
+        4 - 10 * u,
+        1.13 - u,
+        1.03 - u * 0.8,
+        1.2 - u,
+        0xffc16c,
+        0.17,
+        side * 0.15,
+        -side * 0.44,
+      ]);
+      spots.push([
+        side * (1.2 + 3.5 * u),
+        2.6 - 0.91 * u,
+        5.78 - 0.45 * u,
+        0.09,
+        0.095,
+        0.16,
+        glow,
+      ]);
+    }
+    batch(face, round, ridges, false);
+    batch(face, ball, spots, false, new T.MeshBasicMaterial());
+    const strand = new T.CatmullRomCurve3([
+      V(side * 4, -1, 5),
+      V(side * 9, -2, 8),
+      V(side * 15, -2, -1),
+      V(side * 19, 2, -12),
+      V(side * 26, 4, -39),
+    ]);
+    mesh(
+      face,
+      new T.TubeGeometry(strand, 50, 0.076, 5, false),
+      fire,
+      0,
+      0,
+      0,
+      1,
+      1,
+      1,
+      true,
+    );
+    for (let j = 0; j < 2 + index; j++) {
+      const fan = group(titan, side * 4, -0.5, -5 - j * 5);
+      const size = (index === 1 ? 28 : 19) - j * 2;
+      const flukes = [],
+        bright = [];
+      for (let n = 0; n < 18; n++) {
+        const u = n / 17,
+          d = size * (0.34 + 0.63 * sin(0.48 + u * 2.3));
+        const tilt = side * (0.13 + 0.45 * u);
+        flukes.push([
+          side * (d * 0.5),
+          0.42 * cos(u * PI),
+          -u * 5 - d * u * 0.18,
+          d,
+          0.31 + 0.19 * u,
+          0.99,
+          n % 5 === 0 ? 0xfaca91 : skin,
+          0,
+          tilt,
+          0,
+        ]);
+        bright.push([
+          side * d * cos(tilt) * 0.93,
+          0.42 * cos(PI * u),
+          -u * 5 - d * u * 0.18 - 0.43 * d * abs(sin(tilt)),
+          0.28,
+          0.21,
+          0.31,
+          glow,
+        ]);
+      }
+      batch(fan, cube, flukes, false);
+      batch(fan, round, bright, false, new T.MeshBasicMaterial());
+      fans.push({ fan, side, j });
+    }
+  }
+  const joints = seq(length, (i) => {
+    const part = group(titan);
+    const radius = 6.9 * (1 - i / length) ** 0.64;
+    mesh(part, oval, headMat, 0, 0, 0, radius, 0.76 * radius, 3.9);
+    const collar = ring(part, 0, 0, 0, radius * 1.02, glow);
+    collar.scale.y = 0.75;
+    const scales = [],
+      runes = [];
+    for (let j = 0; j < 16; j++) {
+      const a = (j * tau) / 16,
+        x = sin(a) * radius,
+        y = cos(a) * radius * 0.76;
+      scales.push([
+        x * 0.97,
+        y * 0.97,
+        -0.46,
+        radius * 0.29,
+        radius * 0.127,
+        2.77,
+        (i + j) % 6 === 0 ? 0xc38336 : skin,
+        0.18,
+        0,
+        -a,
+      ]);
+      if (i % 3 === 0)
+        runes.push([x * 1.1, y * 1.1, 0.3, 0.21, 0.19, 0.55, glow, 0, 0, -a]);
+    }
+    batch(part, round, scales, false);
+    if (runes.length)
+      batch(part, cube, runes, false, new T.MeshBasicMaterial());
+    if (i % 2 === 0)
+      mesh(
+        part,
+        cone,
+        0xe4af6e,
+        0,
+        radius * 0.86,
+        -1,
+        0.78,
+        radius * 0.56,
+        0.93,
+      ).rotation.x = -0.48;
+    return part;
+  });
+  const halo = group(titan, 0, 0, -7);
+  for (let i = 0; i <= index; i++) {
+    const rim = ring(halo, 0, 0, -i * 2.9, 10 + i * 2.2, glow);
+    rim.rotation.y = 0.24 * i;
+  }
+  const rays = [];
+  for (let j = 0; j < 72; j++) {
+    const a = (j * tau) / 72,
+      r = 10.55;
+    rays.push([
+      r * sin(a),
+      r * cos(a),
+      0,
+      0.13,
+      j % 6 ? 0.61 : 2,
+      0.28,
+      glow,
+      0,
+      0,
+      -a,
+    ]);
+  }
+  batch(halo, cube, rays, false, new T.MeshBasicMaterial());
+  const pilot = group(set),
+    skiff = group(pilot);
+  skiff.rotation.y = PI / 2;
+  skiff.scale.setScalar(0.5);
+  ferryHull(skiff, 0x247285);
+  const jets = [];
+  for (const side of [-1, 1]) {
+    mesh(pilot, rod, pearl, side * 0.64, 0, 0.38, 0.24, 1.26, 0.24).rotation.x =
+      PI / 2;
+    const jet = mesh(
+      pilot,
+      cone,
+      fire,
+      side * 0.64,
+      0,
+      1.6,
+      0.193,
+      1,
+      0.193,
+      true,
+    );
+    jet.rotation.x = PI / 2;
+    jets.push(jet);
+  }
+  const companions = seq(index >= 2 ? 3 : 1, (i) => {
+    const pod = group(set);
+    mesh(pod, oval, headMat, 0, 0, 0, 1.42, 1.25, 3.1);
+    for (const sign of [-1, 1]) {
+      mesh(
+        pod,
+        oval,
+        pearl,
+        sign * 1.84,
+        0,
+        -0.55,
+        2.4,
+        0.15,
+        0.64,
+      ).rotation.y = sign * 0.55;
+      mesh(pod, oval, fire, sign * 0.87, 0.31, 1.99, 0.25, 0.33, 0.38, true);
+    }
+    ring(pod, 0, 0, 0, 1.55, glow);
+    return pod;
+  });
+  const point = group(set);
+  const target = ring(point, 0, 0, 0, 1.21, 0xffcf52);
+  const shimmer = ring(point, 0, 0, 0, 0.91, 0xfff6bd);
+  seq(4, (j) => {
+    const a = (tau * j) / 4;
+    const tip = mesh(
+      point,
+      cone,
+      0xffcf52,
+      -sin(a) * 1.56,
+      cos(a) * 1.56,
+      0,
+      0.18,
+      0.4,
+      0.18,
+      true,
+    );
+    tip.rotation.z = a + PI;
+    return tip;
+  });
+  const danger = group(set);
+  const red = 0xff3e36;
+  const floorGlow = new T.MeshBasicMaterial({
+    color: red,
+    transparent: true,
+    opacity: 0.25,
+    depthWrite: false,
+    side: T.DoubleSide,
+  });
+  const hazard = mesh(
+    danger,
+    new T.CircleGeometry(1, 56),
+    floorGlow,
+    0,
+    0,
+    -0.19,
+    1,
+    1,
+    1,
+    true,
+  );
+  const edge = ring(danger, 0, 0, 0, 1, red);
+  const wave = ring(danger, 0, 0, 0, 1, 0xffdfba);
+  const sparks = group(set);
+  const flakes = seq(840, () => []);
+  const random = seeded(814 + index);
+  for (let j = 0; j < flakes.length; j++) {
+    const r = 17 + random(21),
+      a = random(tau);
+    flakes[j] = [
+      sin(a) * r,
+      cos(a) * r,
+      -random(78),
+      0.058,
+      0.05,
+      0.41 + random(2),
+      glow,
+    ];
+  }
+  batch(sparks, cube, flakes, false, new T.MeshBasicMaterial());
+  const rope = mesh(set, rod, fire, 0, 0, 0, 0.024, 1, 0.024, true);
+  const pulse = ring(set, 0, 0, 0, 1, glow);
+
+  const targetLabel = tag(point, "Echo", () => act?.(), 1.7, 85);
+  const current = giants[index];
+  const airNotes = [
+    "A red shadow bursts where you were. Leave its circle.",
+    "Crosswind shifts your course. Climb above the bars and bank around pillars.",
+    "Watch for the second strike after the first shadow.",
+    "Dodge twice. Counter the inward pull while tuning.",
+  ];
+
+  let t = 0,
+    waiting = 0,
+    mode = "evade",
+    stun = 0,
+    cool = 0,
+    hp,
+    flash = 0,
+    signal = 0,
+    front = 0;
+  const vel = V(),
+    attack = V(),
+    origin = V(),
+    dest = V();
+  const shell = () =>
+    4 + s.rig[2] + Number(b.choices[0] === 1) + Number(b.choices[1] === 1);
+  const radius = () =>
+    1.7 + Number(b.choices[0] === 0) * 0.66 + Number(b.choices[2] === 1) * 0.45;
+  const rounds = 4 + index * 2;
+  const radiusX = () =>
+    front === 1 ? 22 : front === 2 ? 2.9 : front === 3 ? 4.7 : 3.5;
+  const radiusY = () =>
+    front === 1 ? 2.8 : front === 2 ? 18 : front === 3 ? 4.7 : 3.5;
+  let retaliation = false;
+  function incoming(echo = false) {
+    retaliation = echo;
+    front =
+      index === 0
+        ? 0
+        : index === 1
+          ? 1 + (b.round % 2)
+          : (index + b.round + Number(echo)) % 4;
+    attack.copy(pilot.position);
+    attack.z = 0;
+    mode = "evade";
+    waiting = 1.88 - index * 0.17 - (echo ? 0.13 : 0);
+    signal = waiting;
+  }
+  function reset() {
+    hp = shell();
+    pilot.position.set(0, 0, 0);
+    vel.set(0, 0, 0);
+    cool = 0;
+    stun = 0;
+    if (b.round >= rounds) mode = "vote";
+    else incoming();
+  }
+  reset();
+  const choices = [
+    tool(current[4], () => resolve(0)),
+    tool(current[5], () => resolve(1)),
+  ];
+  tool("Return to harbor", () => {
+    if (film) return;
+    b.active = false;
+    save();
+    start(1);
+  });
+  function proceed() {
+    if (film) return;
+    if (b.ending) {
+      b.active = false;
+      save();
+    }
+    start(1);
+  }
+  function resolve(k) {
+    if (mode !== "vote" || film) return;
+    b.choices.push(k);
+    b.round = 0;
+    const first = (s.rescuedGiants ??= []);
+    if (!first.includes(index)) {
+      first.push(index);
+      s.credits += 80 + index * 35;
+    }
+    mode = "story";
+    const gains = [
+      ["A wider gold field", "An extra shield"],
+      ["A faster dodge", "An extra shield"],
+      ["Faster engines", "A wider gold field"],
+    ];
+    if (index === 3) {
+      b.active = false;
+      b.ending = k ? "Wardens of the dark" : "An ocean of stars";
+      s.huntEndings ??= [];
+      if (!s.huntEndings.includes(b.ending)) s.huntEndings.push(b.ending);
+    }
+    let after = b.ending
+      ? k
+        ? "Mara leads a convoy out under cover of darkness. The young follow their mother into the Rift."
+        : "The giant turns. Its wake becomes a bridge of light. The lost crews sail straight through the windows at Home."
+      : current[6] + " " + gains[index][k] + " fitted.";
+    if (b.ending)
+      after +=
+        b.choices[0] === 1
+          ? " Your passenger leaves a blue scale in Mara’s chair."
+          : " The beacon keeps burning, long after the last ship returns.";
+    save();
+    shot(b.ending || current[k + 4], after, titan.getWorldPosition(V()), 8, 9);
+  }
+  function response() {
+    if (film) return;
+    if (mode === "broken") {
+      reset();
+      return;
+    }
+    if (mode === "story") {
+      proceed();
+      return;
+    }
+    if (mode === "vote") return;
+    if (mode === "evade") {
+      if (cool > 0) return tell("Dash recharging.");
+      const d = heading();
+      if (d.lengthSq() < 0.01)
+        return tell("Hold a direction and press Space to dash.");
+      vel.copy(d).multiplyScalar(37);
+      cool = b.choices[1] === 0 ? 0.62 : 1;
+      stun = 0.16;
+      note(7);
+    } else if (mode === "tune") {
+      if (pilot.position.distanceTo(point.position) > radius())
+        return tell("Fly into the gold circle first.");
+      // The beat makes the exchange physical. Each successful refrain earns a
+      // permanent checkpoint. The next echo starts with a different strike.
+      if (waiting > 0.92)
+        return tell("Wait for the white ring to meet the gold.");
+      b.round++;
+      flash = 0.72;
+      mode = "break";
+      waiting = 1.15;
+      note(10 + b.round);
+      note(17 + b.round);
+      save();
+    }
+  }
+  function heading() {
+    const x =
+      Number(!!(keys.KeyD || keys.ArrowRight)) -
+      Number(!!(keys.KeyA || keys.ArrowLeft)) +
+      joy[0];
+    const y =
+      Number(!!(keys.KeyW || keys.ArrowUp)) -
+      Number(!!(keys.KeyS || keys.ArrowDown)) -
+      joy[1];
+    return V(x, y, 0).clampLength(0, 1);
+  }
+  function hit() {
+    hp--;
+    flash = -0.55;
+    note(-10, 0.5);
+    if (hp <= 0) {
+      b.failures++;
+      mode = "broken";
+      save();
+      return;
+    }
+    waiting = 0.98;
+    mode = "rest";
+  }
+  function beginSignal() {
+    const a = b.round * 2.399 + index * 0.893;
+    dest.set(7 * cos(a), 4.2 * sin(a), 0);
+    waiting = 4.3 - index * 0.29;
+    mode = "tune";
+  }
+  function control(dt) {
+    t += dt;
+    if (mode === "vote" || mode === "story" || mode === "broken") return;
+    const d = heading();
+    cool = max(0, cool - dt);
+    stun = max(0, stun - dt);
+    if (!stun) {
+      d.multiplyScalar(10 + s.rig[0] * 0.45 + (b.choices[2] === 0 ? 3 : 0));
+      // Crosswind turns with the copper sails. The final giant also
+      // draws the pilot toward its exposed core during each refrain.
+      if (index === 1 || index === 3) d.x += sin(t * 1.83) * 2.34;
+      if (index === 3 && mode === "tune")
+        d.addScaledVector(pilot.position, -0.33);
+      vel.lerp(d, 1 - exp(-11 * dt));
+    }
+    pilot.position.addScaledVector(vel, dt);
+    pilot.position.x = clamp(pilot.position.x, -10, 10);
+    pilot.position.y = clamp(pilot.position.y, -5.55, 5.55);
+    pilot.rotation.z = mix(
+      pilot.rotation.z,
+      clamp(-vel.x * 0.06, -1, 1),
+      1 - exp(-12 * dt),
+    );
+    pilot.rotation.x = mix(
+      pilot.rotation.x,
+      clamp(vel.y * 0.031, -0.55, 0.55),
+      1 - exp(-12 * dt),
+    );
+    waiting -= dt;
+    flash *= exp(-dt * 4.2);
+    if (mode === "evade" && waiting <= 0) {
+      const dx = (pilot.position.x - attack.x) / radiusX();
+      const dy = (pilot.position.y - attack.y) / radiusY();
+      if (dx * dx + dy * dy < 1) hit();
+      else if (
+        index >= 2 &&
+        !retaliation &&
+        (index === 3 || b.round % 2 === 1)
+      ) {
+        mode = "relay";
+        waiting = 0.5;
+        note(3);
+      } else beginSignal();
+    } else if (mode === "relay" && waiting <= 0) {
+      incoming(true);
+    } else if (mode === "tune") {
+      point.position.copy(dest);
+      point.position.x += 1.04 * sin(t * 1.3);
+      point.position.y += 0.82 * cos(t * 0.98);
+      if (index === 3) point.position.x += 1.45 * cos(t * 2.1);
+      if (waiting <= 0) hit();
+    } else if (mode === "break" && waiting <= 0) {
+      if (b.round >= rounds) {
+        mode = "vote";
+        save();
+      } else incoming();
+    } else if (mode === "rest" && waiting <= 0) incoming();
+  }
+  function render() {
+    const winning = mode === "vote" || mode === "story";
+    const closing = mode === "evade" ? clamp(1 - waiting / signal) : 0;
+    bossPulse(name, 1 - min(b.round, rounds) / rounds, closing);
+    titan.position.set(
+      6.2 * sin(t * 0.43 + index * 0.72),
+      3.5 + 2.7 * sin(t * 0.61),
+      -24 - 7 * sin(0.46 * t + 0.43) - 6 * max(0, flash) + closing ** 4 * 5,
+    );
+    titan.rotation.set(
+      0.17 * sin(0.49 * t),
+      0.68 * sin(0.46 * t + 0.4),
+      0.18 * cos(0.57 * t),
+    );
+    const swinging = 0.67 + index * 0.06;
+    joints.forEach((part, j) => {
+      const u = j / length;
+      const a = t * 0.95 - u * 4.7;
+      part.position.set(sin(a) * u * 27, cos(a) * u * 14, -4 - j * 4.6);
+      part.rotation.set(0.34 * sin(a), 0.65 * cos(a), u * 0.55 * cos(a));
+    });
+    jaw.rotation.x = -0.055 - 0.05 * sin(t * 1.7) - 0.27 * closing;
+    eyes.forEach(
+      (m) => (m.scale.y = 1 - 0.93 * Math.pow(max(0, sin(t * 1.24)), 62)),
+    );
+    fans.forEach(({ fan, side, j }) => {
+      fan.rotation.z =
+        side * (0.46 * sin(t * swinging - j * 0.43) - 0.13 + 0.43 * closing);
+      fan.rotation.x = 0.22 * sin(t * 0.8 - j * 0.34);
+    });
+    companions.forEach((small, i) => {
+      const a = t * 0.49 + (i * tau) / companions.length;
+      small.position.set(17 * sin(a), 5 + 6 * cos(a * 2.2), -19 + 9 * cos(a));
+      small.rotation.set(0.31 * sin(a * 2), a + PI * 0.5, 0.4 * sin(a));
+    });
+    halo.rotation.z = t * 0.27;
+
+    sparks.position.z = (t * 8) % 78;
+    sparks.rotation.z = 0.15 * sin(t * 0.43);
+    // Fade dust as it passes behind the pilot and wrap the point field.
+
+    jets.forEach((jet) => {
+      jet.scale.y = 0.76 + 0.14 * sin(20 * t) + vel.length() * 0.112;
+      jet.position.z = 1 + jet.scale.y * 0.5;
+    });
+    targetLabel.enabled = point.visible = mode === "tune";
+    point.scale.setScalar(radius() / 1.25);
+    shimmer.scale.setScalar(0.9 + waiting * 0.58);
+    shimmer.rotation.y = 0;
+    point.rotation.z = t * 0.75;
+    danger.visible = mode === "evade";
+    danger.position.copy(attack);
+    danger.scale.set(radiusX(), radiusY(), 1);
+    wave.scale.setScalar(max(0.001, 1 - closing));
+    floorGlow.opacity = 0.12 + 0.32 * closing;
+    pulse.visible = mode === "break";
+    pulse.position.copy(pilot.position);
+    pulse.scale.setScalar(1 + 11 * max(0, 1 - waiting));
+    rope.visible = mode === "break" || mode === "evade";
+    const source = titan.position.clone().add(V(0, 0, 4));
+    const q = mode === "evade" ? attack : pilot.position;
+    origin.copy(source).sub(q);
+    rope.position.copy(source).lerp(q, 0.5);
+    rope.scale.set(
+      mode === "evade" ? 0.035 : 0.14,
+      origin.length(),
+      mode === "evade" ? 0.035 : 0.14,
+    );
+    rope.quaternion.setFromUnitVectors(V(0, 1, 0), origin.normalize());
+    p.copy(anchor).add(pilot.position);
+    cam.up.set(0, 1, 0);
+    cam.position
+      .copy(anchor)
+      .add(
+        V(
+          0.38 * pilot.position.x,
+          1.7 + 0.23 * pilot.position.y,
+          14 + 1.3 * flash + (winning ? 3 : 0),
+        ),
+      );
+    cam.lookAt(
+      anchor
+        .clone()
+        .add(V(0.45 * pilot.position.x, 0.8 + 0.25 * pilot.position.y, -8)),
+    );
+    cam.rotateZ(pilot.rotation.z * 0.095);
+    scene.userData.airborne = true;
+    const choiceText = [
+      "Widen the signal or add a shield?",
+      "Shorten dash recovery or add a shield?",
+      "Tune engines or widen the signal?",
+      "Light a way home or hide the herd?",
+    ];
+    const cues = [
+      "Leave the red shadow.",
+      "Climb or dive away from red.",
+      "Bank left or right out of red.",
+      "Dash clear of the red wave.",
+    ];
+    const close = point.position.distanceTo(pilot.position) <= radius();
+    const ready = mode === "tune" && waiting <= 0.92;
+    info(
+      mode === "evade"
+        ? cues[front] + "    " + waiting.toFixed(1) + " s"
+        : mode === "tune"
+          ? ready
+            ? "Answer now"
+            : "Answer in " + max(0, waiting - 0.92).toFixed(1) + " s"
+          : winning
+            ? "The giant is listening"
+            : "Song of the giants",
+    );
+    meter(
+      "Shield " +
+        hp +
+        "    Echoes " +
+        min(b.round, rounds) +
+        " of " +
+        rounds +
+        "    Giant " +
+        (index + 1) +
+        " of 4",
+    );
+    goal(
+      mode === "vote"
+        ? choiceText[index]
+        : mode === "broken"
+          ? "Signal lost. Retry from the last echo."
+          : mode === "story"
+            ? b.ending || "A second voice calls from the dark."
+            : mode === "tune"
+              ? close
+                ? ready
+                  ? "Press Space to return the song."
+                  : "Stay in gold. Wait for the white ring."
+                : "Follow the gold echo with WASD."
+              : mode === "evade"
+                ? retaliation
+                  ? "Second strike. Dodge again."
+                  : "WASD to dodge. Space to dash."
+                : mode === "relay"
+                  ? "Echo incoming. Change direction."
+                  : mode === "break"
+                    ? "The giant hears you."
+                    : "Move before the next shadow.",
+    );
+    choices.forEach((el) => (el.hidden = mode !== "vote"));
+    action(
+      mode === "vote"
+        ? ""
+        : mode === "broken"
+          ? "Retry"
+          : mode === "story"
+            ? b.ending
+              ? "Return home"
+              : "Next giant"
+            : mode === "evade"
+              ? cool > 0
+                ? "Cooling"
+                : "Dash"
+              : mode === "tune"
+                ? "Answer"
+                : "",
+      response,
+    );
+  }
+  $("#keys").textContent =
+    "W and S   Climb and dive    A and D   Bank    Space   Dash in red or answer in gold";
+  $("#chapter").textContent = "Song of the giants";
+  journal = () =>
+    "<h3>" +
+    name +
+    "</h3><p>" +
+    line +
+    "</p><p>" +
+    airNotes[index] +
+    "</p><p>Move clear of red before the ring closes. Fly into gold and press Space during the last white pulse. A missed echo costs a shield. Hold a direction and press Space during red to dash. Return to harbor at any time. All completed echoes survive a retry.</p><p>" +
+    b.round +
+    " echoes. " +
+    b.failures +
+    " retries. Deflector and engine improvements from the shipyard also work here.</p>" +
+    b.choices
+      .map((k, i) => "<p>" + giants[i][0] + "    " + giants[i][4 + k] + "</p>")
+      .join("") +
+    "<p>" +
+    (s.huntEndings || []).join("<br>") +
+    "</p>";
+  let once = true;
+  return (dt) => {
+    control(dt);
+    render();
+    if (once && !film && b.seen <= index) {
+      once = false;
+      b.seen = index + 1;
+      save();
+      shot(name, line, titan.getWorldPosition(V()), 7, 5);
+      film.rail = [
+        anchor.clone().add(V(-21, 4, -6)),
+        anchor.clone().add(V(8, 1, -11)),
+        titan.getWorldPosition(V()),
+      ];
+      direct(0);
+    }
   };
 }

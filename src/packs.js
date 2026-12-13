@@ -133,7 +133,7 @@ function packSaga(floor, spawn, arch, flies, seen, shifting) {
       "Ena folds the royal tent and sends its silk downriver. A thousand nests gain a roof.",
     ],
   ];
-  const s = (book.packs ??= {
+  const campaign = (book.packs ??= {
     winter: 0,
     place: 0,
     amber: 0,
@@ -147,6 +147,62 @@ function packSaga(floor, spawn, arch, flies, seen, shifting) {
     history: [],
     wilds: [],
   });
+
+  // A hunt is a self-contained dream. Keep loot and win counts in its own
+  // cabinet. Never grant a valley pledge, campaign amber or seasonal progress.
+  const hunting =
+    Number.isInteger(book.huntIndex) &&
+    book.huntIndex >= 0 &&
+    book.huntIndex < 9;
+  const s = hunting
+    ? {
+        place: book.huntIndex,
+        winter: 0,
+        amber: 0,
+        heart: 10,
+        power: 1,
+        hide: 2,
+        healers: 0,
+        sanctuaries: 0,
+        settlers: 0,
+        lost: 0,
+        history: [],
+        wilds: [],
+      }
+    : campaign;
+  const vault = hunting ? (book.dreamRelics ??= {}) : (s.relics ??= {});
+  vault.wins ??= Array(9).fill(0);
+  vault.sockets ??= [];
+  const records = hunting ? (vault.records ??= {}) : {};
+  let fightSeconds = 0,
+    taken = 0,
+    parries = 0;
+  function recordText(i) {
+    const r = records[i];
+    if (!r) return "";
+    return (
+      " Best fight " +
+      r.seconds.toFixed(1) +
+      " s. Most parries " +
+      r.parries +
+      ". " +
+      (r.clean
+        ? "Flawless crown earned."
+        : "Finish untouched for a flawless crown.")
+    );
+  }
+  const keepsakes = [
+    ["Mirror scale", "Parries return two more damage."],
+    ["Tide clasp", "Your strikes reach three metres farther."],
+    ["Jailer’s token", "Crush and pounce recover faster."],
+    ["North star", "The gold parry window lasts longer."],
+    ["River pearl", "A parry restores two hearts."],
+    ["Wax wing", "The first hit after changing bodies deals double damage."],
+    ["Inkstone", "Every third hit marks your enemy."],
+    ["Briar loop", "A landed blow protects you for half a second."],
+    ["Royal seal", "Gain three damage at half health or below."],
+  ];
+  const wearing = (i) => vault.sockets.includes(i);
   function newSeason() {
     s.wilds = territories.map((v, i) => ({
       step: -1,
@@ -170,12 +226,14 @@ function packSaga(floor, spawn, arch, flies, seen, shifting) {
     return chapters.slice(offset).concat(chapters.slice(0, offset));
   };
   const job = () =>
-    current().pledge
-      ? "rest"
-      : current().step < 0
-        ? "meet"
-        : path()[current().step] ||
-          (current().step === path().length ? "duel" : "pact");
+    hunting
+      ? "duel"
+      : current().pledge
+        ? "rest"
+        : current().step < 0
+          ? "meet"
+          : path()[current().step] ||
+            (current().step === path().length ? "duel" : "pact");
   const ground = (x, z, dy = 0) => V(x, floor(x, z) + dy, z);
   const camp = (i) => ground(territories[i][2], territories[i][3]);
   const near = (v) => Math.hypot(v.x - p.x, v.z - p.z);
@@ -398,6 +456,57 @@ function packSaga(floor, spawn, arch, flies, seen, shifting) {
   const power = () => 2 + s.power + (s.settlers >= 3 ? 1 : 0);
   const nr = () => Math.min(7, 3 + Math.floor(s.place / 3) + s.winter);
 
+  let beast = null,
+    victory = false,
+    newForm = false,
+    combo = 0;
+  const mounts = new Map();
+  const arenaTool = tool("Hunt the Imitator", () => visitHunt(0));
+  const nextHunt = tool("Next rival", () => visitHunt((s.place + 1) % 9));
+  const retrace = tool("Hunt again", () => visitHunt(s.place));
+  const leaveHunt = tool("Back to valley", () => visitHunt(null));
+  function visitHunt(index) {
+    if (film || shifting()) return;
+    if (index === null) delete book.huntIndex;
+    else book.huntIndex = index;
+    save();
+    start(2);
+  }
+  function reward() {
+    vault.wins[s.place]++;
+    if (hunting) {
+      const best = records[s.place];
+      records[s.place] = {
+        seconds: min(best?.seconds ?? Infinity, fightSeconds),
+        parries: max(best?.parries ?? 0, parries),
+        clean: !!best?.clean || taken === 0,
+      };
+    }
+    if (vault.sockets.length < 2 && !wearing(s.place))
+      vault.sockets.push(s.place);
+    save();
+    note(27);
+    tell(
+      "Recovered " + keepsakes[s.place][0] + ". Open Equip to change relics.",
+    );
+  }
+  const relicSlots = [0, 1].map((i) =>
+    tool("", () => {
+      if (!returning || film || shifting()) return;
+      const allowed = [
+        -1,
+        ...vault.wins.flatMap((n, j) =>
+          n && j !== vault.sockets[1 - i] ? [j] : [],
+        ),
+      ];
+      const next =
+        allowed[(allowed.indexOf(vault.sockets[i] ?? -1) + 1) % allowed.length];
+      vault.sockets[i] = next;
+      if (next !== -1) tell(keepsakes[next][1]);
+      save();
+      note(16);
+    }),
+  );
   function animal(id, where) {
     if (!id) return;
     const key = s.place + "." + id;
@@ -424,12 +533,12 @@ function packSaga(floor, spawn, arch, flies, seen, shifting) {
       orbit(i, 35 + dice(46), duty === "wing" ? 7 + dice(12) : 0),
     );
     if (duty === "herd") route.push(v.clone());
-    if (duty === "duel") route = [orbit(1, 63)];
+    if (duty === "duel") route = [hunting ? ground(0, -9) : orbit(1, 63)];
     if (["meet", "rest", "pact"].includes(duty)) route = [v.clone()];
     guide.position.copy(v);
     guide.rotation.y = 0;
     escort = false;
-    const start = q.reach ? route[q.reach - 1] : v;
+    const start = hunting ? ground(0, 0) : q.reach ? route[q.reach - 1] : v;
     calf.position.copy(start).add(V(1, 0, -2));
     runner.position.copy(route[q.reach]);
     if (resume) {
@@ -440,8 +549,15 @@ function packSaga(floor, spawn, arch, flies, seen, shifting) {
     }
     guideAnimal = animal(formFor[duty], ground(p.x - 3, p.z - 6));
     const a =
-      duty === "duel" ? 3 : duty === "trail" || duty === "cache" ? 1 : 0;
-    const life = () => (duty === "duel" ? 6 + s.place + s.winter * 2 : 4);
+      duty === "duel"
+        ? hunting
+          ? 1
+          : 3
+        : duty === "trail" || duty === "cache"
+          ? 1
+          : 0;
+    const life = () =>
+      duty === "duel" ? (hunting ? 46 : 24) + s.place * 3 + s.winter * 2 : 4;
     if (!q.beasts.length && a)
       q.beasts = seq(a, (i) =>
         i === 0 ? life() : 3 + Math.floor(s.place / 4),
@@ -460,11 +576,21 @@ function packSaga(floor, spawn, arch, flies, seen, shifting) {
       m.origin = start;
       m.shell.position.copy(start);
       m.drop.position.copy(start);
-      m.shell.scale.setScalar(i === 0 && duty === "duel" ? 1.85 : 1);
+      m.shell.scale.setScalar(1);
     });
+    beast?.hide();
+    beast = null;
+    rivals[0].head.visible = duty !== "duel";
     if (duty === "duel") {
-      animal(7, v.clone().add(V(5, 0, 0)));
-      animal(1, v.clone().add(V(-4, 0, -2)));
+      q.peak ??= life();
+      if (!mounts.has(s.place)) {
+        const root = group(rivals[0].shell);
+        const rig = crownBeast(root, s.place);
+        mounts.set(s.place, { root, rig });
+      }
+      beast = encounter(mounts.get(s.place), q);
+      animal(7, (hunting ? p : v).clone().add(V(5, 0, 0)));
+      animal(1, (hunting ? p : v).clone().add(V(-4, 0, -2)));
     }
     if (duty === "rest" || (duty === "meet" && settled()))
       animal(3, p.clone().add(V(3, 0, -2)));
@@ -512,13 +638,23 @@ function packSaga(floor, spawn, arch, flies, seen, shifting) {
     yaw = Math.atan2(p.x - v.x, p.z - v.z);
     pitch = flies(form)
       ? clamp(Math.atan2(v.y - p.y, max(1, near(v))) - 0.12, -1, 0.85)
-      : -0.11;
+      : beast && current().beasts[0] > 0
+        ? clamp(Math.atan2(v.y - p.y + 1, max(1, near(v))), -0.32, 0.19)
+        : -0.11;
   }
   function cue(title, text, v) {
     save();
     shot(title, text, v.clone().add(V(0, 1.6, 0)), 6, 7);
   }
   function advance() {
+    if (duty === "duel") {
+      reward();
+      if (hunting) {
+        victory = true;
+        beast.hide();
+        return;
+      }
+    }
     const q = current(),
       before = duty;
     q.reach = 0;
@@ -547,15 +683,27 @@ function packSaga(floor, spawn, arch, flies, seen, shifting) {
     const q = current(),
       kind = family(form);
     const reach =
-      kind === 5 ? 8 : kind === 11 ? 13 : kind === 7 ? 10 : kind === 1 ? 9 : 6;
+      (kind === 5
+        ? 8
+        : kind === 11
+          ? 13
+          : kind === 7
+            ? 10
+            : kind === 1
+              ? 9
+              : 6) + (wearing(1) ? 3 : 0);
     let hit = false;
     for (const [i, m] of rivals.entries()) {
       if (!m.shell.visible || near(m.shell.position) > reach || alt > 6)
         continue;
-      const dmg =
+      let dmg =
         power() +
+        (wearing(8) && s.heart <= health() / 2 ? 3 : 0) +
         (kind === 5 ? 3 : kind === 7 ? 1 : kind === 11 ? 2 : 0) +
         (mark > 0 ? 2 : 0);
+      if (wearing(5) && newForm) dmg *= 2;
+      newForm = false;
+      if (beast && i === 0) dmg = beast.hit(dmg);
       q.beasts[i] = max(0, q.beasts[i] - dmg);
       m.head.rotation.x = -0.63;
       m.wait = 0.5;
@@ -563,6 +711,7 @@ function packSaga(floor, spawn, arch, flies, seen, shifting) {
       hit = true;
       if (!q.beasts[i]) {
         m.shell.visible = m.zone.visible = m.label.enabled = false;
+        if (i === 0) beast?.hide();
         m.drop.visible = true;
         m.drop.position.copy(m.shell.position);
         note(19);
@@ -572,7 +721,9 @@ function packSaga(floor, spawn, arch, flies, seen, shifting) {
     }
     if (hit) {
       cool = kind === 5 ? 1.25 : 0.55;
-      shield = max(shield, 0.23);
+      if (wearing(2) && (kind === 5 || kind === 11)) cool *= 0.65;
+      if (wearing(6) && ++combo % 3 === 0) mark = 3;
+      shield = max(shield, wearing(7) ? 0.53 : 0.23);
       if (kind === 1) mark = 3.5;
       save();
       note(7);
@@ -644,6 +795,7 @@ function packSaga(floor, spawn, arch, flies, seen, shifting) {
     }
     if (duty === "rest") return next();
     if (duty === "duel") {
+      if (beast && q.beasts[0] > 0) return beast.guard();
       if (!strike()) face();
       return;
     }
@@ -677,6 +829,7 @@ function packSaga(floor, spawn, arch, flies, seen, shifting) {
     if (shifting() || film) return false;
     const familyId = family(id);
     if (strike()) return familyId !== 4 && familyId !== 7;
+    if (beast && cool > 0) return false;
     if (!familyId || familyId === 8) {
       if (ward <= 0 && s.heart < health()) {
         s.heart = min(health(), s.heart + 2);
@@ -770,7 +923,7 @@ function packSaga(floor, spawn, arch, flies, seen, shifting) {
       tell(title + "    Rank " + s[stat]);
     });
     return () => {
-      button.hidden = !returning || s[stat] >= cap;
+      button.hidden = hunting || !returning || s[stat] >= cap;
       button.textContent = title + "    " + price();
     };
   });
@@ -796,6 +949,10 @@ function packSaga(floor, spawn, arch, flies, seen, shifting) {
         }
       }
       if (!m.shell.visible) continue;
+      if (i === 0 && beast) {
+        beast.tick(dt);
+        continue;
+      }
       const a = m.shell.position;
       const range = near(a),
         wake = near(m.origin) < 32,
@@ -898,7 +1055,19 @@ function packSaga(floor, spawn, arch, flies, seen, shifting) {
                       chase:
                         "Sprint after the courier. Space within five metres.",
                     }[duty];
-    goal(task);
+    goal(
+      victory
+        ? (taken === 0 ? "Flawless crown. " : "Hunt complete. ") +
+            keepsakes[s.place][0] +
+            " recovered. " +
+            fightSeconds.toFixed(1) +
+            " s. " +
+            parries +
+            " parries."
+        : beast && q.beasts[0] > 0
+          ? beast.cue()
+          : task,
+    );
     info(
       headingTo(v) +
         "    " +
@@ -910,7 +1079,15 @@ function packSaga(floor, spawn, arch, flies, seen, shifting) {
         "    Amber " +
         s.amber,
     );
-    meter(wildlife[form] + "    " + names[duty]);
+    meter(
+      wildlife[form] +
+        "    " +
+        (victory
+          ? "Hunt won"
+          : beast && q.beasts[0] > 0
+            ? beast.phase()
+            : names[duty]),
+    );
     $("#chapter").textContent = site()[0] + "    " + settled() + " of 9";
     pointer.el.textContent =
       duty === "meet" || duty === "pact"
@@ -918,7 +1095,10 @@ function packSaga(floor, spawn, arch, flies, seen, shifting) {
         : duty === "herd" && !escort
           ? "Calf"
           : names[duty];
-    btn.hidden = false;
+    if (hunting)
+      $("#chapter").textContent =
+        site()[7] + "    Hunt " + (s.place + 1) + " of 9";
+    btn.hidden = victory;
     btn.textContent =
       talents[family(form)] + (cool > 0 ? "    " + cool.toFixed(1) : "");
     interact.hidden =
@@ -936,12 +1116,40 @@ function packSaga(floor, spawn, arch, flies, seen, shifting) {
         (called > 0 ? " " + Math.ceil(called) : "");
     settleVillage.hidden = settleForest.hidden =
       returning || duty !== "pact" || dist > 7;
-    shop.hidden = s.amber < 4 && !returning;
+    if (beast && q.beasts[0] > 0) {
+      interact.textContent = "Parry";
+      if (!returning)
+        btn.textContent = cool > 0 ? "Recover " + cool.toFixed(1) : "Strike";
+    }
+    arenaTool.hidden = hunting || returning;
+    nextHunt.hidden = !hunting || returning;
+    leaveHunt.hidden = !hunting;
+    retrace.hidden = !hunting || returning;
+    if (hunting) {
+      interact.hidden ||= victory;
+      switcher.hidden = true;
+      summon.hidden = true;
+    }
+    const count = vault.wins.filter(Boolean).length;
+    if (hunting) {
+      nextHunt.textContent =
+        "Next rival   " + territories[(s.place + 1) % 9][7];
+    }
+    shop.hidden = (hunting || s.amber < 4) && !count && !returning;
+    relicSlots.forEach((a, i) => {
+      a.hidden = !returning || !count;
+      a.textContent =
+        "Slot " +
+        (i + 1) +
+        "    " +
+        (keepsakes[vault.sockets[i]]?.[0] || "Empty");
+    });
     shop.textContent = returning ? "Close gear" : "Equip";
     purchases.forEach((refresh) => refresh());
   }
   function tick(dt, id, transfer, pulse, height) {
     t += dt;
+    if (id !== form) newForm = true;
     form = id;
     alt = height;
     for (const [i, a] of sites.entries()) {
@@ -1030,6 +1238,7 @@ function packSaga(floor, spawn, arch, flies, seen, shifting) {
     arch.position.copy(v);
     signal.position.copy(v);
     pointer.enabled = signal.visible =
+      !victory &&
       duty !== "rest" &&
       !(duty === "duel" && current().beasts.some((x) => x > 0)) &&
       (!formFor[duty] || duty === "duel" || family(form) === formFor[duty]);
@@ -1043,6 +1252,24 @@ function packSaga(floor, spawn, arch, flies, seen, shifting) {
     hint();
   }
   journal = () =>
+    (hunting
+      ? "<h3>Dream hunt</h3><p>Leave the hunt to resume your campaign. Hunts have their own relics. No amber or pledges cross over. The clock runs from engagement to the final blow. Defeat every rival without taking damage to earn all nine flawless crowns.</p>"
+      : "") +
+    "<h3>Crown beasts</h3><p>F faces a rival. Strike with Space in close range. Dodge the red pattern, or press C when gold flashes. A parry opens the crown to heavy damage. In Equip, cycle two distinct relics.</p>" +
+    keepsakes
+      .map(([name, hint], i) =>
+        vault.wins[i]
+          ? "<p>" +
+            name +
+            "    " +
+            vault.wins[i] +
+            " wins. " +
+            hint +
+            recordText(i) +
+            "</p>"
+          : "",
+      )
+      .join("") +
     "<h3>The Wild Accord</h3><p>F faces a destination. C interacts. Click a nearby creature to inhabit it. Space uses its talent. H returns to human form. Hold Shift to sprint. When flying, look up or down to change altitude.</p><p>Use Space within six metres of a shade. Step out of its warning circle. Bears interrupt groups. Wolves strike the whole pack. Foxes mark enemies for a second hit. Humans and moths heal. Hares hide. Pick up amber to improve your claws, heart or wolf companion.</p><p>Villages give five amber and stronger attacks after three pledges. Sanctuaries feed neighbouring herds and speed your escort. A healer wolf mends you between attacks.</p><h3>Territories</h3>" +
     territories
       .map(
@@ -1084,8 +1311,304 @@ function packSaga(floor, spawn, arch, flies, seen, shifting) {
     face,
     call,
     skill,
+    get rivalRange() {
+      return beast && current().beasts[0]>0 ? near(rivals[0].shell.position) : Infinity;
+    },
     get species() {
       return formFor[duty];
     },
   };
+
+  function encounter(mount, q) {
+    const m = rivals[0],
+      a = m.shell.position,
+      idx = s.place;
+    mount.root.visible = true;
+    m.label.dy = 6;
+    // One terrain-following mesh for every ring in the current attack.
+    // Reuse it on defeat. Update vertices only when the beast commits.
+    const segments = 36;
+    function makeWarning() {
+      const geom = new T.BufferGeometry();
+      const verts = new T.BufferAttribute(
+        new Float32Array(26 * segments * 6),
+        3,
+      );
+      geom.setAttribute("position", verts);
+      const indexes = [];
+      for (let i = 0; i < 26 * segments; i++) {
+        const j = i * 2,
+          k = (i % segments === segments - 1 ? i + 1 - segments : i + 1) * 2;
+        indexes.push(j, j + 1, k, k, j + 1, k + 1);
+      }
+      geom.setIndex(indexes);
+      const warning = mesh(
+        scene,
+        geom,
+        new T.MeshBasicMaterial({
+          color: 0xff4424,
+          side: T.DoubleSide,
+          transparent: true,
+          opacity: 0.94,
+          depthWrite: false,
+        }),
+      );
+      warning.frustumCulled = warning.visible = false;
+      return warning;
+    }
+    const warning = (mount.warning ??= makeWarning());
+    function project() {
+      const verts = warning.geometry.attributes.position;
+      let index = 0;
+      for (const { x, z, r } of zones) {
+        for (let j = 0; j < segments; j++) {
+          const theta = (j * tau) / segments;
+          for (const radius of [r - 0.18, r + 0.04]) {
+            const px = x + radius * sin(theta),
+              pz = z + radius * cos(theta);
+            verts.setXYZ(index++, px, floor(px, pz) + 0.15, pz);
+          }
+        }
+      }
+      verts.needsUpdate = true;
+      warning.geometry.setDrawRange(0, zones.length * segments * 6);
+      warning.material.color.setHex(0xff4424);
+      warning.visible = true;
+    }
+    const moves = [
+      "Echo   Keep moving",
+      "Undertow   Get inside the ring",
+      "Stampede   Step sideways",
+      "Meridian   Run diagonally",
+      "Sinkhole   Sprint away",
+      "Hive   Leave the comb",
+      "Scissors   Run between the blades",
+      "Stockade   Slip through the gap",
+    ];
+    let cycle = 0,
+      pattern = idx,
+      wait = 1.1,
+      left = 0,
+      duration = 0,
+      stun = 0,
+      hurt = 0,
+      lock = 0,
+      started = false;
+    let dash = null,
+      impact = null;
+    const phase = () =>
+      q.beasts[0] > q.peak * 0.58 ? 1 : q.beasts[0] > q.peak * 0.25 ? 2 : 3;
+    const windowOpen = () => left > 0 && left <= (wearing(3) ? 0.55 : 0.36);
+    const clear = () => (warning.visible = false);
+    const zones = [];
+    function arm() {
+      const level = phase();
+      cycle++;
+      pattern =
+        idx === 8 ? [2, 0, 3, 4, 7, 6, 5, 1][(cycle + level - 2) % 8] : idx;
+      const angle = Math.atan2(p.x - a.x, p.z - a.z);
+      const dx = sin(angle),
+        dz = cos(angle),
+        range = near(a);
+      duration = left = 1.68 - level * 0.17;
+      zones.length = 0;
+      dash = null;
+      // A single set of footprints drives the projected warning and collision.
+      function disk(u, v, r) {
+        zones.push({ x: p.x + dx * v + dz * u, z: p.z + dz * v - dx * u, r });
+      }
+      switch (pattern) {
+        case 0:
+          disk(0, 0, 3.6);
+          for (let i = 1; i < level; i++) disk(i === 1 ? 4 : -4, -1, 3.3);
+          break;
+        case 1:
+          for (let i = 0; i < 16; i++) {
+            const theta = (2 * PI * i) / 16;
+            const radius = max(5, range);
+            disk(
+              radius * sin(theta),
+              radius * cos(theta) - range,
+              2.2 + 0.5 * level,
+            );
+          }
+          break;
+        case 2: {
+          const end = 4 + level;
+          for (let j = -range; j <= end; j += 2.3)
+            disk(0, j, 2.3 + 0.42 * level);
+          dash = ground(p.x + dx * end, p.z + dz * end);
+          break;
+        }
+        case 3:
+          for (let i = -3; i <= 3; i++) {
+            disk(i * 3, 0, 1.6 + 0.13 * level);
+            if (i) disk(0, i * 3, 1.6 + 0.13 * level);
+          }
+          break;
+        case 4:
+          disk(0, -1, 4.4 + 0.7 * level);
+          break;
+        case 5:
+          disk(0, 0, 2.5);
+          for (let j = 0; j < 6; j++) {
+            const theta = ((j + cycle * 0.5) * PI) / 3;
+            disk(5.9 * sin(theta), 5.9 * cos(theta), 1.8 + 0.23 * level);
+          }
+          break;
+        case 6:
+          for (let i = -4; i <= 4; i++) {
+            disk(i * 2, i * 1.8, 1.6 + 0.16 * level);
+            if (i) disk(-i * 2, i * 1.8, 1.6 + 0.16 * level);
+          }
+          break;
+        case 7:
+          for (let j = -4; j <= 4; j++) {
+            if (j !== (cycle % 2 ? 1 : -1)) disk(j * 3.4, 0, 1.9);
+            if (level > 1 && j !== 0) disk(j * 3.4, -4, 1.9);
+            if (level === 3 && j !== 0) disk(j * 3.4, 4, 1.9);
+          }
+      }
+      if (idx === 8 && level > 1) disk(cycle % 2 ? 4 : -4, 2, 3);
+      project();
+      note(2);
+    }
+    function resolve() {
+      clear();
+      wait = 0.92 - 0.11 * phase();
+      if (dash) impact = dash;
+      if (
+        shield > 0 ||
+        alt >= 3 ||
+        !zones.some(({ x, z, r }) => Math.hypot(x - p.x, z - p.z) < r)
+      )
+        return;
+      taken++;
+      s.heart -= phase() === 1 ? 1 : 2;
+      shield = 1.25;
+      note(-12);
+      if (s.heart <= 0) {
+        s.lost++;
+        s.heart = health();
+        s.amber = max(0, s.amber - 2);
+        setupRun(true);
+        face();
+        shield = 5;
+        cue(
+          "The rescue",
+          "Your pack carries you clear. Wounds you dealt remain.",
+          guide.position,
+        );
+      } else {
+        tell("Dodge the red rings or parry on gold.");
+        save();
+      }
+    }
+    function guard() {
+      if (lock > 0 || stun > 0) return;
+      if (!windowOpen()) {
+        lock = 0.7;
+        tell("Too early. Wait for gold.");
+        return;
+      }
+      parries++;
+      q.beasts[0] = max(1, q.beasts[0] - (wearing(0) ? 5 : 3));
+      if (wearing(4)) s.heart = min(health(), s.heart + 2);
+      clear();
+      left = 0;
+      wait = 0.15;
+      shield = stun = 1.6;
+      cool = 0;
+      hurt = 0.4;
+      note(28);
+      save();
+      tell("Crown open. Strike now!");
+    }
+    function tick(dt) {
+      const d = near(a),
+        awake = near(m.origin) < 34;
+      if (!started && (d < 12 || !hunting || q.beasts[0] < q.peak))
+        started = true;
+      if (started) fightSeconds += dt;
+      const charge = left > 0 ? 1 - left / duration : 0;
+      if (awake) bossPulse(site()[7], q.beasts[0] / q.peak, charge);
+      mount.rig.tick(t, charge, Math.min(1, hurt * 3));
+      m.label.enabled = awake;
+      m.label.el.textContent = windowOpen()
+        ? "C   Parry"
+        : site()[7] + "    " + q.beasts[0];
+      hurt = max(0, hurt - dt);
+      lock = max(0, lock - dt);
+      if (!awake) {
+        clear();
+        left = 0;
+        impact = null;
+      }
+      if (stun > 0) {
+        stun = max(0, stun - dt);
+        return;
+      }
+      if (left > 0) {
+        const wasGold = windowOpen();
+        left = max(0, left - dt);
+        if (!wasGold && windowOpen()) note(17);
+        if (pattern === 4 && d > 3) {
+          p.x = mix(p.x, a.x, 0.28 * dt);
+          p.z = mix(p.z, a.z, 0.28 * dt);
+        }
+        warning.material.color.setHex(windowOpen() ? 0xffdf54 : 0xff4424);
+        warning.material.opacity = 0.78 + 0.2 * cos(22 * left);
+        warning.position.y = windowOpen() ? 0.12 : 0;
+        if (!left) resolve();
+        return;
+      }
+      m.shell.rotation.y = Math.atan2(p.x - a.x, p.z - a.z);
+      if (!started) return;
+      wait -= dt;
+      if (awake && d < 9 && wait <= 0 && !impact) {
+        arm();
+        return;
+      }
+      const target = impact || (awake ? p : m.origin),
+        dist = Math.hypot(a.x - target.x, a.z - target.z);
+      const stride = impact ? 37 : !awake ? 9 : 4 + phase();
+      const step =
+        min(stride * dt, max(0, dist - (awake && !impact ? 4.6 : 0))) /
+        max(0.001, dist);
+      a.x = mix(a.x, target.x, step);
+      a.z = mix(a.z, target.z, step);
+      if (awake && !impact && d < 8 && d > 1) {
+        const angle = m.shell.rotation.y,
+          side = (cycle % 2 ? -1 : 1) * dt * (0.8 + phase() * 0.55);
+        a.x += cos(angle) * side;
+        a.z -= sin(angle) * side;
+      }
+      if (impact && dist < 0.25) impact = null;
+      a.y = floor(a.x, a.z);
+    }
+    return {
+      tick,
+      guard,
+      hide() {
+        clear();
+        mount.root.visible = false;
+        m.label.dy = 3.8;
+      },
+      hit(dmg) {
+        hurt = 0.35;
+        return stun > 0 ? dmg * 2 : dmg;
+      },
+      phase: () => ["Watchful", "Enraged", "Last stand"][phase() - 1],
+      cue: () =>
+        stun > 0
+          ? "Crown open. Space for double damage"
+          : windowOpen()
+            ? "C now to parry"
+            : left > 0
+              ? moves[pattern] + ". Parry on gold"
+              : near(a) > 8
+                ? "F to face. Move close and strike with Space."
+                : "Space to strike. Press C when the rings turn gold.",
+    };
+  }
 }

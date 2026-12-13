@@ -143,3 +143,81 @@
     "Night Post passed 3 charters, 48 deliveries, four relays, civic works, express, upgrades, return letters and reload",
   );
 }
+{
+  const assertWyrm = (test, name) => {
+    if (!test)
+      throw Error(
+        "Wyrm " +
+          name +
+          " " +
+          $("#mission").textContent +
+          " " +
+          $("#status").textContent +
+          " " +
+          JSON.stringify(book.citySaga.wyrm),
+      );
+  };
+  const enter = () => {
+    const launch = tools().find(
+      (t) => !t.hidden && t.textContent.startsWith("Challenge"),
+    );
+    assertWyrm(launch, "challenge tool");
+    launch.onclick();
+    tick();
+  };
+  const duel = () => book.citySaga.wyrm;
+  const run = () => {
+    extraKey("KeyF");
+    extraKey("KeyQ");
+    keys.KeyW = keys.ShiftLeft =
+      !btn.textContent.startsWith("Wait") && btn.textContent !== "Ring now";
+    if (btn.textContent === "Ring now") act();
+    tick(0.05);
+    keys.KeyW = keys.ShiftLeft = false;
+  };
+  startSaga(3, true);
+  enter();
+  tick(55);
+  assertWyrm(duel().deaths === 1, "timeout");
+  tick();
+  extraKey("KeyB");
+  tick();
+  assertWyrm(!duel().active && !book.citySaga.sent, "non destructive return");
+  for (let i = 0; i < 3; i++) {
+    enter();
+    let checkpoint = false;
+    for (let n = 0; n < 1100 && duel().active; n++) {
+      run();
+      if (!checkpoint && duel().phase === 1) {
+        startSaga(3);
+        assertWyrm(duel().active && duel().phase === 1, "saved chime");
+        checkpoint = true;
+      }
+    }
+    assertWyrm(duel().wins === i + 1 && !duel().active, "win " + i);
+    startSaga(3);
+  }
+  assertWyrm(
+    book.citySaga.coins === 21 && duel().wins === 3,
+    "persistent rewards",
+  );
+  for (let i = 0; i < 50 && btn.textContent !== "Take letter"; i++) {
+    extraKey("KeyF");
+    keys.KeyW = true;
+    tick(0.066);
+    keys.KeyW = false;
+  }
+  act();
+  tick();
+  assertWyrm(book.citySaga.taken, "take before direct");
+  bossRequested = true;
+  startSaga(3);
+  assertWyrm(duel().active && book.citySaga.taken, "direct entry");
+  extraKey("KeyB");
+  tick();
+  startSaga(3);
+  assertWyrm(!duel().active && book.citySaga.taken, "direct return");
+  console.log(
+    "Night Post beast passed three battles, six rescues, failure, phase resume and direct entry with mail",
+  );
+}

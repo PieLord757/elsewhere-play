@@ -51,7 +51,11 @@ function probe() {
   });
   window.addEventListener("load", () => {
     const chapter = new URLSearchParams(location.search).get("chapter");
-    if (chapter && !document.body.classList.contains("movie"))
+    if (
+      chapter &&
+      chapter !== "boss" &&
+      !document.body.classList.contains("movie")
+    )
       return report("Missing chapter opening");
     document.querySelector("#skip").click();
     let frames = 0;
@@ -69,6 +73,15 @@ function probe() {
           !document.querySelector("#mission").textContent.trim()
         )
           return report("No chapter objective");
+      }
+      if (chapter === "boss" && document.querySelector("#encounter").hidden) {
+        if (document.body.classList.contains("movie"))
+          document.querySelector("#skip").click();
+        if (frames < 90) return requestAnimationFrame(check);
+        return report(
+          "No boss in encounter " +
+            document.querySelector("#mission").textContent,
+        );
       }
       if (models.size !== expected) {
         if (frames < 250) return requestAnimationFrame(check);
@@ -102,7 +115,9 @@ function probe() {
           !document
             .querySelector("#entries")
             .textContent.includes(
-              chapter === "saga" ? "Campaign record" : "Endings found",
+              ["saga", "boss"].includes(chapter)
+                ? "Campaign record"
+                : "Endings found",
             )
         )
           return report("Incomplete journal");
@@ -125,13 +140,15 @@ function target() {
     routes[index] +
     "/?variant=" +
     (index + 1) +
-    (features === "saga"
-      ? "&chapter=saga"
-      : features === "encore"
-        ? "&chapter=encore"
-        : features
-          ? "&chapter=feature"
-          : "")
+    (features === "boss"
+      ? "&chapter=boss"
+      : features === "saga"
+        ? "&chapter=saga"
+        : features === "encore"
+          ? "&chapter=encore"
+          : features
+            ? "&chapter=feature"
+            : "")
   );
 }
 const server = http.createServer((req, res) => {

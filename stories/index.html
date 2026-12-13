@@ -185,6 +185,10 @@
         padding: 0.55em 0;
         border-bottom: 1px solid #ffe6aa66;
       }
+      #stories #boss {
+        color: var(--gold);
+        font-weight: 700;
+      }
       #stories a:hover,
       #stories a:focus-visible {
         color: var(--gold);
@@ -374,7 +378,7 @@
             <path d="M0 9h24m-8-8 8 8-8 8" /></svg
         ></a>
         <div id="stories" role="group" aria-label="Standalone stories">
-          <small>Stories</small>
+          <a id="boss">Boss fight</a>
           <a id="play"></a>
           <a id="encore"></a>
           <span id="found"></span>
@@ -481,6 +485,10 @@
         find("#play").href = "../" + slug + "/?chapter=feature";
         saga.href = first.href.replace("chapter=feature", "chapter=saga");
         second.href = first.href.replace("chapter=feature", "chapter=encore");
+        find("#boss").href = first.href.replace(
+          "chapter=feature",
+          "chapter=boss",
+        );
         first.textContent = "Act I\u2003" + firstTitle;
         second.textContent = "Act II\u2003" + secondTitle;
         second.title = "Start from a preset ending with a separate save";
@@ -530,6 +538,7 @@
           e.key === "Enter" &&
           document.activeElement !== find("#saga") &&
           document.activeElement !== find("#play") &&
+          document.activeElement !== find("#boss") &&
           document.activeElement !== find("#encore")
         ) {
           e.preventDefault();

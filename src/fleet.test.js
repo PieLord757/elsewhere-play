@@ -119,3 +119,93 @@
   keys.KeyA = keys.KeyD = keys.KeyW = keys.KeyS = keys.ShiftLeft = false;
   console.log("All 90 Crosswind Cup races cleared under par");
 }
+{
+  startSaga(1, true);
+  const press = (name) => {
+    const b = tools().find((t) => !t.hidden && t.textContent.startsWith(name));
+    if (!b) throw Error("Missing hunt tool " + name);
+    b.onclick();
+    tick();
+  };
+  press("Load");
+  press("Hunt");
+  const hunt = () => book.fleetSaga.hunt;
+  tick(20);
+  if (!hunt().failures || btn.textContent !== "Retry")
+    throw Error("Hunt failure not detected");
+  act();
+  tick();
+  let turn = 0,
+    prev = "",
+    reload = false;
+  const clear = () => {
+    keys.KeyA = keys.KeyD = keys.KeyW = keys.KeyS = false;
+  };
+  const solve = (side) => {
+    for (let i = 0; i < 6800; i++) {
+      const b = hunt();
+      const action = btn.textContent,
+        echo = tags.find((t) => t.enabled && t.el.textContent === "Echo");
+      clear();
+      if (b.ending) return;
+      if (!reload && b.round === 2) {
+        startSaga(1);
+        reload = true;
+        if (hunt().round !== 2) throw Error("Hunt reload lost");
+        continue;
+      }
+      if (action === "Retry")
+        throw Error("Pilot lost the beat " + JSON.stringify(b));
+      if (action === "Next giant") {
+        act();
+        tick();
+        continue;
+      }
+      if (!action && tools().filter((t) => !t.hidden).length === 3) {
+        tools()
+          .filter((t) => !t.hidden)
+          [side].onclick();
+        tick();
+        continue;
+      }
+      if (action === "Dash" && prev !== "Cooling" && prev !== "Dash") {
+        keys.KeyD = p.x < 14;
+        keys.KeyA = !keys.KeyD;
+        keys.KeyW = p.y < 105;
+        keys.KeyS = !keys.KeyW;
+        act();
+      } else if (echo) {
+        const v = echo.obj.getWorldPosition(V()).sub(p);
+        keys.KeyA = v.x < -0.27;
+        keys.KeyD = v.x > 0.27;
+        keys.KeyS = v.y < -0.27;
+        keys.KeyW = v.y > 0.27;
+        if ($("#mission").textContent.includes("Press Space")) act();
+      }
+      prev = action;
+      tick(0.0333);
+    }
+    throw Error(
+      "Leviathan route incomplete " +
+        JSON.stringify(hunt()) +
+        " " +
+        btn.textContent,
+    );
+  };
+  solve(0);
+  clear();
+  act();
+  tick();
+  if (book.fleetSaga.stock.length !== 1 || hunt().active)
+    throw Error("Harbor cargo lost");
+  bossRequested = true;
+  startSaga(1);
+  if (!hunt().active) throw Error("Direct hunt link missed");
+  solve(1);
+  clear();
+  if (book.fleetSaga.huntEndings.length !== 2)
+    throw Error("Missing giant finale");
+  console.log(
+    "Four giants, two routes, checkpoint, retry, both endings and harbor cargo passed",
+  );
+}

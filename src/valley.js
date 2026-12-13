@@ -1203,6 +1203,7 @@ function soul(runInfo = null) {
     lead.hidden = detour.hidden = true;
     convoy = caravan(runInfo, floor, spawn, arch, flies, abilities);
   }
+  let combatView = 0;
   update = (dt) => {
     if (choir?.active) {
       choir.tick(dt);
@@ -1287,6 +1288,23 @@ function soul(runInfo = null) {
       .addScaledVector(dir, (flies(form) ? -8 : -5.8) * zoom);
     camera.addScaledVector(V(cos(yaw), 0, -sin(yaw)), 0.98);
     camera.y = max(camera.y + 0.65, floor(camera.x, camera.z) + 1.1);
+    // Raise the camera above companions to keep feet and attack rings in view.
+    if (sagaActive()) {
+      const framing = !transfer && !flies(form)
+        ? 1 - smooth(7, 17, convoy.rivalRange) : 0;
+      combatView = mix(combatView, framing, 1 - exp(-dt * 7));
+      camera.y += combatView * 3.65;
+      camera.addScaledVector(dir, -combatView * 1.35);
+      const sightline = new T.Line3(camera,focus), centre = V(), closest = V();
+      for (const b of active) {
+        centre.copy(b.model.position);
+        centre.y += 1.05;
+        sightline.closestPointToPoint(centre,true,closest);
+        const behind = (centre.x-p.x)*dir.x+(centre.z-p.z)*dir.z < -.4;
+        b.model.visible = !(behind && centre.distanceToSquared(closest)<4.84);
+        if (!b.model.visible) b.label.enabled = false;
+      }
+    }
     cam.position.copy(camera);
     cam.lookAt(focus.clone().addScaledVector(dir, 6));
     sister.visible = stage >= 11;

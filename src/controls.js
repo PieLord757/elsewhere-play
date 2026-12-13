@@ -8,6 +8,9 @@ if (typeof window !== "undefined") {
   });
 }
 function start(i) {
+  resetClash();
+  const duel = bossRequested && sagaActive();
+  bossRequested = false;
   document.body.classList.remove("vista");
   if (outing) outing.leave(false, true);
   scenery.length = 0;
@@ -39,6 +42,7 @@ function start(i) {
     ? "Original story"
     : features[i][0];
   storyStart(i);
+  if (duel && i === 2) book.huntIndex ??= 0;
   document.body.classList.toggle("board", !!expedition && i !== 2);
   document.body.classList.toggle("helm", !!expedition && i === 1);
   if (scene) {
@@ -90,7 +94,14 @@ function start(i) {
     journey = readAtlas(i);
     journey.runs ??= {};
     makeFlight(i);
-  } else launchStory(i);
+  } else {
+    directBoss = duel;
+    launchStory(i);
+    directBoss = false;
+  }
+  if (sagaActive())
+    $("#keys").textContent +=
+      "    Z   Hold during a boss fight to slow time. Release to recharge.";
   if (sagaActive() && i === 2)
     $("#keys").textContent +=
       "    F   Face objective    C   Interact    E   Inhabit    H   Human form    Shift   Sprint";
@@ -117,27 +128,29 @@ function start(i) {
       shot(crossings[i].name, crossings[i].start, null, 8, 12);
     visitedStories.add("sky" + i);
   } else if (featureActive()) {
-    if (!book.featureIntro) {
+    if (!duel && !book.featureIntro) {
       if (!film) featureIntro();
       book.featureIntro = true;
       save();
     }
   } else missionIntro();
-  const query = sagaActive()
-    ? "?chapter=saga"
-    : featureActive()
-      ? encore
-        ? "?chapter=encore"
-        : "?chapter=feature"
-      : skyChapter
-        ? "?chapter=sky"
-        : onCoast()
-          ? ""
-          : mode === 4 && chambersMode && !expedition
-            ? "?chapter=chambers"
-            : expedition
-              ? "?route=" + expedition
-              : "";
+  const query = duel
+    ? "?chapter=boss"
+    : sagaActive()
+      ? "?chapter=saga"
+      : featureActive()
+        ? encore
+          ? "?chapter=encore"
+          : "?chapter=feature"
+        : skyChapter
+          ? "?chapter=sky"
+          : onCoast()
+            ? ""
+            : mode === 4 && chambersMode && !expedition
+              ? "?chapter=chambers"
+              : expedition
+                ? "?route=" + expedition
+                : "";
   try {
     if (location.protocol === "file:")
       history.replaceState(
@@ -384,8 +397,10 @@ function frame(now) {
     !document.hidden
   ) {
     if (!outing) steer(dt);
-    elapsed += dt;
-    update(dt);
+    const step = focusStep(dt);
+    elapsed += step;
+    clash.live = false;
+    update(step);
   }
   sky.position.copy(cam.position);
   sky.material.uniforms.time.value = time;
@@ -395,7 +410,8 @@ function frame(now) {
   $("#toast").style.opacity = toastTime > 0 ? 1 : 0;
   veil = max(0, veil - dt * 1.6);
   $("#veil").style.opacity = veil;
-  if (sounding && !film && time > beat) {
+  clashFrame(dt);
+  if (!clash.live && sounding && !film && time > beat) {
     beat = time + 1.8;
     note([0, 7, 12, 16, 19, 24][Math.floor(r(0, 6))], 5);
   }
@@ -416,7 +432,10 @@ function frame(now) {
 
 expedition = Number(new URLSearchParams(location.search).get("route"));
 encore = new URLSearchParams(location.search).get("chapter") === "encore";
-sagaRequested = new URLSearchParams(location.search).get("chapter") === "saga";
+bossRequested = new URLSearchParams(location.search).get("chapter") === "boss";
+sagaRequested =
+  bossRequested ||
+  new URLSearchParams(location.search).get("chapter") === "saga";
 featureRequested =
   sagaRequested ||
   encore ||

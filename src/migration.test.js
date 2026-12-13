@@ -10,11 +10,16 @@
     for (let j = 0; j < 3800 && !state().pledge; j++) {
       if (film) tick(0.6);
       const task = $("#mission").textContent;
+      if (task.includes("C now")) extraKey("KeyC");
       if (last !== state().step) {
         last = state().step;
         console.log("Valley", region, last, task);
       }
-      if (button("Strike") && last >= 2 && button("Call Bear")) {
+      if (
+        (button("Strike") || button("Parry")) &&
+        last >= 2 &&
+        button("Call Bear")
+      ) {
         tick(0.6);
         if (
           tags.some(

@@ -436,7 +436,7 @@ function tideSaga(pos, brother, face) {
   const flight = () => state.run;
   const town = () => cast[state.selected];
   const verse = () => town()[5][state.chapters[state.selected]];
-  const busy = () => !!choice;
+  const busy = () => (strait.active() ? strait.waiting() : !!choice);
   const center = V(),
     prior = V(),
     crossing = V();
@@ -541,6 +541,7 @@ function tideSaga(pos, brother, face) {
       best = state.best[run.title];
     let reward =
       3 +
+      min(3, state.strait.embers) +
       run.bonus +
       state.buildings[1] +
       (run.misses === 0 ? 2 : 0) +
@@ -764,7 +765,7 @@ function tideSaga(pos, brother, face) {
   const other = tool("Second", () => decide(1));
   const old = extraKey;
   extraKey = (k) => {
-    if (k === "KeyC") sound();
+    if (k === "KeyC") strait.active() ? strait.sing() : sound();
     else old?.(k);
   };
   $("#keys").textContent += "    C   Chime when the bell is white";
@@ -814,6 +815,7 @@ function tideSaga(pos, brother, face) {
     });
     return (
       s +
+      strait.log() +
       "<h3>Flight book</h3><p>" +
       state.flights +
       " deliveries. " +
@@ -914,6 +916,35 @@ function tideSaga(pos, brother, face) {
     laneLight.scale.setScalar(1 + 0.07 * sin(clock * 4));
     gate.scale.setScalar(1 + state.buildings[0] * 0.07);
   }
+  const regularTools = [
+    chimeButton,
+    dial,
+    retry,
+    retryYes,
+    no,
+    rank,
+    trades,
+    pay,
+    yes,
+    other,
+  ];
+  const strait = mourningStrait(state, face, () => {
+    setPoint();
+    face(objective);
+  });
+  function hideRoute() {
+    regularTools.forEach((b) => (b.hidden = true));
+    for (const k of keepers) {
+      k.lamp.visible = false;
+      k.mark.enabled = false;
+    }
+    gate.visible =
+      guide.enabled =
+      companion.visible =
+      preview.visible =
+      ribbon.visible =
+        false;
+  }
   if (state.at) p.copy(pos(state.at));
   if (!verse() && state.choices[state.selected] == null && !flight())
     choice = "ending";
@@ -922,16 +953,35 @@ function tideSaga(pos, brother, face) {
   let filmTime = 0;
   skyMotion = () => {
     if (film) {
-      motion(clamp(film.t - filmTime, 0, 0.08));
+      const dt = clamp(film.t - filmTime, 0, 0.08);
+      motion(dt);
+      if (strait.active()) {
+        hideRoute();
+        strait.animate(dt);
+      }
       filmTime = film.t;
     }
   };
+  let autoLaunch = directBoss && !strait.active();
   function tick(dt, ride, fly, changeWings) {
+    if (autoLaunch) {
+      autoLaunch = false;
+      if (!fly && !ride) {
+        changeWings();
+        fly = true;
+      }
+    }
     riding = ride;
     flying = fly;
     change = changeWings;
     filmTime = 0;
     motion(dt);
+    if (strait.active()) {
+      hideRoute();
+      prior.copy(p);
+      return strait.tick(dt, ride, fly, changeWings);
+    }
+    preview.visible = ribbon.visible = !!flight()?.path[flight().leg + 1];
     const run = flight(),
       i = state.selected;
     const dim =
@@ -1087,5 +1137,528 @@ function tideSaga(pos, brother, face) {
     );
     return objective;
   }
+  if (directBoss && !strait.active()) {
+    p.set(-83, 49, -132);
+    prior.copy(p);
+    strait.start.onclick();
+    face(V(-106, 62, -28));
+  }
   return { tick, choosing: busy };
+}
+
+// The sky serpent follows a continuous folding path. Every vertebra samples
+// the same path a little farther back, so all targets move with the creature.
+function straitBeast() {
+  const root = group(),
+    skin = 0x0d4259,
+    belly = 0x4fc6ce,
+    brass = 0xc19148,
+    ice = 0xb0ffff;
+  const ribs = seq(37, () => group(root));
+  const head = ribs[0];
+  const hide = new T.MeshStandardMaterial({
+    color: skin,
+    roughness: 0.28,
+    metalness: 0.47,
+  });
+  const scales = new T.MeshStandardMaterial({
+    color: 0x206881,
+    roughness: 0.33,
+    metalness: 0.58,
+  });
+  const lens = new T.MeshBasicMaterial({ color: C(ice).multiplyScalar(3) });
+  const shell = new T.SphereGeometry(1, 20, 14);
+  mesh(head, shell, hide, 0, 0, 0, 5.3, 4.6, 6.4);
+  mesh(head, shell, scales, 0, -0.8, 4.6, 3.6, 3.05, 4.7);
+  const jaw = group(head, 0, -2.3, 0.6);
+  mesh(jaw, shell, belly, 0, -0.28, 3.7, 3.95, 1.52, 5.2);
+  // Split horns, streamers and both pairs of flukes.
+  const flukes = [],
+    rays = [];
+  for (const side of [-1, 1]) {
+    mesh(head, round, brass, side * 3.62, 0.96, 3.4, 1.32, 1.71, 1.96);
+    mesh(head, round, lens, side * 4.16, 0.89, 4.03, 0.83, 1.06, 1.31);
+    mesh(head, round, skin, side * 4.72, 0.8, 4.45, 0.38, 0.88, 0.42);
+    for (let i = 0; i < 3; i++) {
+      const h = mesh(
+        head,
+        cone,
+        i === 2 ? ice : brass,
+        side * (2.4 + i),
+        4 + i * 1.57,
+        -i * 2,
+        1.38 - i * 0.31,
+        6 - i,
+        1.52 - i * 0.35,
+      );
+      h.rotation.set(-0.72, 0, -side * (0.42 + i * 0.12));
+    }
+    for (let i = 0; i < 7; i++) {
+      mesh(
+        head,
+        cone,
+        0xf6edce,
+        side * 2.5,
+        -2.3,
+        2.5 + 0.83 * i,
+        0.24,
+        1.22,
+        0.31,
+      ).rotation.z = PI;
+    }
+    for (const j of [3, 7, 34]) {
+      const fin = group(ribs[j], side * (j === 34 ? 0.2 : 2), 0, 0);
+      flukes.push({ fin, side, j });
+      const blades = [],
+        veins = [];
+      for (let k = 0; k < 17; k++) {
+        const span = (j === 3 ? 21 : j === 34 ? 13 : 9) * (1 - (0.41 * k) / 17);
+        const z = -k * 0.47;
+        blades.push([
+          side * span * 0.53,
+          0,
+          z,
+          span * 0.62,
+          0.35,
+          1.19,
+          k % 3 === 0 ? 0xe7a763 : 0x2f8f97,
+          0,
+          0.52 * side,
+          0,
+        ]);
+        veins.push([
+          side * span * 0.89,
+          0,
+          z - span * 0.24,
+          span * 0.24,
+          0.14,
+          0.19,
+          0x94f4ff,
+          0,
+          0.51 * side,
+          0,
+        ]);
+      }
+      batch(fin, round, blades, false);
+      batch(fin, round, veins, false, lens);
+    }
+    for (let k = 0; k < 3; k++) {
+      const line = new T.BufferGeometry(),
+        attr = new T.BufferAttribute(new Float32Array(29 * 3), 3);
+      line.setAttribute("position", attr);
+      const strand = new T.Line(
+        line,
+        new T.LineBasicMaterial({ color: k ? 0xffc672 : ice }),
+      );
+      strand.frustumCulled = false;
+      head.add(strand);
+      rays.push({ attr, side, k });
+    }
+  }
+  const plates = [],
+    crest = [],
+    lit = [],
+    pearls = [];
+  for (let j = 1; j < 37; j++) {
+    const s = 4.55 * Math.pow(1 - j / 38, 0.76);
+    plates.push([j, 0, 0, 0, s, s * 0.86, 3.65]);
+    for (const side of [-1, 1]) {
+      crest.push([j, s * side * 0.67, 0, 0, s * 0.36, s * 0.79, 2.8]);
+      lit.push([j, s * side * 0.89, -s * 0.19, 0, 0.26, s * 0.18, 2.75]);
+    }
+    pearls.push([j, 0, s * 0.94, -0.7, s * 0.31, s * 1.14, 1.2]);
+  }
+  const layers = [
+    [plates, shell, hide],
+    [crest, round, scales],
+    [lit, round, lens],
+    [
+      pearls,
+      cone,
+      new T.MeshStandardMaterial({
+        color: brass,
+        metalness: 0.61,
+        roughness: 0.32,
+      }),
+    ],
+  ].map(([data, geo, mat]) => {
+    const inst = new T.InstancedMesh(geo, mat, data.length);
+    inst.frustumCulled = false;
+    root.add(inst);
+    const parts = data.map(([j, x, y, z, w, h, d]) => {
+      const matrix = new T.Matrix4().makeScale(w, h, d);
+      if (data === pearls)
+        matrix.premultiply(new T.Matrix4().makeRotationX(-0.62));
+      return { j, matrix: matrix.setPosition(x, y, z) };
+    });
+    return { inst, parts };
+  });
+  const matrix = new T.Matrix4(),
+    ahead = V();
+  function drift(v, a, level) {
+    v.set(
+      -89 + 78 * sin(a),
+      60 + 11 * sin(a * 2.0) + 4 * sin(a * 4.0) + level * 2,
+      -89 + 67 * cos(a) + 15 * sin(a * 2),
+    );
+  }
+  function fly(t, level) {
+    const a = t * (0.132 + level * 0.021);
+    for (let j = 0; j < ribs.length; j++) {
+      const rib = ribs[j],
+        u = a - j * 0.042;
+      drift(rib.position, u, level);
+      drift(ahead, u + 0.007, level);
+      rib.lookAt(ahead);
+      rib.rotateZ(0.27 * cos(u * 2));
+      rib.updateMatrix();
+    }
+    layers.forEach(({ inst, parts }) => {
+      parts.forEach(({ j, matrix: local }, i) =>
+        inst.setMatrixAt(i, matrix.multiplyMatrices(ribs[j].matrix, local)),
+      );
+      inst.instanceMatrix.needsUpdate = true;
+    });
+    for (const { fin, j, side } of flukes)
+      fin.rotation.z = side * (0.23 + 0.43 * sin(t * 2.1 - j * 0.18));
+    jaw.rotation.x = 0.24 + 0.22 * sin(3 * t);
+    for (const { attr, side, k } of rays) {
+      for (let j = 0; j < 29; j++)
+        attr.setXYZ(
+          j,
+          side * (2.9 + 0.48 * j + sin(j * 0.35 + 2 * t + k) * j * 0.14),
+          -0.4 + j * 0.22 * sin(t * 1.7 - j * 0.28 + k),
+          7 - j * 0.63,
+        );
+      attr.needsUpdate = true;
+    }
+  }
+  return { root, ribs, fly };
+}
+function mourningStrait(state, face, restore) {
+  const record = (state.strait ??= { wins: 0, bonds: 0, embers: 0 });
+  const verses = [
+    [
+      "The empty bridle",
+      "A serpent came to the pier wearing Ivo’s bell. Its reins were cut. Its mouth was sewn shut.",
+      "She sings the name of the coast before it sank.",
+    ],
+    [
+      "The keeper of teeth",
+      "Scars on her jaw spell out a railway contract. Somebody used this creature to haul the dead.",
+      "The chains come away. She shakes a hundred passenger tickets into the surf.",
+    ],
+    [
+      "A cloud of daughters",
+      "Her hatchlings followed the bell. The storm will scatter them unless we can calm her heart.",
+      "A shoal of small lights gathers in the wake. The crossing belongs to them again.",
+    ],
+  ];
+  let monster,
+    elapsed = 0,
+    stormTimer = 0,
+    wasFlying = false,
+    boost = false,
+    echoUntil = 0;
+  const halo = group(),
+    shackle = ring(halo, 0, 0, 0, 7, 0x7bf8ff),
+    glow = ring(halo, 0, 0, 0, 6.4, 0xffe7a0);
+  const heart = mesh(halo, round, 0xffeba2, 0, 0, 0, 1.1, 1.6, 1.1, true);
+  const storm = group(),
+    hoops = [];
+  for (let j = 0; j < 3; j++) {
+    const hoop = ring(storm, 0, 0, 0, 14, 0xff4631);
+    hoop.rotation.y = (j * PI) / 3;
+    hoops.push(hoop);
+  }
+  const bolts = [];
+  for (let j = 0; j < 36; j++)
+    bolts.push([
+      14 * cos(j * 0.7),
+      0,
+      14 * sin(j * 0.7),
+      0.24,
+      25,
+      0.23,
+      0xff8368,
+      0,
+      j * 0.7,
+      0.14 * sin(j),
+    ]);
+  const flash = batch(storm, cube, bolts, false, new T.MeshBasicMaterial());
+  const active = () => record.fight;
+  const level = () => min(5, record.wins);
+  const title = () => verses[min(2, record.wins)][0];
+  const life = () => 4 + min(2, record.bonds);
+  const amount = (n) =>
+    [2 + min(3, level()), 2 + min(3, level()), 3 + min(2, level())][n];
+  const waiting = () => active() && (active().lost || active().phase === 3);
+  const label = tag(halo, "Catch ribbon", () => face(halo.position), 8, 400);
+  function visibility() {
+    const f = active();
+    label.enabled = halo.visible = !!f && !waiting();
+    if (monster) monster.root.visible = !!f;
+    storm.visible = false;
+    start.hidden = !!f;
+    leave.hidden = !f;
+    again.hidden = !f?.lost;
+    answer.hidden = !f || f.phase === 0 || !!waiting();
+    share.hidden = release.hidden = f?.phase !== 3;
+  }
+  function begin() {
+    if (film) return;
+    record.fight = { phase: 0, hit: 0, hp: life(), time: 0 };
+    elapsed = 0;
+    stormTimer = 5;
+    echoUntil = 0;
+    visibility();
+    animate(0);
+    face(halo.position);
+    save();
+    const focus = monster.ribs[4].position;
+    shot(title(), verses[min(2, record.wins)][1], focus, 7, 17);
+    film.rail = [V(-61, 80, 44), V(-29, 71, 8), focus];
+    film.secondLine =
+      "Follow the ribbons at her tail. Surge through them before the storm closes.";
+    film.serpentIntro = true;
+  }
+  function quit() {
+    if (film) return;
+    delete record.fight;
+    visibility();
+    save();
+    restore();
+  }
+  function resolve(bond) {
+    if (active()?.phase !== 3 || film) return;
+    const pay = 10 + level() * 4;
+    state.amber += pay;
+    record.wins++;
+    if (bond) record.bonds++;
+    else record.embers++;
+    const where = monster.ribs[0].position.clone();
+    quit();
+    shot(
+      bond ? "An open saddle" : "The first free crossing",
+      verses[min(2, record.wins - 1)][2] +
+        " You earned " +
+        pay +
+        " amber. " +
+        (bond
+          ? "She will shelter you in the next storm."
+          : "Her sparks now guide your deliveries."),
+      where,
+      7,
+      14,
+    );
+  }
+  const start = tool("Challenge the sky serpent", begin);
+  const leave = tool("Return to coast", quit);
+  const again = tool("Retry serpent", begin);
+  const answer = tool("Chime", sing);
+  const share = tool("Shelter the serpent", () => resolve(true));
+  const release = tool("Release the serpent", () => resolve(false));
+  const canSing = () =>
+    elapsed >= echoUntil &&
+    (active()?.phase === 1
+      ? sin(elapsed * 2.35) > 0.08
+      : cos(elapsed * 2.9) > 0.21);
+  function hurt(text) {
+    const f = active();
+    if (!f || waiting()) return;
+    f.hp--;
+    note(-12);
+    tell(text);
+    if (f.hp <= 0) {
+      f.lost = true;
+      visibility();
+      shot(
+        "Caught in the squall",
+        "The sea gives you back. Her bell is still calling.",
+        halo.position,
+        4,
+        6,
+      );
+    }
+    save();
+  }
+  function sing() {
+    const f = active();
+    if (!f || film || waiting() || !wasFlying || !f.phase) return;
+    if (p.distanceTo(halo.position) > 16)
+      return tell("Fly closer to the light.");
+    if (elapsed < echoUntil) return tell("Listen for the next beat.");
+    if (!canSing()) return hurt("Out of tune. Wait for white.");
+    if (f.phase === 2 && boost) return tell("Release Shift. Let her hear you.");
+    echoUntil = elapsed + 1.18;
+    progress();
+  }
+  function progress() {
+    const f = active();
+    if (!f) return;
+    note(12 + f.hit * 2);
+    f.hit++;
+    if (f.hit >= amount(f.phase)) {
+      f.hit = 0;
+      f.phase++;
+      stormTimer = 5;
+      const where = monster.ribs[0].position;
+      shot(
+        ["", "The iron collar", "A borrowed heartbeat", "The storm opens"][
+          f.phase
+        ],
+        [
+          "",
+          "A bell hangs from each wing. Answer when the golden circle turns white.",
+          "Match her pulse. Fly close without surging and chime on the white beat.",
+          "She lowers her head. Give her a place in the sanctuary or let her choose the sky.",
+        ][f.phase],
+        where,
+        5,
+        10,
+      );
+      visibility();
+    }
+    f.time = elapsed;
+    save();
+  }
+  function animate(dt) {
+    const f = active();
+    if (!f) return;
+    monster ??= straitBeast();
+    monster.root.visible = true;
+    elapsed += dt;
+    monster.fly(elapsed, level());
+    const target =
+      monster.ribs[f.phase === 0 ? 32 - f.hit * 6 : f.phase === 1 ? 3 : 0];
+    halo.position.copy(target.position);
+    if (f.phase === 1)
+      halo.position.add(
+        V(f.hit % 2 === 0 ? -13 : 13, 0, -3).applyQuaternion(target.quaternion),
+      );
+    halo.position.y += f.phase === 0 ? 4 : 7;
+    if (f.phase === 2) halo.position.z += 6;
+    halo.lookAt(cam.position);
+    glow.visible = canSing() || !f.phase;
+    heart.visible = glow.visible;
+    glow.scale.setScalar(0.9 + 0.1 * sin(elapsed * 6));
+    shackle.rotation.z = elapsed;
+  }
+  visibility();
+  if (active()) {
+    elapsed = active().time;
+    stormTimer = 4;
+    animate(0);
+  }
+  function tick(dt, riding, flying, change) {
+    const f = active();
+    if (film?.serpentIntro && film.t === 0) {
+      film.pos.copy(cam.position);
+      film.q.copy(cam.quaternion);
+      film.up.copy(cam.up);
+    }
+    animate(dt);
+    wasFlying = flying && !riding;
+    boost = !!(keys.ShiftLeft || keys.ShiftRight);
+    const d = p.distanceTo(halo.position);
+    if (!waiting() && !film) {
+      stormTimer -= dt;
+      const windup = 1.85 - level() * 0.12;
+      if (stormTimer <= windup && !storm.visible) {
+        storm.position.copy(p);
+        storm.visible = true;
+      }
+      if (stormTimer <= 0) {
+        if (p.distanceTo(storm.position) < 14)
+          hurt("Storm hit. Surge out of the red sphere.");
+        stormTimer = 4.8 - 0.39 * level();
+        storm.visible = false;
+      }
+      flash.visible = stormTimer < 0.3;
+      storm.rotation.y = elapsed * 0.6;
+      if (
+        !waiting() &&
+        f.phase === 0 &&
+        d < 12 &&
+        wasFlying &&
+        boost &&
+        inputs().lengthSq() > 0.3
+      )
+        progress();
+    }
+    const stage = f.phase;
+    const danger = storm.visible && p.distanceTo(storm.position) < 14;
+    const ready = canSing() && d < 16 && wasFlying && !(stage === 2 && boost);
+    const text =
+      stage === 0
+        ? "Catch the tail. Hold Shift and W."
+        : stage === 1
+          ? "Chase the wing bells."
+          : "Stay close and release Shift.";
+    label.el.textContent =
+      stage === 0 ? "Catch ribbon" : ready ? "Chime now" : "Follow bell";
+    answer.textContent = ready ? "Chime now" : "Chime";
+    action(
+      waiting()
+        ? ""
+        : riding
+          ? "Jump off"
+          : flying
+            ? "Fold wings"
+            : "Spread wings",
+      waiting() ? null : change,
+    );
+    $("#chapter").textContent = title();
+    goal(
+      f.lost
+        ? "The serpent slipped away. Retry or return to shore."
+        : stage === 3
+          ? "What should become of the sky serpent?"
+          : danger
+            ? "Storm closing. Move out of the red sphere."
+            : !wasFlying
+              ? "Spread your wings and press F."
+              : ready && stage
+                ? "Press C now."
+                : text + (stage ? " Press C on white." : ""),
+    );
+    info(
+      waiting()
+        ? ""
+        : headingTo(halo.position) + "    " + Math.round(d) + " m to light",
+    );
+    meter(
+      waiting()
+        ? ""
+        : "Spirit " +
+            f.hp +
+            "    " +
+            ["Ribbons", "Bells", "Heart"][stage] +
+            " " +
+            f.hit +
+            " of " +
+            amount(stage),
+    );
+    sky.material.uniforms.night.value = 0.53 + stage * 0.1;
+    sun.intensity = 1.9;
+    if (!waiting())
+      bossPulse(
+        "Sky serpent",
+        1 - (stage + f.hit / amount(stage)) / 3,
+        danger ? 1 : storm.visible ? 0.55 : 0.07,
+      );
+    return halo.position;
+  }
+  return {
+    active,
+    waiting,
+    animate,
+    tick,
+    sing,
+    start,
+    log: () =>
+      "<h3>The Mourning Strait</h3><p>Challenge the sky serpent to pause your current route. Space opens your wings. Track with F and hold W. Surge through her tail ribbons with Shift. Approach her bells and press C when white. Release Shift to match her heart. Escape red storms before they close.</p><p>Victories    " +
+      record.wins +
+      ". Shelter grants up to two extra spirit. Release grants up to three extra amber per delivery. Wins strengthen the next storm.</p>",
+  };
 }
