@@ -717,6 +717,353 @@ function floatCity(world, id, win) {
   update(0);
 }
 
+// The mechanism is built in the station clock's local XY plane. The timetable
+// owns the moving hand, the carrier rings own the planets, and the recovered
+// ship chart has priority over them both.
+function grandOrrery(face) {
+  const brass = 0xb67934,
+    edge = 0xffcf79,
+    blued = 0x1e3440,
+    copper = 0x91462a;
+  const frame = [],
+    ivory = [],
+    bolts = [],
+    cogs = [],
+    axes = [];
+  const turned = (rows, tint, segments = 96) => {
+    const shape = new T.LatheGeometry(
+      rows.map(([r, z]) => new T.Vector2(r, z)),
+      segments,
+    );
+    const obj = mesh(
+      face,
+      shape,
+      new T.MeshStandardMaterial({
+        color: tint,
+        metalness: 0.48,
+        roughness: 0.33,
+        side: T.DoubleSide,
+      }),
+    );
+    obj.rotation.x = PI / 2;
+    obj.castShadow = false;
+    finishSurface(obj, "bronze", 11, 1);
+    return obj;
+  };
+  // Flared bell housing, rolled outer lip, front bezel and recessed gasket.
+  turned(
+    [
+      [3.67, -0.75],
+      [4.11, -0.75],
+      [4.14, -0.67],
+      [4.25, -0.62],
+      [4.29, -0.51],
+      [4.29, -0.34],
+      [4.22, -0.29],
+      [4.25, -0.23],
+      [4.14, -0.18],
+      [4.12, -0.01],
+      [4.08, 0.04],
+      [4.02, 0.04],
+      [4, 0.1],
+      [3.91, 0.1],
+      [3.89, 0.05],
+      [3.74, 0.11],
+      [3.62, 0.11],
+      [3.6, 0.06],
+      [3.6, -0.2],
+    ],
+    0xe8b370,
+  );
+  turned(
+    [
+      [3.65, 0.105],
+      [3.79, 0.14],
+      [3.82, 0.115],
+      [3.98, 0.126],
+      [4, 0.106],
+    ],
+    blued,
+  );
+  turned(
+    [
+      [2.95, -0.15],
+      [2.99, 0.018],
+      [3.04, 0.066],
+      [3.105, 0.066],
+      [3.17, -0.1],
+    ],
+    edge,
+  );
+  // Lapis enamel. Baked radial graduations and twelve engraved solar houses
+  // allow inspection at arm's length without instancing thousands of letters.
+  const enamel = document.createElement("canvas");
+  enamel.width = enamel.height = 1024;
+  const ctx = enamel.getContext("2d");
+  ctx.translate(512, 512);
+  const lapis = ctx.createRadialGradient(-130, -160, 20, 0, 0, 512);
+  lapis.addColorStop(0, "#24798a");
+  lapis.addColorStop(0.7, "#0d3048");
+  lapis.addColorStop(1, "#04131e");
+  ctx.fillStyle = lapis;
+  ctx.fillRect(-512, -512, 1024, 1024);
+  ctx.strokeStyle = "#dcaf68";
+  for (const r of [
+    116, 122, 175, 205, 255, 321, 326, 408, 414, 469, 481, 493,
+  ]) {
+    ctx.lineWidth = r === 408 ? 3 : 1.3;
+    ctx.beginPath();
+    ctx.arc(0, 0, r, 0, tau);
+    ctx.stroke();
+  }
+  ctx.save();
+  for (let j = 0; j < 360; j++) {
+    ctx.rotate(tau / 360);
+    ctx.fillStyle = j % 15 ? "#bd9770" : "#fff1bc";
+    ctx.fillRect(-1, -406, 2, j % 15 ? (j % 5 ? 7 : 13) : 23);
+    if (j % 30 === 0) {
+      ctx.beginPath();
+      ctx.moveTo(0, -325);
+      ctx.lineTo(14, -358);
+      ctx.lineTo(0, -376);
+      ctx.lineTo(-14, -358);
+      ctx.closePath();
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(-7, -331);
+      ctx.quadraticCurveTo(-60, -389, -98, -366);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(7, -331);
+      ctx.quadraticCurveTo(60, -389, 98, -366);
+      ctx.stroke();
+    }
+  }
+  ctx.restore();
+  const texture = new T.CanvasTexture(enamel);
+  texture.colorSpace = T.SRGBColorSpace;
+  texture.anisotropy = 4;
+  const dial = mesh(
+    face,
+    new T.CircleGeometry(3.63, 112),
+    new T.MeshBasicMaterial({ map: texture }),
+    0,
+    0,
+    -0.12,
+  );
+  dial.castShadow = false;
+  dial.material.addEventListener("dispose", () => texture.dispose());
+  // Counter-rotating trains. Tooth pitch is constant. The small gears make
+  // exactly two revolutions for each revolution of the main wheel.
+  function gear(x, y, z, n, speed, phase) {
+    const g = group(face, x, y, z),
+      r = n * 0.03125,
+      parts = [];
+    for (let j = 0; j < n; j++) {
+      const a = (j * tau) / n;
+      for (const [rad, w, h, d, tint, offset] of [
+        [r - 0.12, 0.21, 0.21, 0.15, brass, 0],
+        [r + 0.02, 0.092, 0.14, 0.13, edge, 0],
+        [r - 0.2, 0.2, 0.04, 0.05, copper, 0.091],
+      ])
+        parts.push([
+          sin(a) * rad,
+          cos(a) * rad,
+          offset,
+          w,
+          h,
+          d,
+          tint,
+          0,
+          0,
+          -a,
+        ]);
+    }
+    for (let j = 0; j < 6; j++) {
+      const a = (j * tau) / 6;
+      for (const s of [-1, 1]) {
+        const rx = s * 0.065,
+          ry = (r - 0.06) * 0.5;
+        parts.push([
+          rx * cos(a) + ry * sin(a),
+          ry * cos(a) - rx * sin(a),
+          0,
+          0.06,
+          r - 0.2,
+          0.095,
+          brass,
+          0,
+          0,
+          -a + s * 0.085,
+        ]);
+      }
+    }
+    const teeth = batch(
+      g,
+      cube,
+      parts,
+      false,
+      new T.MeshStandardMaterial({ metalness: 0.32, roughness: 0.42 }),
+    );
+    finishSurface(teeth, "bronze");
+    axes.push(
+      [x, y, z, 0.26, 0.45, 0.26, brass, PI / 2],
+      [x, y, z + 0.245, 0.16, 0.058, 0.16, blued, PI / 2],
+    );
+    bolts.push([x, y, z + 0.29, 0.085, 0.085, 0.04, edge]);
+    cogs.push({ g, speed, phase });
+  }
+  for (const s of [-1, 1]) {
+    const x = s * 5.79;
+    gear(x, 1.55, -0.48, 48, 0.113 * s, 0);
+    gear(x, 3.8, -0.48, 24, -0.226 * s, PI / 24);
+    const pier = s * 7.73;
+    // The pier supports both gear shafts and the outer race. A ribbed shaft
+    // carries the gallery rail. A keystone locks the two braces to the wheel.
+    frame.push(
+      [pier, -1.03, -0.84, 0.63, 12.5, 0.8, blued],
+      [s * 5.97, 1.55, -0.83, 3.52, 0.23, 0.19, copper],
+      [s * 6.78, 3.8, -0.83, 2.35, 0.18, 0.19, brass],
+      [s * 4.74, 3.13, -0.83, 3.56, 0.23, 0.2, brass, 0, 0, s * 0.49],
+      [s * 6.06, 4.86, -0.87, 3.53, 0.17, 0.6, blued],
+      [s * 3.16, 4.46, -0.86, 6.2, 0.16, 0.23, brass, 0, 0, s * 0.13],
+    );
+    for (const h of [-6.94, -6.47, -2.04, 1.55, 3.8, 4.7, 5.03]) {
+      frame.push(
+        [pier, h, -0.83, 0.91, 0.21, 0.98, brass],
+        [pier, h + 0.154, -0.83, 0.77, 0.08, 0.91, copper],
+      );
+      bolts.push([pier, h, -0.27, 0.092, 0.092, 0.067, edge]);
+    }
+    for (let j = -2; j <= 2; j++)
+      axes.push([pier + j * 0.114, -1, -0.414, 0.036, 11.9, 0.036, brass]);
+    for (let j = 0; j < 15; j++) {
+      const a = (j * PI) / 28;
+      frame.push([
+        s * (4.3 + 3.39 * sin(a)),
+        1.43 + 3.35 * cos(a),
+        -0.9,
+        0.39,
+        0.095,
+        0.18,
+        edge,
+        0,
+        0,
+        -s * a,
+      ]);
+    }
+    for (let j = 0; j < 7; j++)
+      ivory.push([
+        s * (4.78 + 0.39 * j),
+        4.86,
+        -0.549,
+        0.23,
+        0.05,
+        0.023,
+        0xffc064,
+      ]);
+  }
+  for (let j = 0; j < 144; j++) {
+    const a = (tau * j) / 144;
+    const major = j % 12 === 0;
+    frame.push([
+      4.22 * sin(a),
+      4.22 * cos(a),
+      -0.09,
+      0.096,
+      0.25,
+      0.14,
+      copper,
+      0,
+      0,
+      -a,
+    ]);
+    if (j % 3 === 0)
+      bolts.push([
+        3.87 * sin(a),
+        3.87 * cos(a),
+        0.152,
+        0.063,
+        0.063,
+        0.045,
+        edge,
+      ]);
+    if (major)
+      ivory.push([
+        3.87 * sin(a),
+        3.87 * cos(a),
+        0.196,
+        0.13,
+        0.13,
+        0.083,
+        edge,
+        0,
+        0,
+        -a + PI / 4,
+      ]);
+  }
+  finishSurface(batch(face, cube, frame, false), "bronze");
+  finishSurface(batch(face, rod, axes, false), "bronze");
+  batch(face, round, bolts, false, new T.MeshBasicMaterial());
+  batch(face, cube, ivory, false, new T.MeshBasicMaterial());
+  const machine = group(face);
+  const carriers = [];
+  for (const [j, r] of [1.33, 1.94, 2.61].entries()) {
+    const pivot = group(machine, 0, 0, 0.19 + j * 0.16);
+    const angle = [-0.33, 0.45, -0.12][j];
+    pivot.rotation.z = angle;
+    const wheel = group(pivot);
+    const track = mesh(pivot, new T.TorusGeometry(r, 0.026, 5, 96), edge);
+    track.castShadow = false;
+    const tint = [0x56c4ff, 0xff8956, 0x8adfcb][j];
+    const balance = box(wheel, copper, r * 0.35, 0, 0, 1.3 * r, 0.06, 0.04);
+    balance.castShadow = false;
+    const planet = mesh(
+      wheel,
+      new T.SphereGeometry(0.146 + j * 0.038, 26, 16),
+      new T.MeshStandardMaterial({
+        color: tint,
+        roughness: 0.3,
+        emissive: tint,
+        emissiveIntensity: 0.46,
+      }),
+      r,
+      0,
+      0,
+    );
+    planet.castShadow = false;
+    mesh(
+      wheel,
+      round,
+      edge,
+      -r * 0.26,
+      0,
+      0,
+      0.105,
+      0.105,
+      0.048,
+      true,
+    ).castShadow = false;
+    if (j === 2)
+      mesh(
+        wheel,
+        new T.TorusGeometry(0.31, 0.037, 6, 48),
+        edge,
+        r,
+        0,
+        0,
+      ).rotation.x = 1.14;
+    carriers.push(wheel);
+  }
+  return (t, complete) => {
+    machine.visible = !complete;
+    for (const { g, speed, phase } of cogs) g.rotation.z = speed * t + phase;
+    for (let i = 0; i < 3; i++)
+      carriers[i].rotation.z =
+        t * [0.43, -0.274, 0.163][i] + [0.42, 1.65, 2.35][i];
+  };
+}
+
 // Grandfather's reading room. All permanent fittings share a small set of batches.
 // This generator is independent of the world and rescue seeds.
 function meridianWorkshop(rooms) {
@@ -966,6 +1313,7 @@ function meridianWorkshop(rooms) {
     0,
   );
   paint(floor, "slate", 5, 5);
+  if (!isSoftware && typeof window !== "undefined") curators(archive);
   if (!isSoftware && typeof window !== "undefined") {
     floor.material.userData.polished = true;
     floor.material.bumpScale = 0.015;
@@ -1084,6 +1432,8 @@ function meridianWorkshop(rooms) {
   batch(archive, cube, fittings, false, brass());
   // Set a midnight enamel sky inside the existing station clock.
   const face = group(archive, 0, 7.3, -12.6);
+  const clockwork =
+    !low && typeof window !== "undefined" ? grandOrrery(face) : null;
   mesh(
     face,
     new T.CylinderGeometry(3.81, 3.81, 0.16, 72),
@@ -1330,6 +1680,7 @@ function meridianWorkshop(rooms) {
   return (dt, stage, anim) => {
     telescopeTag.enabled = stage === 0 && !anim && !leg;
     if (stage !== 0) return;
+    clockwork?.(elapsed, leg === 4);
     sunDial.rotation.z = elapsed * 0.11;
     chart.visible = leg === 4;
     const next = stars[leg - 1];

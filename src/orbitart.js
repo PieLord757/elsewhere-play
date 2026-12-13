@@ -688,3 +688,269 @@ function portDetails(base, walls) {
   finishSurface(batch(base, rod, pipes, false), "metal", 1, 1);
   batch(base, cube, lamps, false, new T.MeshBasicMaterial());
 }
+
+// Home has two pressure vessels on separate foundations. The open axis leads
+// directly to the sighting lens. All dimensions use the tangent frame at Home.
+function buildTransferDock(parent) {
+  const casing = [],
+    fittings = [],
+    sleeves = [],
+    trim = [],
+    lights = [],
+    glass = [],
+    coils = [],
+    braces = [],
+    bends = [];
+  const ivory = 0xf3e8cf,
+    steel = 0x9eafbe,
+    carbon = 0x1a2431,
+    orange = 0xff6b19,
+    brass = 0xd9a651,
+    blue = 0x59dcff;
+  const body = new T.LatheGeometry(
+    [
+      [0, -1.88],
+      [0.62, -1.88],
+      [0.755, -1.76],
+      [0.783, -1.71],
+      [0.783, -0.83],
+      [0.76, -0.81],
+      [0.76, -0.65],
+      [0.79, -0.61],
+      [0.79, 0.99],
+      [0.77, 1.03],
+      [0.72, 1.11],
+      [0.665, 1.17],
+      [0.55, 1.24],
+      [0.43, 1.28],
+      [0.25, 1.31],
+      [0, 1.31],
+    ].map(([r, y]) => new T.Vector2(r, y)),
+    56,
+  );
+  // Cylinders use the Y axis. Rotate in local coordinates before placing
+  // the bolt ends and the four pieces that join each elbow.
+  const place = (list, p, d, c, rx = 0, ry = 0, rz = 0) =>
+    list.push([...p, ...d, c, rx, ry, rz]);
+  const strut = (a, b, r, col) => {
+    const vec = V(...b).sub(V(...a)),
+      length = vec.length();
+    const q = new T.Quaternion().setFromUnitVectors(
+      V(0, 1, 0),
+      vec.normalize(),
+    );
+    const e = new T.Euler().setFromQuaternion(q);
+    place(
+      braces,
+      V(...a)
+        .lerp(V(...b), 0.5)
+        .toArray(),
+      [r, length, r],
+      col,
+      e.x,
+      e.y,
+      e.z,
+    );
+  };
+  for (const side of [-1, 1]) {
+    const x = side * 3.37,
+      z = side < 0 ? -3.76 : -4.33,
+      y = side < 0 ? 0.68 : 0.34;
+    casing.push([x, y, z, 1, 1, 1, ivory]);
+    for (const [offset, radius, h, color] of [
+      [-0.73, 0.8, 0.18, carbon],
+      [-0.62, 0.825, 0.05, steel],
+      [0.09, 0.805, 0.22, orange],
+      [0.235, 0.805, 0.039, carbon],
+      [0.63, 0.8, 0.014, carbon],
+      [0.96, 0.815, 0.071, carbon],
+      [1.03, 0.79, 0.045, orange],
+      [1.31, 0.41, 0.084, carbon],
+      [1.375, 0.35, 0.05, steel],
+      [1.4, 0.23, 0.036, orange],
+    ]) {
+      sleeves.push([x, y + offset, z, radius, h, radius, color]);
+    }
+    // Inspection windows, spring-loaded latches, slotted heat vents and
+    // rivet lines wrap the circumference rather than floating on flat walls.
+    for (let j = 0; j < 18; j++) {
+      const a = (tau * j) / 18;
+      const polar = (list, r, l, w, h, d, c) =>
+        place(
+          list,
+          [x + r * sin(a), y + l, z + r * cos(a)],
+          [w, h, d],
+          c,
+          0,
+          a,
+        );
+      polar(fittings, 0.787, 0.795, 0.26, 0.226, 0.048, carbon);
+      polar(glass, 0.812, 0.795, 0.214, 0.155, 0.012, 0x1f485b);
+      polar(lights, 0.822, 0.844, 0.172, 0.012, 0.016, j % 4 ? blue : 0xffac61);
+      polar(fittings, 0.79, 0.45, 0.247, 0.26, 0.025, steel);
+      for (let k = 0; k < 4; k++)
+        polar(trim, 0.813, 0.37 + k * 0.051, 0.226, 0.025, 0.034, carbon);
+      polar(trim, 0.81, -0.34, 0.04, 0.54, 0.068, steel);
+      for (const h of [-0.51, -0.131, 0.29, 0.93])
+        polar(trim, 0.832, h, 0.055, 0.051, 0.046, brass);
+      if (j % 3 === 0)
+        polar(fittings, 0.809, 1.016, 0.105, 0.127, 0.094, steel);
+    }
+    // Recessed docking collar facing the walkway.
+    const cx = x - side * 0.78,
+      cy = y - 0.2;
+    for (const [off, r, depth, c] of [
+      [0, 0.575, 0.35, carbon],
+      [0.18, 0.532, 0.095, ivory],
+      [0.23, 0.475, 0.042, orange],
+      [0.26, 0.445, 0.05, carbon],
+      [0.29, 0.37, 0.035, steel],
+      [0.317, 0.31, 0.024, carbon],
+    ]) {
+      place(sleeves, [cx - side * off, cy, z], [r, depth, r], c, 0, 0, PI / 2);
+    }
+    for (let j = 0; j < 16; j++) {
+      const a = (j * tau) / 16;
+      place(
+        trim,
+        [cx - side * 0.256, cy + 0.5 * cos(a), z + 0.5 * sin(a)],
+        [0.071, 0.071, 0.071],
+        steel,
+        a,
+      );
+      place(
+        lights,
+        [cx - side * 0.328, cy + 0.27 * cos(a), z + 0.27 * sin(a)],
+        [0.026, 0.017, 0.078],
+        blue,
+        a,
+      );
+    }
+    const tx = x + side * 0.67,
+      tz = z + 0.69;
+    // Lattice service mast. Four corner rails support diagonal members and
+    // cantilevered floodlights. Keep the mast clear of the eclipse.
+    const height = side < 0 ? 3.36 : 2.54;
+    for (const sx of [-0.15, 0.15])
+      for (const sz of [-0.15, 0.15]) {
+        strut(
+          [tx + sx, -1.5, tz + sz],
+          [tx + sx, height, tz + sz],
+          0.032,
+          steel,
+        );
+        for (let j = 0; j < 8; j++) {
+          const top = height - 0.37 * j;
+          strut(
+            [tx + sx, top, tz + sz],
+            [tx - sz, top - 0.37, tz + sx],
+            0.016,
+            ivory,
+          );
+        }
+      }
+    for (let k = 0; k < 9; k++) {
+      place(
+        fittings,
+        [tx, height - k * 0.37, tz],
+        [0.383, 0.044, 0.383],
+        k % 3 ? carbon : orange,
+      );
+    }
+    place(sleeves, [tx, height + 0.28, tz], [0.024, 0.55, 0.024], steel);
+    place(lights, [tx, height + 0.57, tz], [0.063, 0.098, 0.063], 0xff3511);
+    // Bundled return pipes. The same swept quarter-turn is reused at each end.
+    for (let j = 0; j < 3; j++) {
+      const u = x + side * (0.18 * j - 0.19),
+        v = z + 0.96 + j * 0.048,
+        top = y + 1.57 - j * 0.11;
+      const color = [brass, steel, orange][j];
+      strut([u, -1, v], [u, top - 0.2, v], 0.048, color);
+      place(bends, [u, top - 0.2, v - 0.2], [1, 1, 1], color, 0, -PI / 2, 0);
+      strut([u, top, v - 0.2], [u, top, z + 0.06], 0.048, color);
+      strut([u, top, z + 0.06], [u, y + 1.24, z + 0.06], 0.051, color);
+      for (let k = 0; k < 5; k++)
+        place(
+          sleeves,
+          [u, top - 0.24 - k * 0.41, v],
+          [0.059, 0.05, 0.059],
+          carbon,
+        );
+    }
+    // A shorter pair of auxiliary tanks in front of the larger assemblies.
+    const ax = x - side * 0.05,
+      az = z + 1.82;
+    for (const s of [-1, 1]) {
+      const v = ax + s * 0.339,
+        top = side === 1 ? 1.39 : 0.94;
+      place(
+        sleeves,
+        [v, top - 1.4, az],
+        [0.294, 2.8, 0.294],
+        s === 1 ? steel : ivory,
+      );
+      place(coils, [v, top, az], [0.294, 0.26, 0.294], s === 1 ? steel : ivory);
+      for (let k = 0; k < 4; k++)
+        place(
+          sleeves,
+          [v, top - 0.08 - k * 0.29, az],
+          [0.306, 0.052, 0.306],
+          k === 1 ? orange : carbon,
+        );
+      place(sleeves, [v, top + 0.26, az], [0.108, 0.089, 0.108], carbon);
+      place(
+        lights,
+        [v, top + 0.31, az],
+        [0.125, 0.029, 0.125],
+        side === 1 ? blue : 0xff8322,
+      );
+    }
+    // Ribbed equipment bridge, with marker strips along its underside.
+    const bx = x + side * 0.71;
+    place(fittings, [bx, y + 0.69, tz], [0.32, 0.158, 1.04], carbon);
+    for (let k = 0; k < 9; k++)
+      place(trim, [bx, y + 0.71, tz + k * 0.122], [0.384, 0.237, 0.067], steel);
+    place(
+      lights,
+      [bx - side * 0.18, y + 0.69, tz + 0.55],
+      [0.027, 0.037, 1.15],
+      blue,
+    );
+    const lamp = new T.PointLight(side === 1 ? 0x91ddff : 0xffad70, 8, 5.7);
+    lamp.position.set(x - side * 1.72, 2.14, z + 1.19);
+    parent.add(lamp);
+  }
+  const tube = new T.CylinderGeometry(1, 1, 1, 32);
+  function metal(g, list, repeat = 1) {
+    const m = batch(parent, g, list, false, new T.MeshStandardMaterial());
+    finishSurface(m, "metal", repeat, 1);
+    m.material.metalness = 0.31;
+    m.material.bumpScale = 0.009;
+  }
+  metal(body, casing, 5);
+  metal(tube, sleeves, 3);
+  metal(new T.SphereGeometry(1, 24, 12), coils, 2);
+  metal(new T.TorusGeometry(0.2, 0.048, 8, 16, PI / 2), bends);
+  metal(new T.CylinderGeometry(1, 1, 1, 8), braces);
+  metal(cube, fittings);
+  batch(
+    parent,
+    cube,
+    trim,
+    false,
+    new T.MeshStandardMaterial({ metalness: 0.4, roughness: 0.38 }),
+  );
+  batch(
+    parent,
+    cube,
+    glass,
+    false,
+    new T.MeshStandardMaterial({
+      metalness: 0.41,
+      roughness: 0.11,
+      emissive: 0x042636,
+    }),
+  );
+  const bulbs = batch(parent, cube, lights, false, new T.MeshBasicMaterial());
+  bulbs.material.color.multiplyScalar(3.2);
+}

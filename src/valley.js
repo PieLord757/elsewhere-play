@@ -1453,6 +1453,7 @@ function redleafPilgrimage(land) {
       : (u + v - 1) * land(ax + size, az + size) + (1 - v) * b + (1 - u) * c;
   }
   const path = (z) => -0.8 * sin(z * 0.2 + 1.6) + smooth(15, 35, -z) * 8;
+  woodlandFloor(grove, ground, path);
   // Software uses one tapered cylinder per branch.
   const axis = V(0, 1, 0),
     rotation = new T.Quaternion(),
@@ -1590,6 +1591,369 @@ function redleafPilgrimage(land) {
     }
   }
   // Uneven thresholds, slate caps, brass bindings and tasseled ropes.
+  // A single set of shaped timbers is shared by the three thresholds.
+  // Profiles use metres relative to the top of the column.
+  const gateCentres = [],
+    lanterns = [],
+    tiles = [],
+    gilding = [],
+    pendants = [],
+    strands = [];
+  const brass = 0xefab4b,
+    ink = 0x24242d;
+  function carveThreshold(x, y, z) {
+    gateCentres.push([x, y, z, 1, 1, 1, 0xffffff]);
+    // Rounded tile ends, rafters and brass nail heads follow the roof sweep.
+    for (let j = -23; j <= 23; j++) {
+      const u = j / 23,
+        h = y + 0.485 + 0.66 * u ** 4,
+        slope = Math.atan(0.528 * u ** 3);
+      tiles.push([
+        x + 5 * u,
+        h,
+        z,
+        0.099,
+        1.49,
+        0.104,
+        j % 3 === 0 ? 0x434653 : 0x30303b,
+        PI / 2,
+        slope,
+      ]);
+      for (const s of [-1, 1]) {
+        gilding.push([
+          x + 5 * u,
+          h,
+          z + s * 0.75,
+          0.062,
+          0.062,
+          0.022,
+          j % 3 === 0 ? brass : 0x947048,
+        ]);
+        wood.push([
+          x + 5 * u,
+          h - 0.205,
+          z + s * 0.53,
+          0.093,
+          0.107,
+          0.36,
+          0x82321c,
+          0,
+          0,
+          slope,
+        ]);
+      }
+    }
+    // Both faces carry an inset five-petal plum crest.
+    for (const s of [-1, 1]) {
+      for (const w of [-1, 1]) {
+        wood.push([
+          x + w * 0.375,
+          y - 0.405,
+          z + s * 0.22,
+          0.038,
+          1.02,
+          0.064,
+          brass,
+        ]);
+        wood.push([
+          x,
+          y - 0.405 + w * 0.49,
+          z + s * 0.22,
+          0.77,
+          0.044,
+          0.066,
+          brass,
+        ]);
+      }
+      for (let j = 0; j < 5; j++) {
+        const a = (tau * j) / 5;
+        gilding.push([
+          x + 0.156 * sin(a),
+          y - 0.41 + 0.156 * cos(a),
+          z + s * 0.25,
+          0.094,
+          0.148,
+          0.029,
+          0xf7bf62,
+          0,
+          0,
+          -a,
+        ]);
+      }
+      gilding.push([x, y - 0.41, z + s * 0.28, 0.069, 0.069, 0.042, 0xd88929]);
+    }
+    // A braided straw shimenawa carries folded paper and brushes.
+    for (let j = -5; j <= 5; j++) {
+      const u = j / 5,
+        h = y - 1.63 + 0.52 * u * u;
+      if (j % 2 !== 0) {
+        pendants.push([x + u * 3.1, h - 0.02, z + 0.25, 1, 1, 1, 0xc68737]);
+        metal.push([
+          x + u * 3.1,
+          h - 0.11,
+          z + 0.25,
+          0.083,
+          0.067,
+          0.083,
+          brass,
+        ]);
+      } else {
+        for (let k = 0; k < 4; k++)
+          cloth.push([
+            x + u * 3.1 + (k % 2) * 0.048,
+            h - 0.13 - k * 0.116,
+            z + 0.26 + 0.024 * k,
+            0.127,
+            0.162,
+            0.012,
+            0xfff5dc,
+            0.14,
+            0,
+            k % 2 ? -0.52 : 0.52,
+          ]);
+      }
+    }
+  }
+  function carveLantern(x, y, z) {
+    lanterns.push([x, y, z, 1, 1, 1, 0xd5ccbb]);
+    for (let s of [-1, 1]) {
+      for (let k = -1; k <= 1; k++) {
+        wood.push([
+          x + k * 0.137,
+          y + 1.69,
+          z + s * 0.28,
+          0.022,
+          0.59,
+          0.026,
+          0x683623,
+        ]);
+        wood.push([
+          x + s * 0.28,
+          y + 1.69,
+          z + k * 0.137,
+          0.026,
+          0.59,
+          0.022,
+          0x683623,
+        ]);
+        wood.push([
+          x,
+          y + 1.69 + k * 0.155,
+          z + s * 0.283,
+          0.58,
+          0.024,
+          0.022,
+          0x854a27,
+        ]);
+        wood.push([
+          x + s * 0.283,
+          y + 1.69 + k * 0.155,
+          z,
+          0.022,
+          0.024,
+          0.58,
+          0x854a27,
+        ]);
+      }
+    }
+    for (let k = 0; k < 8; k++) {
+      const a = (k * PI) / 4;
+      gilding.push([
+        x + 0.235 * sin(a),
+        y + 0.79,
+        z + 0.235 * cos(a),
+        0.075,
+        0.199,
+        0.046,
+        0xb38151,
+        0,
+        a,
+      ]);
+    }
+    gilding.push([x, y + 2.63, z, 0.105, 0.148, 0.105, brass]);
+  }
+  function finishGates() {
+    const material = () => new T.MeshStandardMaterial({ side: T.DoubleSide });
+    // Turn the stone plinth, lotus cap and flared roof in one profile.
+    function turn(rows, n = 16) {
+      return new T.LatheGeometry(
+        rows.map(([r, h]) => new T.Vector2(r, h)),
+        n,
+      );
+    }
+    const post = turn(
+      [
+        [0.62, -0.41],
+        [0.62, 0.16],
+        [0.58, 0.22],
+        [0.48, 0.22],
+        [0.47, 0.31],
+        [0.37, 0.39],
+        [0.32, 0.5],
+        [0.26, 0.54],
+        [0.237, 0.58],
+        [0.229, 1.06],
+        [0.3, 1.08],
+        [0.32, 1.15],
+        [0.44, 1.23],
+        [0.545, 1.26],
+        [0.54, 1.37],
+        [0.37, 1.41],
+        [0, 1.41],
+      ],
+      12,
+    );
+    finishSurface(
+      batch(grove, post, lanterns, true, material()),
+      "limestone",
+      2,
+      1.4,
+    );
+    const hood = turn(
+      [
+        [0, 1.99],
+        [0.42, 1.99],
+        [0.49, 2.053],
+        [0.706, 2.06],
+        [0.77, 2.135],
+        [0.77, 2.19],
+        [0.67, 2.15],
+        [0.51, 2.169],
+        [0.33, 2.28],
+        [0.19, 2.47],
+        [0.215, 2.512],
+        [0.14, 2.55],
+        [0, 2.55],
+      ],
+      8,
+    );
+    const hoodMat = material();
+    hoodMat.color.set(0x465456);
+    finishSurface(batch(grove, hood, lanterns, true, hoodMat), "slate", 3, 1);
+    const tuft = turn(
+      [
+        [0, 0],
+        [0.068, -0.022],
+        [0.085, -0.074],
+        [0.063, -0.151],
+        [0.116, -0.39],
+        [0.164, -0.54],
+        [0.04, -0.51],
+      ],
+      16,
+    );
+    finishSurface(
+      batch(grove, tuft, pendants, false, material()),
+      "cloth",
+      2,
+      1,
+    );
+    batch(
+      grove,
+      new T.SphereGeometry(1, 6, 4),
+      gilding,
+      false,
+      new T.MeshStandardMaterial({ metalness: 0.38, roughness: 0.31 }),
+    );
+    finishSurface(
+      batch(
+        grove,
+        new T.CylinderGeometry(1, 1, 1, 10),
+        tiles,
+        true,
+        material(),
+      ),
+      "slate",
+    );
+    // Profiled eave with a dark ridge, gold reveal and curved red fascia.
+    const section = [
+      [-0.5, -0.27, 0x852813],
+      [0.5, -0.27, 0xc43916],
+      [0.53, -0.16, 0xb43717],
+      [0.56, -0.15, brass],
+      [0.58, -0.122, brass],
+      [0.73, -0.118, ink],
+      [0.73, 0.012, 0x454551],
+      [0, 0.255, ink],
+      [-0.73, 0.012, ink],
+      [-0.73, -0.118, ink],
+      [-0.58, -0.122, brass],
+      [-0.56, -0.15, brass],
+      [-0.53, -0.16, 0xb43717],
+      [-0.5, -0.27, 0x852813],
+    ];
+    const vertices = [],
+      tints = [],
+      uv = [],
+      idx = [];
+    for (let j = 0; j <= 48; j++) {
+      const u = j / 24 - 1;
+      for (let k = 0; k < section.length; k++) {
+        const [depth, height, color] = section[k],
+          p = vertices.length / 3;
+        vertices.push(5.115 * u, 0.485 + 0.66 * u ** 4 + height, depth);
+        tints.push(...C(color).toArray());
+        uv.push(j / 12, k * 0.17);
+        if (k && j) {
+          const q = p - section.length;
+          idx.push(q - 1, q, p, q - 1, p, p - 1);
+        }
+      }
+    }
+    const eave = new T.BufferGeometry();
+    eave.setAttribute("position", new T.Float32BufferAttribute(vertices, 3));
+    eave.setAttribute("color", new T.Float32BufferAttribute(tints, 3));
+    eave.setAttribute("uv", new T.Float32BufferAttribute(uv, 2));
+    eave.setIndex(idx);
+    eave.computeVertexNormals();
+    finishSurface(
+      batch(
+        grove,
+        eave,
+        gateCentres,
+        true,
+        new T.MeshStandardMaterial({ vertexColors: true, side: T.DoubleSide }),
+      ),
+      "wood",
+    );
+    for (let j = 0; j < 3; j++) {
+      const curve = new T.CatmullRomCurve3(
+        seq(107, (k) => {
+          const u = k / 53 - 1,
+            a = u * 33 + (tau * j) / 3;
+          return V(
+            3.35 * u,
+            -1.63 + 0.52 * u * u + 0.041 * sin(a),
+            0.25 + 0.041 * cos(a),
+          );
+        }),
+      );
+      strands.push(
+        ...gateCentres.map(([x, y, z]) => [
+          x,
+          y,
+          z,
+          1,
+          1,
+          1,
+          [0xba7b36, 0xe8b760, 0xdca048][j],
+        ]),
+      );
+      finishSurface(
+        batch(
+          grove,
+          new T.TubeGeometry(curve, 110, 0.043, 5, false),
+          strands,
+          false,
+          material(),
+        ),
+        "cloth",
+        10,
+        1,
+      );
+      strands.length = 0;
+    }
+  }
   const gates = [
     [0, -1.9, 1],
     [path(-18), -18, -1],
@@ -1636,11 +2000,13 @@ function redleafPilgrimage(land) {
         ]);
       const lx = x + s * 4.85,
         ly = ground(lx, z + 0.6);
-      stone.push(
-        [lx, ly + 0.22, z + 0.6, 0.88, 0.59, 0.88, 0x756958],
-        [lx, ly + 0.88, z + 0.6, 0.43, 0.98, 0.43, 0x8e7a66],
-        [lx, ly + 1.32, z + 0.6, 0.96, 0.19, 0.96, 0x56505a],
-      );
+      if (limbs) carveLantern(lx, ly, z + 0.6);
+      else
+        stone.push(
+          [lx, ly + 0.22, z + 0.6, 0.88, 0.59, 0.88, 0x756958],
+          [lx, ly + 0.88, z + 0.6, 0.43, 0.98, 0.43, 0x8e7a66],
+          [lx, ly + 1.32, z + 0.6, 0.96, 0.19, 0.96, 0x56505a],
+        );
       light.push([lx, ly + 1.69, z + 0.6, 0.53, 0.6, 0.53, 0xffb35d]);
       for (const dx of [-0.31, 0.31])
         for (const dz of [-0.31, 0.31])
@@ -1653,16 +2019,17 @@ function redleafPilgrimage(land) {
             0.074,
             0x502918,
           ]);
-      for (let j = 0; j < 4; j++)
-        roof.push([
-          lx,
-          ly + 2.06 + j * 0.1,
-          z + 0.6,
-          1.16 - 0.22 * j,
-          0.11,
-          1.16 - 0.22 * j,
-          0x3b4147,
-        ]);
+      if (!limbs)
+        for (let j = 0; j < 4; j++)
+          roof.push([
+            lx,
+            ly + 2.06 + j * 0.1,
+            z + 0.6,
+            1.16 - 0.22 * j,
+            0.11,
+            1.16 - 0.22 * j,
+            0x3b4147,
+          ]);
       metal.push([lx, ly + 2.51, z + 0.6, 0.135, 0.17, 0.135, 0xca914b]);
     }
     wood.push(
@@ -1670,73 +2037,76 @@ function redleafPilgrimage(land) {
       [x, lintel + 0.09, z, 9.45, 0.44, 0.64, 0x9b2b14],
       [x, lintel - 0.42, z, 0.76, 1.02, 0.39, 0x35222a],
     );
-    for (let n = -10; n <= 10; n++) {
-      const q = n * 0.485,
-        h = 0.35 + 0.53 * (n / 10) ** 4,
-        roll = 0.43 * (n / 10) ** 3;
-      roof.push([
-        x + q,
-        lintel + h + 0.14,
-        z,
-        0.56,
-        0.28,
-        1.11,
-        0x242934,
-        0,
-        0,
-        roll,
-      ]);
-      wood.push([
-        x + q,
-        lintel + h - 0.046,
-        z,
-        0.56,
-        0.13,
-        0.96,
-        0x78251e,
-        0,
-        0,
-        roll,
-      ]);
-      if (!isSoftware)
-        metal.push([
+    if (limbs) carveThreshold(x, lintel, z);
+    else {
+      for (let n = -10; n <= 10; n++) {
+        const q = n * 0.485,
+          h = 0.35 + 0.53 * (n / 10) ** 4,
+          roll = 0.43 * (n / 10) ** 3;
+        roof.push([
           x + q,
-          lintel + h + 0.15,
-          z + 0.56,
-          0.05,
-          0.095,
-          0.045,
-          0xe5a656,
-        ]);
-    }
-    for (let n = -10; n <= 10; n++) {
-      const u = n * 0.31,
-        h = lintel - 1.63 + 0.52 * (n / 10) ** 2;
-      wood.push([
-        x + u,
-        h,
-        z + 0.25,
-        0.34,
-        0.064,
-        0.064,
-        0xffc778,
-        0,
-        0,
-        (0.32 * n) / 10,
-      ]);
-      if (n % 2 === 0) {
-        cloth.push([
-          x + u,
-          h - 0.24,
-          z + 0.25,
-          0.11,
-          0.46,
-          0.02,
-          n % 4 === 0 ? 0xffebbf : 0xbd3220,
-          0.19,
+          lintel + h + 0.14,
+          z,
+          0.56,
+          0.28,
+          1.11,
+          0x242934,
           0,
-          0.1 * sin(n),
+          0,
+          roll,
         ]);
+        wood.push([
+          x + q,
+          lintel + h - 0.046,
+          z,
+          0.56,
+          0.13,
+          0.96,
+          0x78251e,
+          0,
+          0,
+          roll,
+        ]);
+        if (!isSoftware)
+          metal.push([
+            x + q,
+            lintel + h + 0.15,
+            z + 0.56,
+            0.05,
+            0.095,
+            0.045,
+            0xe5a656,
+          ]);
+      }
+      for (let n = -10; n <= 10; n++) {
+        const u = n * 0.31,
+          h = lintel - 1.63 + 0.52 * (n / 10) ** 2;
+        wood.push([
+          x + u,
+          h,
+          z + 0.25,
+          0.34,
+          0.064,
+          0.064,
+          0xffc778,
+          0,
+          0,
+          (0.32 * n) / 10,
+        ]);
+        if (n % 2 === 0) {
+          cloth.push([
+            x + u,
+            h - 0.24,
+            z + 0.25,
+            0.11,
+            0.46,
+            0.02,
+            n % 4 === 0 ? 0xffebbf : 0xbd3220,
+            0.19,
+            0,
+            0.1 * sin(n),
+          ]);
+        }
       }
     }
     const bx = x + side * 2.39;
@@ -1749,15 +2119,59 @@ function redleafPilgrimage(land) {
       metalness: 0.52,
       roughness: 0.34,
     });
-    mesh(
-      bell,
-      new T.CylinderGeometry(0.17, 0.41, 0.63, isSoftware ? 6 : 18),
-      bellMetal,
-      0,
-      -0.23,
-      0,
-    );
-    mesh(bell, rod, bellMetal, 0, -0.55, 0, 0.45, 0.095, 0.45);
+    if (limbs) {
+      const rim = [
+        [0.005, 0.136],
+        [0.071, 0.131],
+        [0.082, 0.048],
+        [0.149, 0.021],
+        [0.261, -0.041],
+        [0.287, -0.092],
+        [0.309, -0.108],
+        [0.309, -0.14],
+        [0.283, -0.159],
+        [0.302, -0.343],
+        [0.341, -0.37],
+        [0.34, -0.409],
+        [0.322, -0.413],
+        [0.39, -0.513],
+        [0.445, -0.538],
+        [0.448, -0.589],
+        [0.405, -0.612],
+        [0.355, -0.563],
+        [0.241, -0.323],
+        [0.201, -0.105],
+        [0.005, -0.063],
+      ];
+      const casting = new T.LatheGeometry(
+        rim.map(([r, h]) => new T.Vector2(r, h)),
+        32,
+      );
+      finishSurface(mesh(bell, casting, bellMetal), "bronze", 2, 1);
+      const pegs = seq(32, (k) => {
+        const theta = (k * PI) / 8;
+        return [
+          0.298 * sin(theta),
+          k < 16 ? -0.217 : -0.287,
+          0.298 * cos(theta),
+          0.026,
+          0.026,
+          0.026,
+          0xfed476,
+        ];
+      });
+      batch(bell, new T.IcosahedronGeometry(1, 0), pegs, false);
+    } else {
+      mesh(
+        bell,
+        new T.CylinderGeometry(0.17, 0.41, 0.63, isSoftware ? 6 : 18),
+        bellMetal,
+        0,
+        -0.23,
+        0,
+      );
+      mesh(bell, rod, bellMetal, 0, -0.55, 0, 0.45, 0.095, 0.45);
+    }
     const soul = mesh(
       bell,
       ball,
@@ -1795,7 +2209,8 @@ function redleafPilgrimage(land) {
   }
   finishSurface(batch(grove, rod, timber), "wood", 2, 3);
   finishSurface(batch(grove, cube, wood), "wood", 2, 1);
-  finishSurface(batch(grove, cube, roof), "slate", 1, 1);
+  if (limbs) finishGates();
+  else finishSurface(batch(grove, cube, roof), "slate", 1, 1);
   finishSurface(batch(grove, rod, metal), "bronze", 2, 1);
   finishSurface(batch(grove, cube, stone, false), "slate", 1, 1);
   finishSurface(batch(grove, cube, cloth, false), "cloth", 1, 1);

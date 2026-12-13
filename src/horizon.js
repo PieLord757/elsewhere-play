@@ -60,6 +60,7 @@ function riverHorizon(ground, city) {
     );
     if (!isSoftware) cliffs.scale.y = 0.24;
     scene.add(cliffs);
+    if (band === 2) escarpment(false, cliffs);
   }
   const y = ground(0, 34);
   const timber = [],
@@ -67,6 +68,13 @@ function riverHorizon(ground, city) {
     vines = [],
     flowers = [],
     chain = [];
+  const detailed = !isSoftware && typeof window !== "undefined";
+  const plinths = [],
+    brackets = [],
+    rims = [],
+    lamps = [],
+    housings = [],
+    ribs = [];
   // An old vine-covered pergola sits over the road out of the upper gardens.
   for (let side of [-1, 1]) {
     for (let z of [29, 33, 36]) {
@@ -75,21 +83,67 @@ function riverHorizon(ground, city) {
         [x, y + 0.2, z, 0.32, 9.4, 0.32, 0x492822],
         [x, y + 4.15, z, 0.23, 1.65, 0.28, 0x5b2920, 0, 0, side * 0.79],
       );
-      tiles.push(
-        [x, y - 0.75, z, 0.69, 5.2, 0.7, 0x987349],
-        [x, y + 1.83, z, 0.83, 0.17, 0.82, 0xe6bc81],
-        [x, y + 4.46, z, 0.56, 0.32, 0.58, 0xe9ae58],
-      );
+      if (detailed) {
+        plinths.push([x, y, z, 1, 1, 1, 0xd7b48c]);
+        // Small haunches below the beam, dark undercuts and a threaded collar.
+        for (const height of [0.04, 0.26, 1.55, 1.82])
+          rims.push([x, y + height, z, 0.392, 0.038, 0.392, 0xb48039]);
+        brackets.push([x, y + 1.93, z, 0.62, 0.11, 0.62, 0x315754]);
+        if (z === 29) {
+          const cx = x - side * 0.74;
+          const lampY = y + 2.67;
+          brackets.push(
+            [x - side * 0.4, y + 4.24, z, 0.91, 0.058, 0.074, 0xb88b3a],
+            [
+              x - side * 0.38,
+              y + 4.01,
+              z,
+              0.83,
+              0.056,
+              0.063,
+              0x895a34,
+              0,
+              0,
+              -side * 0.57,
+            ],
+            [cx, y + 3.65, z, 0.031, 1.21, 0.031, 0x382628],
+          );
+          housings.push([cx, lampY, z, 1, 1, 1, 0x865332]);
+          lamps.push([cx, lampY, z, 0.17, 0.447, 0.17, 0xffba61]);
+          for (let k = 0; k < 8; k++) {
+            const a = (k * PI) / 4;
+            ribs.push([
+              cx + 0.176 * sin(a),
+              lampY,
+              z + 0.176 * cos(a),
+              0.018,
+              0.5,
+              0.018,
+              0x4a3328,
+              0,
+              a,
+            ]);
+          }
+          for (const h of [-0.19, 0.19])
+            rims.push([cx, lampY + h, z, 0.195, 0.038, 0.195, 0xd2a555]);
+        }
+      } else
+        tiles.push(
+          [x, y - 0.75, z, 0.69, 5.2, 0.7, 0x987349],
+          [x, y + 1.83, z, 0.83, 0.17, 0.82, 0xe6bc81],
+          [x, y + 4.46, z, 0.56, 0.32, 0.58, 0xe9ae58],
+        );
     }
     if (!isSoftware)
       for (const z of [29, 33, 36]) {
-        for (const [h, w] of [
-          [0.18, 0.74],
-          [1.61, 0.76],
-          [1.95, 0.48],
-          [2.04, 0.41],
-        ])
-          tiles.push([side * 3.64, y + h, z, w, 0.073, w, 0xc89e62]);
+        if (!detailed)
+          for (const [h, w] of [
+            [0.18, 0.74],
+            [1.61, 0.76],
+            [1.95, 0.48],
+            [2.04, 0.41],
+          ])
+            tiles.push([side * 3.64, y + h, z, w, 0.073, w, 0xc89e62]);
         for (let k = 0; k < 8; k++)
           timber.push([
             side * 3.64 + 0.14 * sin((k * PI) / 4),
@@ -155,7 +209,97 @@ function riverHorizon(ground, city) {
     }
   }
   finishSurface(batch(city, cube, timber), "wood", 2, 1);
-  finishSurface(batch(city, cube, tiles), "limestone");
+  if (tiles.length) finishSurface(batch(city, cube, tiles), "limestone");
+  if (detailed) {
+    // Turn the stone and bronze in profile. Cut ten vertical flutes into the
+    // shaft before baking normals. Keep the base and neck circular.
+    function turn(profile, segments, flutes = false) {
+      const g = new T.LatheGeometry(
+        profile.map(([r, h]) => new T.Vector2(r, h)),
+        segments,
+      );
+      const pos = g.attributes.position;
+      if (flutes)
+        for (let i = 0; i < pos.count; i++) {
+          const x = pos.getX(i),
+            z = pos.getZ(i),
+            h = pos.getY(i);
+          const f =
+            h > 0.3 && h < 1.54
+              ? 1 - 0.064 * (1 + cos(10 * Math.atan2(x, z)))
+              : 1;
+          pos.setXYZ(i, x * f, h, z * f);
+        }
+      g.computeVertexNormals();
+      return g;
+    }
+    const shaft = turn(
+      [
+        [0.45, -3.4],
+        [0.45, -0.14],
+        [0.4, -0.06],
+        [0.39, 0.04],
+        [0.427, 0.081],
+        [0.425, 0.146],
+        [0.36, 0.22],
+        [0.36, 0.31],
+        [0.32, 1.5],
+        [0.34, 1.55],
+        [0.37, 1.59],
+        [0.39, 1.69],
+        [0.445, 1.76],
+        [0.43, 1.82],
+        [0.455, 1.86],
+        [0.45, 1.89],
+        [0.19, 1.89],
+      ],
+      40,
+      true,
+    );
+    const stone = finishSurface(
+      batch(city, shaft, plinths),
+      "limestone",
+      1.1,
+      1.4,
+    );
+    stone.material.flatShading = false;
+    const housing = turn(
+      [
+        [0.001, -0.52],
+        [0.063, -0.455],
+        [0.044, -0.39],
+        [0.165, -0.285],
+        [0.212, -0.243],
+        [0.211, -0.204],
+        [0.128, -0.211],
+        [0.128, 0.207],
+        [0.202, 0.219],
+        [0.245, 0.252],
+        [0.242, 0.278],
+        [0.129, 0.339],
+        [0.066, 0.44],
+        [0.074, 0.487],
+        [0.012, 0.512],
+      ],
+      16,
+    );
+    finishSurface(batch(city, housing, housings, false), "bronze", 2, 1);
+    finishSurface(
+      batch(city, new T.CylinderGeometry(1, 1, 1, 24), rims, false),
+      "bronze",
+      2,
+      1,
+    );
+    finishSurface(batch(city, cube, brackets.concat(ribs), false), "bronze");
+    const glass = batch(
+      city,
+      new T.CylinderGeometry(1, 1, 1, 16),
+      lamps,
+      false,
+      new T.MeshBasicMaterial(),
+    );
+    glass.material.color.multiplyScalar(3.6);
+  }
   if (vines.length) {
     gardenSprig(city, vines);
     gardenSprig(city, flowers, true);

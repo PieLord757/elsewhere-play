@@ -129,3 +129,7 @@ Run `node build.cjs` and then `node render.test.cjs` from src. The test opens ea
 The renderer reads 13 original generated surface tiles from masonry.webp and earth.webp. It derives color, surface relief and roughness from each tile. A procedural texture remains available if a sheet fails to load. Software rendering uses reduced geometry and simpler materials. The highest quality setting uses four samples per pixel for smoother edges.
 
 The distant range uses an original generated panorama in alpine.webp. Its mirrored wrap covers a complete turn. Terrain, trees, buildings and reflections remain separate 3D elements. The highest quality setting samples moving fog in world space and the current sun shadow map. The archive uses a separate reflected view of the room for the polished floor. The renderer skips this pass on lower settings.
+
+## Environment models
+
+Each game loads the [3D models it uses](MODELS.md) from the same directory as game.js. The nine GLB files contain their own textures. The game shares each loaded mesh across repeated objects. A failed download leaves the original terrain and traversal intact. The software renderer omits these models. The Chrome test checks how many distinct models attach to each scene, including the standalone build.

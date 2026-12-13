@@ -531,6 +531,8 @@ function journeyRanger() {
     );
   scarf.frustumCulled = false;
   finishSurface(scarf, "cloth");
+  const mantle =
+    detail && typeof window !== "undefined" ? travelMantle(chest) : null;
   let previous = 0,
     stride = 0,
     air = 0,
@@ -544,6 +546,7 @@ function journeyRanger() {
     phase += dt * 10.8;
     const sw = sin(phase) * stride,
       breath = sin(2.3 * t);
+    mantle?.(t, dt, stride, air, sw);
     hips.rotation.y = 0.092 * sw;
     chest.rotation.set(
       -0.118 * stride - 0.018 * breath,
@@ -555,6 +558,7 @@ function journeyRanger() {
       0.106 * sw + 0.094 * sin(0.93 * t),
       -0.028 * sw,
     );
+    if (mantle) pack.position.z = 0.336 + 0.019 * breath;
     pack.rotation.x = 0.061 * stride * cos(2 * phase - 0.5);
     bun.rotation.x = 0.08 * stride * sin(2 * phase - 0.9) + 0.024 * breath;
     let support = 0;
@@ -599,4 +603,98 @@ function journeyRanger() {
   };
   actor.tick(0, false);
   return actor;
+}
+
+// The shoulder yoke holds a pleated travelling cloak. Adjacent sections
+// transfer drag down the cloth, so the hem settles after the wearer stops.
+function travelMantle(chest) {
+  const cols = 48,
+    rows = 48,
+    panel = new T.PlaneGeometry(1, 1, cols, rows);
+  const verts = panel.attributes.position,
+    colors = [],
+    lengths = [],
+    folds = [];
+  const indigo = mode === 4 ? 0x194965 : 0x175252;
+  for (let i = 0; i <= rows; i++)
+    for (let j = 0; j <= cols; j++) {
+      const u = (j / cols) * 2 - 1,
+        v = i / rows;
+      const rib = sin(u * PI * 5 + v * 0.5) + 0.39 * sin(32 * u - v);
+      const edge = Math.min(j, cols - j);
+      const border = edge === 1 || i === rows - 2 || i === rows - 5;
+      const embroidered =
+        i > rows - 10 && i < rows - 5 && Math.abs((j % 8) - 4) === rows - 6 - i;
+      const color = C(
+        border || embroidered
+          ? 0xe8ad50
+          : i > rows - 2 || edge === 0
+            ? 0x7d2a16
+            : indigo,
+      );
+      colors.push(...color.multiplyScalar(1.1 + rib * 0.19).toArray());
+      lengths.push(1.16 - 0.17 * u * u + 0.025 * sin(10 * u));
+      folds.push(rib);
+    }
+  panel.setAttribute("color", new T.Float32BufferAttribute(colors, 3));
+  const cloak = mesh(
+    chest,
+    panel,
+    new T.MeshStandardMaterial({
+      vertexColors: true,
+      side: T.DoubleSide,
+      roughness: 0.84,
+    }),
+  );
+  finishSurface(cloak, "cloth");
+  cloak.material.bumpScale = 0.003;
+  cloak.frustumCulled = false;
+  const sway = new Float32Array(rows + 1),
+    speed = new Float32Array(rows + 1);
+  return (t, dt, stride, air, sw) => {
+    let remaining = dt;
+    while (remaining > 0) {
+      const step = min(0.008, remaining);
+      for (let i = rows; i > 0; i--) {
+        const v = i / rows;
+        const target =
+          0.14 +
+          stride * 0.45 +
+          air * 0.87 +
+          sin(t * 2.1 - 2 * v) * 0.07 +
+          0.07 * sw;
+        const tension = (sway[i - 1] - sway[i]) * 410;
+        speed[i] += step * (tension + 65 * (target - sway[i]) - 17 * speed[i]);
+        sway[i] += step * speed[i];
+      }
+      remaining -= step;
+    }
+    for (let j = 0; j <= cols; j++) {
+      const u = (j / cols) * 2 - 1;
+      let y = 0.56,
+        z = 0.225 - 0.133 * u * u;
+      for (let i = 0; i <= rows; i++) {
+        const v = i / rows,
+          k = i * (cols + 1) + j;
+        const angle = sway[i] + 0.07 * sin(t * 3 + u * 3 - v * 5);
+        if (i) {
+          y -= (cos(angle) * lengths[k]) / rows;
+          z += (sin(angle) * lengths[k]) / rows;
+        }
+        const spread = 0.3 + 0.11 * v + 0.19 * v * air;
+        const back = Math.max(
+          z,
+          0.209 - 0.09 * u * u + 0.23 * smooth(0.36, 0.68, v),
+        );
+        verts.setXYZ(
+          k,
+          u * spread + v * v * (0.04 * sin(t * 2 - v * 3) + 0.064 * sw),
+          y,
+          back + (0.014 + 0.026 * v) * folds[k],
+        );
+      }
+    }
+    verts.needsUpdate = true;
+    panel.computeVertexNormals();
+  };
 }

@@ -629,6 +629,7 @@ function spacePort(planets, loc, go) {
     const base = group(a),
       radius = loc[i][3];
     base.position.set(0, radius, 0);
+    const homeDock = i === 0 && !isSoftware && typeof window !== "undefined";
     let walls = [],
       lights = [];
     for (let j = 0; j < 26; j++) {
@@ -636,6 +637,7 @@ function spacePort(planets, loc, go) {
         d = 3.6 + 2.72 * sin(j * 2.6) ** 2,
         x = d * cos(u),
         z = d * sin(u);
+      if (homeDock && z < 0) continue;
       if ((z > 1 && abs(x) < 2) || (z < 0 && abs(x) < 2)) continue;
       let h = 1.16 + 0.8 * sin(j * 7);
       walls.push(
@@ -660,6 +662,7 @@ function spacePort(planets, loc, go) {
       finishSurface(batch(base, cube, walls), "metal", 1, 2);
       fittings[i] = group(base);
       portDetails(fittings[i], walls);
+      if (homeDock) buildTransferDock(fittings[i]);
     }
     batch(base, cube, lights, false, new T.MeshBasicMaterial());
     const mast = group(base, 3, 0.2, -2);

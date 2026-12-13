@@ -35,6 +35,8 @@ function probe() {
   );
   window.addEventListener("unhandledrejection", (e) => report(e.reason));
   console.error = (...args) => report(args.join(" ").slice(0, 600));
+  const models = new Set();
+  document.addEventListener("modelready", (e) => models.add(e.detail), true);
   const images = [];
   // Three.js creates images with createElementNS. Material sheets use new Image.
   const proto = HTMLImageElement.prototype,
@@ -51,6 +53,18 @@ function probe() {
     let frames = 0;
     function check() {
       if (++frames < 12) return requestAnimationFrame(check);
+      const expected = [3, 2, 3, 1, 4][
+        Number(
+          document.body.dataset.start ||
+            new URLSearchParams(location.search).get("variant"),
+        ) - 1
+      ];
+      if (models.size !== expected) {
+        if (frames < 250) return requestAnimationFrame(check);
+        return report(
+          "Expected " + expected + " models but loaded " + models.size,
+        );
+      }
       const canvas = document.querySelector("canvas"),
         gl = canvas.getContext("webgl2");
       if (!gl || gl.isContextLost() || gl.getError() !== gl.NO_ERROR)
@@ -114,6 +128,15 @@ const server = http.createServer((req, res) => {
     [
       "/game.js",
       "/alpine.webp",
+      "/statue.glb",
+      "/gauge.glb",
+      "/meteor.glb",
+      "/cask.glb",
+      "/fern.glb",
+      "/mossrock.glb",
+      "/amphora.glb",
+      "/cliff.glb",
+      "/sedge.glb",
       "/earth.webp",
       "/masonry.webp",
       "/Cinzel.ttf",

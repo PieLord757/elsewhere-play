@@ -179,6 +179,7 @@ function archipelago(solids) {
     m.computeBoundingSphere();
   }
   if (!isSoftware) pierGarden();
+  woodlandFloor(scene, coastGround, () => 0, true);
   trees(scene, orchard, [0xe8778e, 0xe6a4c7, 0xa766a0]);
   // A broken aqueduct points at the last island. Each span has a navigable arch.
   for (let i = 0; i < 12; i++) {
@@ -275,7 +276,13 @@ function archipelago(solids) {
     ).rotation.z = -a;
   }
   if (!isSoftware) for (const r of ridge) r[4] *= 0.29;
-  batch(scene, new T.CylinderGeometry(0.13, 1, 2, 7), ridge, false);
+  const peaks = batch(
+    scene,
+    new T.CylinderGeometry(0.13, 1, 2, 7),
+    ridge,
+    false,
+  );
+  escarpment(true, peaks);
   const coastalForest = !isSoftware && typeof window !== "undefined";
   if (!coastalForest)
     groundCover(
@@ -834,6 +841,147 @@ function coast() {
   };
 }
 
+// Eight matching roofs. Shape the copper fascia, tile rolls and lacquered
+// soffit from the same cross section so the viewer can fly underneath.
+function buildPierRoofs(seats) {
+  const skins = [],
+    edges = [],
+    timbers = [],
+    caps = [],
+    brackets = [];
+  for (const [x, y, z] of seats) {
+    skins.push([x, y, z, 1, 1, 1, 0x437082]);
+    caps.push([x, y + 0.45, z, 1, 1, 1, 0xf7bd66]);
+    for (const side of [-1, 1]) {
+      edges.push([x, y, z, 1, 1, 1, 0xf4ba63, 0, side > 0 ? 0 : PI]);
+      brackets.push([x, y - 0.38, z, 1, 1, 1, 0xaf5231, 0, side > 0 ? 0 : PI]);
+      for (const face of [-1, 1]) {
+        caps.push([
+          x + side * 1.58,
+          y + 0.36,
+          z + face * 0.89,
+          0.56,
+          0.56,
+          0.56,
+          0xe7a155,
+        ]);
+        timbers.push([
+          x + side * 0.36,
+          y - 0.27,
+          z + face * 0.45,
+          0.97,
+          0.18,
+          0.19,
+          0x603127,
+        ]);
+        timbers.push([
+          x + side * 0.77,
+          y - 0.105,
+          z + face * 0.45,
+          0.93,
+          0.128,
+          0.225,
+          0xaa4730,
+        ]);
+      }
+      for (let j = 0; j < 9; j++) {
+        const q = (j + 0.5) / 9;
+        timbers.push([
+          x + side * q * 1.46,
+          y - 0.06 + 0.15 * q ** 4,
+          z,
+          0.095,
+          0.12,
+          1.63 + 0.21 * q ** 3,
+          0x693122,
+        ]);
+      }
+    }
+  }
+  const trim = new T.MeshStandardMaterial({ side: T.DoubleSide });
+  function build(list, g, surface, repeat, casts = false) {
+    finishSurface(batch(scene, g, list, casts, trim), surface, repeat, 1);
+  }
+  // A steep crown flattens out, then lifts towards each corner.
+  const section = (u, v) =>
+    0.098 + 0.39 * (1 - abs(u)) ** 2 + 0.19 * u ** 6 + 0.114 * u ** 4 * v ** 4;
+  const tiles = new T.PlaneGeometry(1, 1, 32, 32),
+    p = tiles.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const u = p.getX(i) * 2,
+      v = -p.getY(i) * 2;
+    p.setXYZ(
+      i,
+      u * 1.58,
+      section(u, v) + 0.039 * Math.cos(PI * 16 * v),
+      v * (0.81 + 0.116 * u ** 4),
+    );
+  }
+  tiles.computeVertexNormals();
+  build(skins, tiles, "slate", 2, true);
+  // Mould a recessed shadow line below the gold lip. Roll the ends under.
+  const profile = [
+    [0.018, 0],
+    [0.046, 0.027],
+    [0.038, 0.057],
+    [-0.028, 0.06],
+    [-0.042, 0.034],
+    [-0.131, 0.026],
+    [-0.142, 0.055],
+    [-0.176, 0.043],
+    [-0.176, -0.07],
+  ];
+  const fascia = new T.PlaneGeometry(1, 1, 32, profile.length - 1),
+    f = fascia.attributes.position;
+  for (let i = 0; i < f.count; i++) {
+    const u = f.getX(i) * 2,
+      [dy, dz] = profile[Math.floor(i / 33)];
+    f.setXYZ(i, u * 1.58, section(u, 1) + dy, 0.81 + 0.116 * u ** 4 + dz);
+  }
+  fascia.computeVertexNormals();
+  build(edges, fascia, "bronze", 4);
+  const ornament = new T.LatheGeometry(
+    [
+      [0.122, -0.042],
+      [0.133, 0.027],
+      [0.079, 0.047],
+      [0.061, 0.113],
+      [0.109, 0.167],
+      [0.079, 0.228],
+      [0.049, 0.244],
+      [0.081, 0.279],
+      [0.038, 0.31],
+      [0.004, 0.457],
+    ].map(([x, y]) => new T.Vector2(x, y)),
+    10,
+  );
+  build(caps, ornament, "bronze", 1);
+  build(timbers, cube, "wood", 1);
+  // Carved cloud brackets with a pierced teardrop under each arm.
+  const cloud = new T.Shape();
+  cloud.moveTo(0.215, 0);
+  cloud.lineTo(1.28, 0);
+  cloud.bezierCurveTo(1.33, -0.28, 1.01, -0.28, 0.96, -0.145);
+  cloud.bezierCurveTo(0.66, -0.29, 0.76, -0.58, 0.53, -0.49);
+  cloud.bezierCurveTo(0.69, -0.86, 0.33, -0.59, 0.275, -1.13);
+  cloud.lineTo(0.215, -1.1);
+  cloud.closePath();
+  const slot = new T.Path();
+  slot.moveTo(0.393, -0.128);
+  slot.bezierCurveTo(0.27, -0.58, 0.42, -0.58, 0.78, -0.128);
+  slot.closePath();
+  cloud.holes.push(slot);
+  const brace = new T.ExtrudeGeometry(cloud, {
+    depth: 0.17,
+    curveSegments: 5,
+    bevelSegments: 1,
+    bevelSize: 0.017,
+    bevelThickness: 0.015,
+  });
+  brace.translate(0, 0, -0.085);
+  build(brackets, brace, "wood", 1, true);
+}
+
 // A family hung one light here for every passage that never came home.
 // The memorial uses a private stream so repairs never move a tree or a quest.
 function memorialPier(solids) {
@@ -842,6 +990,7 @@ function memorialPier(solids) {
     stone = [],
     brass = [],
     roofs = [],
+    seats = [],
     lamps = [],
     cords = [],
     bands = [],
@@ -853,6 +1002,7 @@ function memorialPier(solids) {
     cream = 0xffdc8b;
   const timber = (x, y, z, w, h, d, c = umber, roll = 0) =>
     wood.push([x, y, z, w, h, d, c, 0, 0, roll]);
+  const carved = !isSoftware && typeof window !== "undefined";
   function light(x, y, z, s) {
     lamps.push([
       x,
@@ -864,30 +1014,31 @@ function memorialPier(solids) {
       random() > 0.38 ? 0xffbd51 : 0xff7836,
     ]);
     for (let f of [-1, 1])
-      brass.push([
+      (carved ? bands : brass).push([
         x,
         y + f * 0.324 * s,
         z,
-        0.37 * s,
+        (carved ? 0.183 : 0.37) * s,
         0.074 * s,
-        0.37 * s,
+        (carved ? 0.183 : 0.37) * s,
         black,
       ]);
     brass.push([x, y - 0.52 * s, z, 0.049 * s, 0.33 * s, 0.049 * s, 0x97281b]);
     if (!isSoftware) {
       halos.push(x, y, z);
-      for (let i = -2; i <= 2; i++) {
-        let r = (0.236 - 0.011 * i * i) * s;
-        bands.push([
-          x,
-          y + i * 0.12 * s,
-          z,
-          r,
-          (i === 0 ? 0.022 : 0.012) * s,
-          r,
-          0x592618,
-        ]);
-      }
+      if (!carved)
+        for (let i = -2; i <= 2; i++) {
+          let r = (0.236 - 0.011 * i * i) * s;
+          bands.push([
+            x,
+            y + i * 0.12 * s,
+            z,
+            r,
+            (i === 0 ? 0.022 : 0.012) * s,
+            r,
+            0x592618,
+          ]);
+        }
       for (let f of [-1, 1]) {
         bands.push([
           x,
@@ -942,6 +1093,7 @@ function memorialPier(solids) {
         y = coastGround(x, z),
         h = 5.4 - 0.65 * j;
       const crown = y + h;
+      if (carved) seats.push([x, crown, z]);
       solids.push({ x, z, w: 0.48, d: 0.48, top: crown + 0.95 });
       stone.push(
         [x, y + 0.14, z, 1.18, 1.21, 1.18, 0x645563],
@@ -952,32 +1104,43 @@ function memorialPier(solids) {
         brass.push([x, y + a, z, 0.596, 0.11, 0.596, gold]);
       timber(x, crown - 0.39, z, 2.68, 0.22, 0.38, black);
       for (let f of [-1, 1]) {
-        timber(
-          x + 0.63 * f,
-          crown - 0.89,
-          z,
-          0.185,
-          1.43,
-          0.2,
-          umber,
-          -f * 0.83,
-        );
+        if (!carved)
+          timber(
+            x + 0.63 * f,
+            crown - 0.89,
+            z,
+            0.185,
+            1.43,
+            0.2,
+            umber,
+            -f * 0.83,
+          );
+        if (carved)
+          cords.push([
+            x + f * 1.15,
+            crown - 0.65,
+            z,
+            0.018,
+            0.53,
+            0.018,
+            black,
+          ]);
         light(x + f * 1.15, crown - 0.99, z, 0.98 - 0.1 * j);
         if (!isSoftware) {
-          // Copper ridge caps and tile seams follow the turned eaves.
-          for (let a = 0; a < 8; a++) {
-            const u = a * 0.5 - 0.25;
-            bands.push([
-              x + f * (0.17 + 0.32 * u),
-              crown + 0.213 + 0.046 * (u - 2.3) ** 2,
-              z,
-              0.042,
-              1.53,
-              0.042,
-              a % 2 ? 0x547d74 : 0x26343a,
-              PI / 2,
-            ]);
-          }
+          if (!carved)
+            for (let a = 0; a < 8; a++) {
+              const u = a * 0.5 - 0.25;
+              bands.push([
+                x + f * (0.17 + 0.32 * u),
+                crown + 0.213 + 0.046 * (u - 2.3) ** 2,
+                z,
+                0.042,
+                1.53,
+                0.042,
+                a % 2 ? 0x547d74 : 0x26343a,
+                PI / 2,
+              ]);
+            }
           for (let face of [-1, 1]) {
             timber(
               x + f * 0.203,
@@ -1001,6 +1164,7 @@ function memorialPier(solids) {
               );
           }
         }
+        if (carved) continue;
         // Deep, swept copper eaves over each memorial post.
         for (let a = 0; a < 4; a++)
           roofs.push([
@@ -1018,7 +1182,8 @@ function memorialPier(solids) {
         brass.push([x + f * 1.29, crown + 0.29, z, 0.072, 0.26, 1.51, gold]);
       }
       timber(x, crown + 0.49, z, 0.21, 0.18, 1.61);
-      brass.push([x, crown + 0.76, z, 0.17, 0.55, 0.17, gold, 0, PI / 4]);
+      if (!carved)
+        brass.push([x, crown + 0.76, z, 0.17, 0.55, 0.17, gold, 0, PI / 4]);
       if (j === 0) {
         // A folded, split-tail banner with a brass solar motif.
         const silk = new T.PlaneGeometry(
@@ -1151,6 +1316,7 @@ function memorialPier(solids) {
       }
     }
   }
+  if (carved) buildPierRoofs(seats);
   let paver = cube;
   if (!isSoftware) {
     const outline = new T.Shape();
@@ -1185,6 +1351,7 @@ function memorialPier(solids) {
     [brass, "bronze"],
     [roofs, "slate"],
   ]) {
+    if (!rows.length) continue;
     const item = batch(scene, rows === stone ? paver : cube, rows);
     finishSurface(item, kind, 1, 1);
   }
@@ -1201,7 +1368,37 @@ function memorialPier(solids) {
         ),
         16,
       );
-  batch(scene, shade, lamps, false, bright);
+  // The bamboo hoops interrupt the transmitted light. Fade fine lines
+  // with distance, before they become narrower than one screen pixel.
+  const paper = carved ? bright.clone() : bright;
+  if (carved)
+    paper.onBeforeCompile = (s) => {
+      s.vertexShader =
+        "varying vec2 paperUV;\n" +
+        s.vertexShader.replace(
+          "#include <begin_vertex>",
+          "#include <begin_vertex>\n paperUV=uv;",
+        );
+      s.fragmentShader =
+        "varying vec2 paperUV;\n" +
+        s.fragmentShader.replace(
+          "#include <color_fragment>",
+          `
+      #include <color_fragment>
+      float v=paperUV.y, x=paperUV.x;
+      float flex=.009*sin(25.1327*x);
+      float hoop=abs(fract((v+flex)*10.)-.5);
+      float fibre=smoothstep(.31,.49,hoop)*.75;
+      float crest=abs(fract(4.*x)-.5)+abs(v-.5)*1.48;
+      float ink=1.-smoothstep(.008,.032,abs(crest-.181));
+      float metal=1.-smoothstep(.017,.03,abs(fract(x*8.)-.5));
+      float detail=1.-smoothstep(.016,.12,fwidth(v));
+      diffuseColor.rgb*=mix(vec3(.55,.16,.051),vec3(1.31,1.12,.8),sin(v*3.14159));
+      diffuseColor.rgb*=1.-detail*max(fibre,max(.96*metal,.83*ink));
+    `,
+        );
+    };
+  batch(scene, shade, lamps, false, paper);
   const glows = new T.BufferGeometry();
   glows.setAttribute("position", new T.Float32BufferAttribute(halos, 3));
   const haze = new T.Points(

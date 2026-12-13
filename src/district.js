@@ -12,6 +12,12 @@ function clockDistrict(city, ground) {
     verdigris = 0x216068,
     ink = 0x233541;
   const software = isSoftware;
+  const detailed = !software && typeof window !== "undefined";
+  const clerestory = [],
+    rotundas = [],
+    dentils = [],
+    carved = [],
+    louvres = [];
   const rand = seeded(184),
     decor = seeded(7635);
   const walls = [],
@@ -89,6 +95,52 @@ function clockDistrict(city, ground) {
           [x, base - 1.08, z, width + 0.18, 3.15, depth + 0.18, 0xad8159],
           [x, h - 0.1, z, width + 0.31, 0.28, depth + 0.31, trim],
         );
+        // Observatory houses share the dial's copper and brass vocabulary.
+        // Break the repetitive ridge line with offset, vented rooftop lookouts.
+        if (detailed && (i + row * 2 + (side > 0 ? 1 : 0)) % 3 === 1) {
+          const cx = x - side * 0.61,
+            cz = z + 0.83,
+            r = 0.95 + row * 0.075;
+          const base = h + 1.28;
+          rotundas.push([cx, base, cz, r, 1, r, 0x327771]);
+          clerestory.push([
+            cx,
+            base + 0.36,
+            cz,
+            r * 0.79,
+            2.19,
+            r * 0.79,
+            0xe8bd88,
+          ]);
+          for (let j = 0; j < 10; j++) {
+            const a = (j * tau) / 10,
+              dx = sin(a),
+              dz = cos(a);
+            louvres.push([
+              cx + dx * r * 0.784,
+              base + 0.84,
+              cz + dz * r * 0.784,
+              0.264,
+              0.73,
+              0.087,
+              0x192d36,
+              0,
+              a,
+            ]);
+            dentils.push([
+              cx + dx * r * 0.89,
+              base + 1.29,
+              cz + dz * r * 0.89,
+              0.112,
+              0.18,
+              0.29,
+              0xe4b77c,
+              0,
+              a,
+            ]);
+          }
+          clerestory.push([cx, base + 2.86, cz, 0.041, 1.03, 0.041, amber]);
+        }
         const color = (i + row) % 4 ? 0x9e4026 : verdigris;
         for (let q of [-1, 1]) {
           roof.push([
@@ -191,6 +243,13 @@ function clockDistrict(city, ground) {
             );
             if (decor() < 0.23)
               lamps.push([face, y, front + 0.073, 0.72, 1.27, 0.035, 0xffc274]);
+            if (detailed && row === 2) {
+              // Crossbar and deep reveal on the third tier, visible from the hill.
+              joinery.push(
+                [face, y, front + 0.1, 0.056, 1.48, 0.092, 0x865039],
+                [face, y + 0.12, front + 0.1, 0.92, 0.073, 0.095, 0x7b452c],
+              );
+            }
             if (row === 2) continue;
             const jamb = bank - side * 0.094;
             if ((i + k + row + q) % 4 === 0)
@@ -272,6 +331,32 @@ function clockDistrict(city, ground) {
             );
           }
       }
+  const profile = (rows, n) =>
+    new T.LatheGeometry(
+      rows.map(([r, y]) => new T.Vector2(r, y)),
+      n,
+    );
+  if (detailed) {
+    const lanternRoof = profile(
+      [
+        [0.72, 1.34],
+        [1.04, 1.39],
+        [1.06, 1.48],
+        [0.91, 1.51],
+        [0.85, 1.82],
+        [0.64, 2.12],
+        [0.25, 2.38],
+        [0.16, 2.54],
+        [0.19, 2.61],
+        [0.05, 2.72],
+      ],
+      16,
+    );
+    place(city, lanternRoof, rotundas, "bronze", 4, 1);
+    place(city, rod, clerestory, "limestone", 2, 1);
+    joinery.push(...louvres);
+    stone.push(...dentils);
+  }
   const outline = new T.Shape();
   outline.moveTo(-0.5, 0);
   outline.lineTo(0, 1);
@@ -538,14 +623,64 @@ function clockDistrict(city, ground) {
     }
     const bell = mesh(
       temple,
-      new T.CylinderGeometry(0.39, 0.8, 1.42, 12),
+      detailed
+        ? profile(
+            [
+              [0.045, 0.67],
+              [0.33, 0.62],
+              [0.4, 0.46],
+              [0.45, 0.4],
+              [0.5, -0.17],
+              [0.63, -0.46],
+              [0.83, -0.61],
+              [0.83, -0.68],
+              [0.73, -0.68],
+              [0.57, -0.49],
+              [0.34, 0.15],
+            ],
+            24,
+          )
+        : new T.CylinderGeometry(0.39, 0.8, 1.42, 12),
       0xb36d28,
       x,
       12.75,
       -13,
     );
     finishSurface(bell, "bronze", 1, 1);
-    patina.push([x, 15.76, -13, 1.86, 3.48, 1.86, verdigris]);
+    if (detailed) {
+      patina.push([x, 14.16, -13, 1, 1, 1, verdigris]);
+      arch(frieze, x, 12.73, -11.63, 0.95, 0.225, 0.52, 13);
+      for (let k = 0; k < 5; k++) {
+        const y = 2 + 1.64 * k;
+        arch(frieze, x, y + 0.33, -11.02, 0.33, 0.107, 0.16, 7);
+        for (const sign of [-1, 1])
+          frieze.push([
+            x + sign * 0.38,
+            y - 0.12,
+            -11.07,
+            0.135,
+            1.09,
+            0.17,
+            trim,
+          ]);
+        frieze.push([x, y, -11.025, 0.048, 1.22, 0.14, amber]);
+      }
+      for (let k = 0; k < 8; k++) {
+        const a = (tau * k) / 8;
+        brass.push([
+          x + 1.66 * sin(a),
+          14.87,
+          -13 + 1.66 * cos(a),
+          0.052,
+          2.24,
+          0.052,
+          amber,
+        ]);
+      }
+      for (let sign of [-1, 1]) {
+        carved.push([x + sign * 1.12, 10.96, -11.65, 0.235, 1, 0.235, trim]);
+      }
+    } else patina.push([x, 15.76, -13, 1.86, 3.48, 1.86, verdigris]);
     brass.push(
       [x, 17.64, -13, 0.089, 2.32, 0.089, amber],
       [x, 18.13, -13, 0.36, 0.36, 0.36, amber],
@@ -598,7 +733,47 @@ function clockDistrict(city, ground) {
   }
   place(temple, cube, frieze, "limestone", 1.7, 1);
   place(temple, rod, pillars, "limestone", 1, 2);
-  place(temple, cone, patina, "bronze", 2, 1);
+  if (detailed) {
+    // Copper bell cupolas. Flaring skirts and recurved necks catch the rim light.
+    const cap = profile(
+      [
+        [1.44, -0.11],
+        [2.26, -0.028],
+        [2.32, 0.09],
+        [1.95, 0.19],
+        [1.73, 0.42],
+        [1.62, 0.88],
+        [1.52, 1.26],
+        [1.18, 1.82],
+        [0.67, 2.21],
+        [0.48, 2.51],
+        [0.42, 2.71],
+        [0.49, 2.75],
+        [0.47, 2.83],
+        [0.27, 2.9],
+        [0.12, 3.42],
+        [0.001, 3.48],
+      ],
+      24,
+    );
+    const c = place(temple, cap, patina, "bronze", 5, 2);
+    c.material.flatShading = false;
+    const capital = profile(
+      [
+        [1.34, 0],
+        [1.38, 0.19],
+        [1.18, 0.29],
+        [1, 0.52],
+        [0.86, 1.68],
+        [0.97, 2.19],
+        [1.18, 2.34],
+        [1.58, 2.58],
+        [1.59, 2.73],
+      ],
+      14,
+    );
+    place(temple, capital, carved, "limestone");
+  } else place(temple, cone, patina, "bronze", 2, 1);
   const dome = mesh(
     lantern,
     new T.SphereGeometry(

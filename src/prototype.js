@@ -539,6 +539,7 @@ function eons() {
     dust = mote(),
     pts = [];
   riverHorizon(ground, city);
+  clockQuay(city, ground);
   if (!isSoftware && typeof window !== "undefined") {
     const random = seeded(397),
       pines = [];
@@ -728,7 +729,25 @@ function gravity() {
       vertices.setXYZ(i, x * k, y * k, z * k);
     }
     rock.computeVertexNormals();
-    finishSurface(batch(scene, rock, debris, false), "rock", 2, 1);
+    const belt = finishSurface(batch(scene, rock, debris, false), "rock", 2, 1);
+    exhibit(
+      scene,
+      "meteor.glb",
+      debris.map(([x, y, z, w, h, d, c, a]) => [
+        x,
+        y - h,
+        z,
+        h * 0.94,
+        a,
+        a,
+        a * 0.45,
+      ]),
+      belt,
+    );
+    exhibit(scene, "gauge.glb", [
+      [-2.82, -0.18, 15.3, 1.18, 0.61],
+      [2.82, -0.18, 15.3, 1.18, -0.61],
+    ]);
   }
   p.set(0, 1.7, 20);
   pitch = 0.18;
