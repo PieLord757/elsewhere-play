@@ -331,6 +331,7 @@ function sevenNights(pos, brother, face) {
       tell("No nights spent");
     }),
   ];
+  let dawn;
   journal = () =>
     "<h3>Seven Nights</h3><p>Help a spirit and fly close to the train. A seat takes two nights. A memory takes one and leaves its owner behind. Keep two nights for Ivo or recruit two passengers to share his watch. Visit him at the northern gate to end the journey.</p><p>Face call tracks a target. Spread wings, then hold W. Shift gives a burst of speed. Drag to steer. Time spent exploring costs nothing.</p>" +
     nightPassengers
@@ -351,7 +352,12 @@ function sevenNights(pos, brother, face) {
           "</p>",
       )
       .join("") +
-    (done() ? "<h3>Last stop</h3><p>" + outcomes[book.fate] + "</p>" : "");
+    (done()
+      ? "<h3>Last stop</h3><p>" +
+        outcomes[book.fate] +
+        "</p>" +
+        (dawn?.log() || "")
+      : "");
   const routes = [
     null,
     [
@@ -461,6 +467,7 @@ function sevenNights(pos, brother, face) {
         host.position.z - p.z,
       );
     });
+    dawn?.animate(dt, clock);
     brother.tick(clock, false);
     brother.wave(clock, true);
     if (book.fate === "home" || book.fate === "relay")
@@ -593,6 +600,10 @@ function sevenNights(pos, brother, face) {
       !done() && !choice && !active() && nights() > 0 && !riding,
       !choice && active() && !riding,
     ].forEach((v, k) => (buttons[k].hidden = !v));
+    if (done()) {
+      dawn ??= eighthMorning(crew(), face);
+      return dawn.play(dt, riding, fly, change);
+    }
     info("Seven Nights    " + crew() + " aboard");
     goal(riding ? "Jump off to fly to the next call" : task);
     meter(
@@ -616,5 +627,477 @@ function sevenNights(pos, brother, face) {
     );
     return objective;
   }
-  return { tick, choosing: () => !!choice };
+  return { tick, choosing: () => !!choice || dawn?.choosing() };
+}
+
+// Beyond the timetable, the tides still carry in the living.
+function eighthMorning(crew, face) {
+  const log = (book.dawn ??= { rescued: [], lit: false });
+  const alone = book.fate === "alone",
+    relay = book.fate === "relay";
+  const reply = {
+    alone:
+      "My hand is on the train door when I see three flares. I jump. This time Ivo cannot catch me.",
+    relay:
+      "The passengers return the key. They found three boats where the causeway used to be.",
+    stay: "On our first watch together Ivo hears a baby crying on the water. Three boats are missing.",
+    home: "Halfway home Ivo notices three fresh footprints in the empty compartment. We take the first boat back.",
+  }[book.fate];
+  const lamp = group(scene, 22, 0, -113),
+    quay = V(22, 2, -100);
+  const brass = 0xa76632,
+    wood = 0x523b30,
+    ivory = 0xeedcc5;
+  const planks = [],
+    lamps = [];
+  for (let j = 0; j < 8; j++) {
+    const w = 5.6 - j * 0.34;
+    mesh(
+      lamp,
+      rod,
+      j === 2 || j === 5 ? 0xb73f31 : ivory,
+      0,
+      2 + 4 * j,
+      0,
+      w,
+      4.1,
+      w,
+    );
+    mesh(lamp, rod, brass, 0, 4 + 4 * j, 0, w + 0.14, 0.22, w + 0.14);
+    for (let k = 0; k < 4; k++) {
+      const a = (k * PI) / 2 + j * 0.5;
+      lamps.push([
+        w * sin(a),
+        j * 4 + 2,
+        w * cos(a),
+        0.84,
+        1.5,
+        0.32,
+        0xffce75,
+        0,
+        a,
+      ]);
+    }
+  }
+  for (let y of [32, 38]) mesh(lamp, rod, wood, 0, y, 0, 4.8, 0.6, 4.8);
+  mesh(lamp, cone, 0x225458, 0, 40, 0, 5.2, 4.1, 5.2);
+  mesh(lamp, rod, brass, 0, 42, 0, 0.13, 6, 0.13);
+  for (let i = 0; i < 16; i++) {
+    const a = (i * PI) / 8;
+    planks.push([3.38 * sin(a), 35, 3.38 * cos(a), 0.16, 6, 0.16, brass]);
+  }
+  for (let i = -16; i <= 16; i++) {
+    planks.push([i * 0.6, 1, 10, 0.56, 0.42, 6, wood]);
+    if (i % 4 === 0)
+      for (let k of [7, 13]) {
+        planks.push([i * 0.6, 0, k, 0.4, 5, 0.4, brass]);
+        lamps.push([i * 0.6, 2.6, k, 0.36, 0.68, 0.36, 0xffde95]);
+      }
+  }
+  batch(lamp, cube, planks, false);
+  batch(lamp, cube, lamps, false, new T.MeshBasicMaterial());
+  const lens = group(lamp, 0, 35, 0);
+  mesh(lens, round, 0xfff3ae, 0, 0, 0, 2, 2.9, 2, true);
+  mesh(lens, rod, 0xffd16b, 0, 0, 0, 1.2, 4, 1.2, true);
+  const beam = mesh(
+    lens,
+    cone,
+    new T.MeshBasicMaterial({
+      color: 0xffe5a4,
+      transparent: true,
+      opacity: 0.105,
+      depthWrite: false,
+    }),
+    0,
+    -15,
+    68,
+    12,
+    140,
+    12,
+  );
+  beam.rotation.x = -PI / 2 + 0.22;
+  const beacon = group(scene, ...quay.toArray());
+  ring(beacon, 0, 0, 0, 12).rotation.x = PI / 2;
+  let selected = 0,
+    tow = null,
+    tension = 0;
+  const capacity = 22 + crew * 2 + (relay ? 6 : alone ? 0 : 3);
+  // The pier rises through the surf during the final shot. Reopening
+  // the game restores the finished structure without replaying the lift.
+  const station = group(scene, -4, -25, -123),
+    posts = [],
+    tiles = [],
+    glass = [];
+  station.name = "Last platform";
+  const teal = 0x306166;
+  for (let i = -3; i <= 3; i++) {
+    const x = i * 6;
+    for (let side of [-1, 1]) {
+      posts.push(
+        [x, 4, side * 4, 0.45, 8, 0.45, wood],
+        [x, 1, side * 4, 0.82, 2, 0.82, brass],
+        [x, 7.4, side * 4, 1.3, 0.46, 0.85, brass],
+      );
+      glass.push([x, 6.1, side * 3, 0.55, 1.24, 0.55, 0xffd595]);
+      tiles.push(
+        [x, 9, side * 2.8, 6.1, 0.44, 6.8, teal, side * 0.42],
+        [x, 7.7, side * 5.85, 6.11, 0.46, 0.38, brass],
+      );
+      if (i !== 3)
+        for (let j = 0; j < 9; j++) {
+          const a = (PI * (j + 0.5)) / 9;
+          posts.push([
+            x + 3 + 3 * cos(a),
+            4.35 + 3 * sin(a),
+            side * 4,
+            1.18,
+            0.3,
+            0.38,
+            brass,
+            0,
+            0,
+            a - PI / 2,
+          ]);
+        }
+    }
+    posts.push(
+      [x, 7.19, 0, 0.44, 0.44, 10, wood],
+      [x, 0, 0, 6, 0.44, 11, ivory],
+      [x, -3, 0, 5.8, 6, 10, wood],
+    );
+  }
+  batch(station, cube, [...posts, ...tiles], false);
+  batch(station, cube, glass, false, new T.MeshBasicMaterial());
+  const arch = ring(station, 0, 10, 5, 3.5);
+  const current = group(scene, 22, 0, -113);
+  const embers = [];
+  for (let j = 0; j < 380; j++) {
+    const t = j / 380;
+    const r = 10 + 74 * t,
+      a = t * 7 * PI;
+    embers.push([
+      r * cos(a),
+      4 + 64 * t + sin(a * 8) * 1.6,
+      r * sin(a),
+      0.34,
+      0.8,
+      0.34,
+      j % 2 ? 0xffdb7e : 0xff955c,
+    ]);
+  }
+  batch(current, cube, embers, false, new T.MeshBasicMaterial());
+  let lift = log.end ? 1 : 0;
+  const towed = group();
+  const segments = Array.from({ length: 12 }, () =>
+    box(towed, 0xffe995, 0, 0, 0, 0.09, 0.09, 1, true),
+  );
+  const ropeColor = new T.MeshBasicMaterial({ color: 0xffe995 });
+  segments.forEach((part) => (part.material = ropeColor));
+  const hulls = [
+    [
+      "Mara",
+      104,
+      -170,
+      "Mara places a wet bundle in my arms. A sleeping boy grips my finger.",
+    ],
+    [
+      "The bell diver",
+      -93,
+      -170,
+      "He brings up the ship’s bell. A wedding date and two names are scratched into the rim.",
+    ],
+    [
+      "The cartographer",
+      38,
+      62,
+      "Her map ends at a station beneath the waves. Our lighthouse stands on the roof.",
+    ],
+  ].map(([name, x, z, story], id) => {
+    const boat = group(scene, x, 1, z),
+      base = boat.position.clone();
+    mesh(boat, round, 0x8d452a, 0, 0, 0, 2, 0.9, 4);
+    box(boat, 0xeeb667, 0, 0.63, 0, 2.7, 0.24, 5.3);
+    for (let k of [-1, 1])
+      box(boat, 0x1f5459, 1.42 * k, 0.82, 0, 0.22, 0.46, 5.4);
+    mesh(boat, rod, wood, 0, 2.63, 2, 0.08, 4, 0.08);
+    const flare = mesh(boat, round, 0xffb955, 0, 5, 2, 0.45, 0.8, 0.45, true);
+    const person = ranger(id === 1);
+    const mark = tag(
+      boat,
+      "Tether " + name,
+      () => {
+        if (!mark.enabled || film || tow || p.distanceTo(boat.position) > 12)
+          return;
+        tow = item;
+        selected = id;
+        tension = 0;
+        face(quay);
+        note(14);
+      },
+      6,
+      80,
+    );
+    const item = {
+      name,
+      boat,
+      base,
+      id,
+      person,
+      flare,
+      mark,
+      story,
+      arrive: log.rescued.includes(id) ? 5 : 0,
+    };
+    return item;
+  });
+  const choose = () => {
+    for (let j = 0; j < 3; j++) {
+      if (!log.rescued.includes(selected)) break;
+      selected = (selected + 1) % 3;
+    }
+  };
+  choose();
+  const cycle = tool("Next flare", () => {
+    selected = (selected + 1) % 3;
+    choose();
+    face(hulls[selected].boat.position);
+  });
+  const drop = tool("Release rope", () => {
+    tow = null;
+  });
+  function finish(key) {
+    if (!decision || log.end) return;
+    log.end = key;
+    decision = false;
+    lift = 0;
+    save();
+    shot(
+      "First light",
+      epilogues[key],
+      key === "bell" ? V(-4, 8, -123) : V(22, 32, -113),
+      9,
+      key === "bell" ? 10 : 18,
+    );
+  }
+  const epilogues = {
+    bell: "The bell calls the drowned station up from the sand. Each morning a ferry arrives with breakfast and letters from home.",
+    flame: alone
+      ? "Ivo signals from the gate. For seven nights I flash an apology. On the eighth he flashes back."
+      : "We retire the timetable. Now the lamp stays lit until every window on the coast answers.",
+  };
+  let decision = false;
+  const bell = tool("Ring the recovered bell", () => finish("bell")),
+    light = tool("Keep the light", () => finish("flame"));
+  const dock = tag(
+    beacon,
+    "Light the tower",
+    () => {
+      if (!dock.enabled || film || p.distanceTo(quay) > 16) return;
+      if (!log.lit) {
+        log.lit = true;
+        save();
+        shot(
+          "The Eighth Morning",
+          reply,
+          lamp.position.clone().add(V(0, 28, 0)),
+          7,
+          15,
+        );
+      } else decision = true;
+    },
+    4,
+    55,
+  );
+  const vortex = group();
+  for (let j = 0; j < 13; j++) {
+    const a = j * 2.4;
+    const b = box(
+      vortex,
+      0x68c3d9,
+      (4 + j * 0.53) * sin(a),
+      0.34,
+      (4 + j * 0.53) * cos(a),
+      4,
+      0.12,
+      0.32,
+      true,
+    );
+    b.rotation.y = a;
+  }
+  function animate(dt, t) {
+    station.visible = log.end === "bell";
+    current.visible = log.end === "flame";
+    if (log.end) {
+      lift = min(1, lift + dt * 0.19);
+      station.position.y = mix(-20, 1.6, smooth(0, 1, lift));
+      arch.rotation.y = t * 0.55;
+      current.rotation.y = t * 0.28;
+      current.scale.setScalar(0.04 + 0.96 * smooth(0, 1, lift));
+    }
+    lens.visible = log.lit;
+    lens.rotation.y = t * 0.62;
+    vortex.rotation.y = t * 2;
+    for (const a of hulls) {
+      const { boat, person, id, flare } = a;
+      const landed = log.rescued.includes(id);
+      const phase = t + id * 2;
+      if (landed) {
+        a.arrive = min(5, a.arrive + dt);
+        boat.position.set(15 + 7 * id, 1, -96);
+        boat.rotation.y = 0;
+        const step = clamp(a.arrive / 4);
+        person.position.set(
+          15 + 7 * id,
+          1.75 - 0.54 * step + 1.2 * sin(PI * min(step * 2, 1)),
+          -96 - 7 * step,
+        );
+      } else {
+        if (tow !== a)
+          boat.position.lerp(
+            a.base
+              .clone()
+              .add(V(4 * sin(phase * 0.4), 0, 5 * cos(phase * 0.52))),
+            1 - exp(-dt * 0.28),
+          );
+        person.position.copy(boat.position).add(V(0, 0.74, 0));
+      }
+      person.tick(t + id, landed && a.arrive < 4);
+      person.wave(t + id, !!log.lit && (!landed || a.arrive >= 4));
+      person.rotation.y =
+        landed && a.arrive < 4
+          ? 0
+          : Math.atan2(person.position.x - p.x, person.position.z - p.z);
+      person.rotation.z = landed ? 0 : 0.13 * sin(phase * 2);
+      boat.rotation.z = 0.11 * sin(phase * 2);
+      boat.position.y = 1 + 0.37 * sin(phase * 2.6);
+      flare.visible = log.lit && !landed;
+      flare.scale.y = 1.5 + sin(phase * 3);
+    }
+  }
+  function play(dt, riding, fly, change) {
+    if ($("#chapter").textContent !== "The Eighth Morning")
+      $("#chapter").textContent = "The Eighth Morning";
+    sky.material.uniforms.night.value =
+      log.end === "bell"
+        ? 0.15
+        : log.end === "flame"
+          ? 0.78
+          : 0.66 - log.rescued.length * 0.12;
+    const count = log.rescued.length;
+    const atDock = !log.lit || count === 3;
+    if (riding) {
+      tow = null;
+      decision = false;
+    }
+    let near = null;
+    dock.enabled =
+      atDock && !decision && !log.end && !riding && p.distanceTo(quay) < 16;
+    if (log.lit && dock.el.textContent !== "Decide the watch")
+      dock.el.textContent = "Decide the watch";
+    if (dock.enabled) near = dock;
+    for (const a of hulls) {
+      a.mark.enabled =
+        !atDock &&
+        !riding &&
+        !tow &&
+        !log.rescued.includes(a.id) &&
+        p.distanceTo(a.boat.position) < 12;
+      if (a.mark.enabled) near = a.mark;
+    }
+    vortex.visible = !!tow && tow.id !== 0;
+    if (tow) {
+      const b = tow.boat.position;
+      const dir = p.clone().sub(b);
+      dir.y = 0;
+      const d = dir.length();
+      dir.normalize();
+      const drift = tow.id === 1 ? 1.4 : tow.id === 2 ? 3.4 : 0;
+      vortex.position.lerpVectors(tow.base, quay, 0.53);
+      vortex.position.x += 11 * sin(elapsed * 1.2);
+      vortex.position.y = 0.3;
+      const eddy = vortex.visible && vortex.position.distanceTo(b) < 11;
+      b.addScaledVector(
+        dir,
+        min(eddy ? 6 : 20 + crew, max(0, d - 5) * 2.9) * dt,
+      );
+      b.x += dt * drift * sin(elapsed);
+      tow.boat.rotation.y = Math.atan2(dir.x, dir.z);
+      tension = b.distanceTo(p) / capacity;
+      if (tension > 1) {
+        tow = null;
+        tell("Rope slipped. Stay low and avoid surging.");
+      } else if (b.distanceTo(quay) < 15) {
+        log.rescued.push(tow.id);
+        shot(tow.name, tow.story, quay, 6, 9);
+        tow = null;
+        choose();
+        save();
+      } else {
+        const end = p.clone().add(V(0, 1, 0));
+        segments.forEach((s, i) => {
+          s.position.lerpVectors(b, end, (i + 0.5) / segments.length);
+          s.scale.z = b.distanceTo(end) / segments.length + 0.04;
+          s.lookAt(end);
+        });
+      }
+    }
+    towed.visible = !!tow;
+    if (tow) ropeColor.color.setHex(tension > 0.68 ? 0xff642c : 0xffe995);
+    vortex.visible = !!tow && tow.id !== 0;
+    cycle.hidden = atDock || !!tow || riding;
+    drop.hidden = !tow;
+    bell.hidden = light.hidden = !decision;
+    const target = atDock || tow ? quay : hulls[selected].boat.position;
+    info("Boats ashore    " + log.rescued.length + " of 3");
+    meter(
+      log.end || decision
+        ? ""
+        : headingTo(target) +
+            (tow ? "    Rope " + Math.round(tension * 100) + "%" : ""),
+    );
+    goal(
+      log.end
+        ? epilogues[log.end]
+        : decision
+          ? "Choose what calls the next boat."
+          : !log.lit
+            ? "A light went out. Fly to the lighthouse pier."
+            : count === 3
+              ? "Return to the pier to decide the watch."
+              : tow
+                ? tension > 0.68
+                  ? "Release W. Give the rope some slack."
+                  : "Tow to the pier. Stay low. Slow down over blue currents."
+                : "Fly low to " +
+                  hulls[selected].name.replace(/^The /, "the ") +
+                  ". Press F to track.",
+    );
+    action(
+      decision
+        ? ""
+        : near
+          ? near.el.textContent
+          : riding
+            ? "Jump off"
+            : fly
+              ? "Fold wings"
+              : "Spread wings",
+      decision ? null : near ? near.fn : change,
+    );
+    return target;
+  }
+  animate(0, elapsed);
+  return {
+    animate,
+    play,
+    choosing: () => decision,
+    log: () =>
+      "<h3>The Eighth Morning</h3><p>" +
+      reply +
+      "</p><p>Press F to track a flare. Approach within 12 metres and use Space to tether the boat. Tow low or fold your wings to walk on the sea. Extra crew strengthen the rope. It slips past " +
+      capacity +
+      " metres. Completed rescues persist.</p>" +
+      log.rescued.map((i) => "<p>" + hulls[i].story + "</p>").join("") +
+      (log.end ? "<p>" + epilogues[log.end] + "</p>" : ""),
+  };
 }

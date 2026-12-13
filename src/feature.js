@@ -29,6 +29,10 @@ const features = [
 ];
 function featureIntro() {
   $("#book").hidden = true;
+  if (encore) {
+    shot(...encoreLines[mode], null, 6, 3);
+    return;
+  }
   const firstLines = [
     "They buried Nara with a watch that ran backwards.",
     "Mira was seven when I left. She made me promise to be home for her birthday.",
@@ -54,7 +58,7 @@ $("#feature").onclick = () => {
 // Each run gets one alternate timeline. Swap the two saves
 // and keep the alternate across "New story" resets.
 function alternateKey() {
-  return featureKey(mode) + ".alternate";
+  return modelKey + ".alternate";
 }
 function alternate() {
   try {
@@ -107,6 +111,13 @@ const endings = [
   ["Open sky", "The new keeper", "Two way passage"],
   ["Two tickets", "The lighthouse", "A single seat", "The night shift"],
 ];
+[
+  ["The orchard road", "A school of boats"],
+  ["The listening house", "No more birthdays lost"],
+  ["One voice", "A valley of voices"],
+  ["Return the years", "Share the watch"],
+  ["The recovered bell", "The beacon"],
+].forEach((a, i) => endings[i].push(...a));
 function records(i) {
   try {
     const found = JSON.parse(localStorage.getItem(featureKey(i) + ".endings"));
@@ -130,12 +141,29 @@ function recordEnding() {
       relay: "The night shift",
     }[book.fate],
   ][mode];
-  if (!outcome || !endings[mode].includes(outcome)) return;
+  const next = [
+    book.seed?.lock?.outcome,
+    book.returnTrip?.school?.letter &&
+      (book.returnTrip.school.letter.includes("recordings")
+        ? "The listening house"
+        : "No more birthdays lost"),
+    { sister: "One voice", choir: "A valley of voices" }[
+      book.convoy?.foundry?.choice
+    ],
+    { restore: "Return the years", keep: "Share the watch" }[
+      book.escape?.watches?.[book.escape.ending]?.finish
+    ],
+    { bell: "The recovered bell", flame: "The beacon" }[book.dawn?.end],
+  ][mode];
+  if (!next && (encore || !outcome)) return;
   const all = records(mode);
-  if (!all.includes(outcome))
+  const fresh = [encore ? null : outcome, next].filter(
+    (name) => endings[mode].includes(name) && !all.includes(name),
+  );
+  if (fresh.length)
     localStorage.setItem(
       featureKey(mode) + ".endings",
-      JSON.stringify([...all, outcome]),
+      JSON.stringify([...all, ...fresh]),
     );
 }
 function endingShelf() {
@@ -154,4 +182,87 @@ function endingShelf() {
         count +
         " of 5.</p>")
   );
+}
+
+// A separate save lets people sample the new mechanics without replacing a campaign.
+let encore = false;
+const encoreLines = [
+  [
+    "The Last Lock",
+    "Three lock keepers held the flood back. Take the boat and bring them home.",
+  ],
+  [
+    "Night School",
+    "Mira has a ship of her own. Show her the way through the gates.",
+  ],
+  [
+    "The Stolen Choir",
+    "The children are safe. Follow the keeper to the place where the valley hides its voices.",
+  ],
+  [
+    "The Stolen Hours",
+    "The last watch is still ticking. Bring its passengers back across the moving hands.",
+  ],
+  [
+    "The Eighth Morning",
+    "The train has gone. Three boats are adrift and the lighthouse has gone dark.",
+  ],
+];
+function secondAct(i) {
+  const story = [
+    {
+      seed: {
+        seeds: [1, 2, 1, 2, 1, 2],
+        plans: [1, 2, 1, 2, 3, 2],
+        heard: [1, 2, 3],
+        endings: [],
+        rung: true,
+        watch: true,
+        fate: {
+          title: "A city under sail",
+          nara: true,
+          total: 329,
+          people: 329,
+        },
+        lock: { crew: [], passenger: -1, damage: 0, repairs: 0 },
+      },
+    },
+    {
+      returnTrip: {
+        years: 20,
+        steps: [0, 3, 3, 3, 3],
+        crew: { 1: "alive", 2: "alive", 3: "alive", 4: "alive" },
+        cells: 1,
+        frozen: 0,
+        heat: 0,
+        letter: 2,
+        fate: "return",
+        destination: 0,
+        final: "Mira is waiting on the landing field.",
+      },
+    },
+    {
+      convoy: {
+        rescued: [0, 1, 2],
+        phase: 0,
+        alarms: 0,
+        refuge: "court",
+        done: true,
+      },
+    },
+    {
+      escape: {
+        path: [0, 4],
+        tide: 1,
+        rescued: [0, 1],
+        ice: 3,
+        smith: true,
+        star: true,
+        ending: "Open sky",
+        watchOpen: true,
+      },
+    },
+    { tickets: { 0: 2, 1: 2 }, step: 0, fate: "relay" },
+  ][i];
+  return story;
 }

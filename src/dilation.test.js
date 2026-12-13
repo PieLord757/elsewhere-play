@@ -71,6 +71,12 @@
   act();
   tick();
   expectReturn(book.returnTrip.fate === "mirror", "mirror ending");
+  act();
+  tick();
+  expectReturn(
+    $("#mission").textContent.startsWith("Mira is ready"),
+    "mirror pupil",
+  );
   startFeature(1, true);
   jumpTo("frost");
   keys.KeyW = true;
@@ -93,5 +99,55 @@
   tick();
   startFeature(1, false);
   expectReturn(book.returnTrip.fate === "return", "home ending");
-  console.log("The Long Return passed");
+  function fly(right, reload) {
+    act();
+    tick();
+    if (!right) {
+      act();
+      tick(9);
+      expectReturn(
+        book.returnTrip.school.misses === 1,
+        "missed gate resets flight",
+      );
+    }
+    for (
+      let frame = 0;
+      frame < 7000 && !book.returnTrip.school.letter;
+      frame++
+    ) {
+      let j = book.returnTrip.school.gate;
+      if (reload && j === 9) {
+        startFeature(1, false);
+        reload = false;
+        expectReturn(book.returnTrip.school.gate === 9, "flight checkpoint");
+      }
+      let label = btn.textContent;
+      if (label === "Board and fly" || label === "Resume flight") act();
+      const blue = $("#mission").textContent.startsWith("Blue");
+      if (label === (blue ? "Brake" : "Cruise")) act();
+      const meterText = $("#meter").textContent;
+
+      keys.KeyW = meterText.includes("Climb");
+      keys.KeyS = meterText.includes("Dive");
+      keys.KeyA = meterText.includes("Left");
+      keys.KeyD = meterText.includes("Right");
+      // The last gate splits. Override near-side guidance until the
+      // desired ring is closer, then follow the flight director again.
+      if (j === 17 && ((right && keys.KeyA) || (!right && keys.KeyD))) {
+        keys.KeyA = !right;
+        keys.KeyD = right;
+      }
+      tick();
+    }
+    keys.KeyW = keys.KeyS = keys.KeyA = keys.KeyD = false;
+    expectReturn(book.returnTrip.school.gate === 18, "eighteen gates");
+    startFeature(1, false);
+    expectReturn(
+      book.returnTrip.school.letter.includes(right ? "recordings" : "school"),
+      "bridge ending",
+    );
+  }
+  fly(false, true);
+  fly(true, false);
+  console.log("The Long Return and Night School passed");
 }

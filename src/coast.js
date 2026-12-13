@@ -238,6 +238,28 @@ function archipelago(solids) {
   const mill = group(scene, -55, coastGround(-55, -105), -105);
   mesh(mill, new T.CylinderGeometry(2.3, 4, 16, 18), 0xecd4ac, 0, 6, 0);
   mesh(mill, cone, 0x9e4042, 0, 16, 0, 3.7, 5, 3.7);
+  if (!isSoftware && typeof window !== "undefined") {
+    towerGallery(mill, 3.84, 0.82, 4, 18, 0.38);
+    const eaves = [];
+    for (let i = 0; i < 36; i++) {
+      const a = (i * tau) / 36;
+      for (let j = 0; j < 10; j++) {
+        const r = 3.75 - j * 0.348;
+        eaves.push([
+          sin(a) * r,
+          13.82 + j * 0.48,
+          cos(a) * r,
+          0.19 * r,
+          0.14,
+          0.86,
+          j % 2 ? 0x86392b : 0xa44433,
+          0.87,
+          a,
+        ]);
+      }
+    }
+    finishSurface(batch(mill, cube, eaves, false), "slate", 1, 1);
+  }
   const blades = group(mill, 0, 12, 3.5);
   for (let i = 0; i < 4; i++) {
     let arm = group(blades);
@@ -336,6 +358,203 @@ function archipelago(solids) {
   };
 }
 
+// Ragged flight feathers grow in three overlapping fans. Bake both rows,
+// the gilt rachis and the split vanes into a single draw per bone.
+function coastPlumage(actor) {
+  const mantle = group(actor, 0, 1.55, 0.21);
+  mantle.visible = false;
+  const shade = new T.MeshBasicMaterial({
+    vertexColors: true,
+    side: T.DoubleSide,
+  });
+  const fins = [0, 1, 2].map((k) => {
+    const xyz = [],
+      rgb = [],
+      index = [];
+    const steps = isSoftware ? 8 : 16;
+    const width = [1.03, 0.95, 0.98][k];
+    const sea = C(0x195766),
+      pearl = C(0xfff6d3),
+      surf = C(0x83edff),
+      bronze = C(0xbd6926);
+    for (let row = 0; row < 3; row++) {
+      const n = [7, 8, 7][k] + row;
+      for (let j = 0; j < n; j++) {
+        const f = j / (n - 1);
+        const outer = k === 2;
+        const x = f * width;
+        const span =
+          (outer ? 0.41 + 1.17 * f : 0.24 + 0.2 * k + 0.09 * f) *
+          [1, 0.6, 0.32][row];
+        const length =
+          [1.34 + 0.4 * f, 1.74 + 0.38 * f, 2.12 - 1.67 * f][k] *
+          [1, 0.64, 0.33][row];
+        const a = Math.atan2(span, length);
+        const half = (outer ? 0.22 : 0.135) * [1, 0.93, 0.81][row];
+        const base = xyz.length / 3;
+        for (let i = 0; i <= steps; i++) {
+          const u = i / steps;
+          const taper = Math.pow(max(0, sin(PI * u)), 0.52) * (1 - 0.24 * u);
+          const cx = x + span * u - 0.11 * sin(PI * u);
+          const cy = 0.14 * row + 0.14 * sin(PI * u) - 0.18 * u * u + 0.03 * f;
+          const cz = length * u - 0.09 * row;
+          for (let q = 0; q < 6; q++) {
+            const w = [-1, -0.12, -0.044, 0.044, 0.12, 1][q];
+            const offset =
+              half * w * taper * (i % 4 === 2 && i > steps / 2 ? 0.84 : 1);
+            xyz.push(
+              cx + offset * cos(a),
+              cy - abs(w) * 0.087 * taper,
+              cz - offset * sin(a),
+            );
+            const ink = sea.clone();
+            const spine = q === 2 || q === 3;
+            if (spine) ink.copy(pearl).lerp(bronze, u * 0.6);
+            else if (row === 0)
+              ink.lerp(surf, 0.25 + 0.75 * u).lerp(pearl, u * u * u);
+            else if (row === 1) ink.lerp(pearl, 0.28 + 0.72 * u);
+            else ink.copy(bronze).lerp(pearl, u);
+            ink.multiplyScalar(q === 0 ? 0.56 : q === 5 ? 0.76 : 1);
+            if (i === steps - 2 && row < 2) ink.copy(pearl);
+            rgb.push(ink.r, ink.g, ink.b);
+            if (i > 0 && q > 0) {
+              const b = base + i * 6 + q;
+              index.push(b - 7, b - 6, b, b - 7, b, b - 1);
+            }
+          }
+        }
+      }
+    }
+    const geo = new T.BufferGeometry();
+    geo.setAttribute("position", new T.Float32BufferAttribute(xyz, 3));
+    geo.setAttribute("color", new T.Float32BufferAttribute(rgb, 3));
+    geo.setIndex(index);
+    return geo;
+  });
+  const wings = [-1, 1].map((side) => {
+    const socket = group(mantle, 0.19 * side, 0, 0);
+    socket.scale.x = side;
+    const root = group(socket);
+    const elbow = group(root, 1.03, 0, 0),
+      wrist = group(elbow, 0.95, 0, 0);
+    [root, elbow, wrist].forEach((node, i) => {
+      mesh(node, fins[i], shade, 0, 0, 0, 1, 1, 1, true);
+      mesh(node, round, 0xfce6a2, 0.5, 0.18, -0.11, 0.56, 0.047, 0.063, true);
+    });
+    const tip = group(wrist, 2.56, -0.15, 0.45);
+    mesh(tip, round, 0xc2ffff, 0, 0, 0, 0.075, 0.075, 0.115, true);
+    const heel = group(actor, 0.23 * side, 0.06, 0.16);
+    return { root, elbow, wrist, tip, heel, wake: coastWake(side) };
+  });
+  let spread = 0,
+    phase = 0,
+    glide = 0,
+    skimming = false;
+  return (dt, t, flying, moving, fast, vy, skim = false) => {
+    if (!flying && (spread < 0.02 || dt === 0)) {
+      if (mantle.visible || skimming || skim) {
+        mantle.visible = false;
+        for (const w of wings) w.wake(skim ? w.heel : null, dt, false);
+        skimming = skim;
+      }
+      spread = 0;
+      return;
+    }
+    mantle.visible = true;
+    spread = mix(spread, flying ? 1 : 0, 1 - exp(-dt * 9));
+    glide = mix(glide, moving ? (fast ? 1 : 0.7) : 0, 1 - exp(-dt * 5));
+    phase += dt * (5.4 + clamp(vy / 12, -1, 1) - glide * 1.6);
+    const amp = (1 - 0.8 * glide) * 0.32;
+    mantle.scale.setScalar(max(0.001, spread));
+    // Let the shoulders pitch forward while the flight plane stays level.
+    // The downturned trailing edge remains visible from the chase camera.
+    mantle.rotation.x = 0.29 - actor.rotation.x - 0.065 * glide;
+    for (const { root, elbow, wrist, tip, wake } of wings) {
+      root.rotation.z = 0.53 + sin(phase) * amp;
+      elbow.rotation.z = -0.61 + sin(phase - 0.8) * amp * 0.57;
+      wrist.rotation.z =
+        0.59 + sin(phase - 1.43) * amp * 0.88 + 0.045 * sin(t * 3.8);
+      wrist.rotation.y = -0.09 - 0.29 * glide - 0.6 * (1 - spread);
+      wrist.rotation.x = 0.09 + 0.12 * cos(phase - 1);
+      wake(spread > 0.65 && moving ? tip : null, dt, fast);
+    }
+  };
+}
+
+// Stream a tapered ribbon in world space behind each outermost quill.
+// The soft edge and narrow core share the same strip and blend together.
+function coastWake(side) {
+  const count = 26,
+    history = Array.from({ length: count }, () => V());
+  const geo = new T.BufferGeometry(),
+    pos = new T.BufferAttribute(new Float32Array(count * 4 * 3), 3);
+  pos.setUsage(T.DynamicDrawUsage);
+  const colors = [],
+    index = [];
+  for (let j = 0; j < count; j++) {
+    const gain = (1 - j / (count - 1)) ** 1.6;
+    for (let k = 0; k < 4; k++) {
+      const light = k === 0 || k === 3 ? 0 : gain;
+      colors.push(0.35 * light, 0.91 * light, light);
+      if (k && j) {
+        const b = j * 4 + k;
+        index.push(b - 5, b - 4, b, b - 5, b, b - 1);
+      }
+    }
+  }
+  geo.setIndex(index);
+  geo.setAttribute("position", pos);
+  geo.setAttribute("color", new T.Float32BufferAttribute(colors, 3));
+  const mat = new T.MeshBasicMaterial({
+    vertexColors: true,
+    transparent: true,
+    depthWrite: false,
+    fog: false,
+    blending: T.AdditiveBlending,
+    side: T.DoubleSide,
+  });
+  mat.forceSinglePass = true;
+  const ribbon = mesh(scene, geo, mat, 0, 0, 0, 1, 1, 1, true);
+  ribbon.frustumCulled = false;
+  ribbon.visible = false;
+  const head = V(),
+    across = V(),
+    tangent = V();
+  return (tip, dt, fast) => {
+    if (!tip) {
+      ribbon.visible = false;
+      return;
+    }
+    tip.getWorldPosition(head);
+    if (!ribbon.visible || history[0].distanceToSquared(head) > 64)
+      for (const v of history) v.copy(head);
+    ribbon.visible = true;
+    // A cascade of first order filters with a fixed delay per stage.
+    const lag = dt / (dt + 0.0105);
+    history[0].copy(head);
+    for (let i = 1; i < count; i++) history[i].lerp(history[i - 1], lag);
+    for (let i = 0; i < count; i++) {
+      const v = history[i];
+      tangent.subVectors(
+        history[max(0, i - 1)],
+        history[min(count - 1, i + 1)],
+      );
+      across.subVectors(cam.position, v).cross(tangent).normalize();
+      const width = (fast ? 0.17 : 0.095) * (1 - i / count) * side;
+      for (let k = 0; k < 4; k++) {
+        const d = [-1, -0.105, 0.105, 1][k] * width;
+        pos.setXYZ(
+          i * 4 + k,
+          v.x + across.x * d,
+          v.y + across.y * d,
+          v.z + across.z * d,
+        );
+      }
+    }
+    pos.needsUpdate = true;
+  };
+}
+
 function coast() {
   const solids = [],
     animate = archipelago(solids),
@@ -353,7 +572,7 @@ function coast() {
   const held = seven ? [] : (book.rescues ??= []);
   let collected = new Set(book.caught || []),
     fly = false,
-    wing = 0,
+    lastDirection = 0,
     focus = null,
     ending = false,
     point = collected.size;
@@ -389,26 +608,9 @@ function coast() {
     tell("Space to jump off and fly");
   }
   const ride = tag(rayfish, "Ride the sky ray", board, 2.9, 52);
-  const wings = [-1, 1].map((side) => {
-    let g = group(player, 0, 1.48, 0);
-    for (let j = 0; j < 16; j++) {
-      let f = j / 15;
-      const feather = mesh(
-        g,
-        round,
-        j % 3 ? 0xffeaba : 0x80f7ff,
-        side * (0.32 + f * 3.1),
-        0.8 * sin(f * 2.55),
-        0.5 + 0.3 * f,
-        0.163,
-        0.105,
-        1.36 - 0.74 * f,
-        true,
-      );
-      feather.rotation.y = side * (0.08 + 0.56 * f);
-    }
-    return g;
-  });
+  // Keep pitch and bank local to the travel heading, even when flying south.
+  player.rotation.order = "YXZ";
+  const plumage = coastPlumage(player);
   const calls = [
     [
       "Neri",
@@ -564,9 +766,6 @@ function coast() {
           : "Ivo sails with you.") +
         "</p>"
       : "");
-  const trail = Array.from({ length: 36 }, () =>
-    mesh(scene, ball, 0xffdfa1, 0, 0, 0, 0.08, 0.08, 0.08, true),
-  );
   const forward = V();
   const pier = memorialPier(solids),
     bell = !seven && bellPassage();
@@ -579,7 +778,28 @@ function coast() {
       assist = false;
       face();
     });
-  function camera(floor) {
+  let rush = 0;
+  // Keep the view on the player side of a pier or arch. Split curved
+  // soffits into narrow strips so the camera can follow through the opening.
+  const obstacles = [];
+  for (const s of solids) {
+    const segments = s.low == null ? 1 : 16;
+    for (let k = 0; k < segments; k++) {
+      const dz = (2 * s.d) / segments;
+      const z = s.z - s.d + dz * k;
+      const low =
+        s.low == null
+          ? -12
+          : s.low - 10 + sqrt(max(0, 64 - (z + dz * 0.5 - s.z) ** 2));
+      obstacles.push(
+        new T.Box3(V(s.x - s.w, low, z), V(s.x + s.w, s.top, z + dz)),
+      );
+    }
+  }
+  const sight = new T.Ray(),
+    hit = V();
+  let reach = Infinity;
+  function camera(floor, dt) {
     let distance = (riding ? 19 : fly ? 10 : 6) * zoom;
     cam.position.copy(p).addScaledVector(forward, -distance * cos(pitch));
     cam.position.y += 2.3 - distance * sin(pitch);
@@ -587,7 +807,23 @@ function coast() {
       cam.position.y,
       floor(cam.position.x, cam.position.z) + 1.12,
     );
-    cam.lookAt(p.clone().add(V(0, 1.5, 0)));
+    sight.origin.copy(p).y += 1.5;
+    sight.direction.subVectors(cam.position, sight.origin);
+    let clear = sight.direction.length();
+    sight.direction.normalize();
+    for (const box of obstacles) {
+      if (!box.containsPoint(sight.origin) && sight.intersectBox(box, hit))
+        clear = min(clear, max(0.45, hit.distanceTo(sight.origin) - 0.32));
+    }
+    reach = clear < reach ? clear : mix(reach, clear, 1 - exp(-6 * dt));
+    sight.at(reach, cam.position);
+    cam.lookAt(sight.origin);
+    cam.rotateZ(player.rotation.z * rush * 0.18);
+    const wide = min(136, fov() + rush * 8);
+    if (abs(cam.fov - wide) > 0.025) {
+      cam.fov = wide;
+      cam.updateProjectionMatrix();
+    }
   }
   update = (dt) => {
     let t = elapsed;
@@ -608,10 +844,9 @@ function coast() {
       player.position.copy(p).add(V(0, 0, -2).applyAxisAngle(V(0, 1, 0), yaw));
       player.rotation.set(0, yaw, 0);
       player.tick(t, false);
-      for (let a of [...wings, ...trail]) a.visible = false;
+      plumage(0, 0, false, false, false, 0);
       return;
     }
-    for (let a of wings) a.visible = true;
 
     // Wait by the landing until the player leaves or boards.
     if (riding || along > 0 || p.lengthSq() > 245)
@@ -668,7 +903,10 @@ function coast() {
           dz = p.z - s.z,
           ox = s.w + 0.35 - abs(dx),
           oz = s.d + 0.35 - abs(dz);
-        if (ox <= 0 || oz <= 0 || p.y + 2 < (s.low ?? -Infinity)) continue;
+        if (ox <= 0 || oz <= 0) continue;
+        const archBottom =
+          s.low == null ? -Infinity : s.low - 10 + sqrt(max(0, 64 - dz * dz));
+        if (p.y + 2 < archBottom) continue;
         if (p.y - speed.y * dt >= s.top - 1.1) y = max(y, s.top);
         else if (ox < oz) {
           p.x += Math.sign(dx || 1) * ox;
@@ -702,31 +940,28 @@ function coast() {
       fly && moving ? -0.62 : 0,
       1 - exp(-dt * 7),
     );
-    player.rotation.z = mix(
-      player.rotation.z,
-      fly ? 0.35 * (input.z * sin(yaw) - input.x * cos(yaw)) : 0,
-      1 - exp(-dt * 6),
+    const turn = player.rotation.y - lastDirection;
+    lastDirection = player.rotation.y;
+    const bank =
+      fly && moving
+        ? clamp(
+            (Math.atan2(sin(turn), cos(turn)) / max(0.001, dt)) * 0.17,
+            -0.66,
+            0.66,
+          )
+        : 0;
+    rush = mix(
+      rush,
+      fly ? smooth(12, 41, speed.length()) : 0,
+      1 - exp(-4 * dt),
     );
-    wing = mix(wing, fly ? 1 : 0.001, 1 - exp(-dt * 8));
-    wings.forEach((a, j) => {
-      a.scale.setScalar(wing);
-      a.rotation.z = (j ? 1 : -1) * sin(t * 5) * 0.28;
-    });
-    trail.forEach((a, j) => {
-      let b = j < 2 ? p : trail[j - 2].position;
-      if (j < 2)
-        a.position.copy(
-          player.localToWorld(V((j ? 1 : -1) * wing * 3.1, 1.5, 0.6)),
-        );
-      else a.position.lerp(b, 1 - exp(-dt * 22));
-      a.visible = moving && (fly || y < 0.2);
-      a.scale.setScalar((1 - j / 36) * 0.16);
-    });
+    player.rotation.z = mix(player.rotation.z, bank, 1 - exp(-dt * 6));
+    plumage(dt, t, fly, moving, fast, speed.y, moving && !riding && p.y < 0.2);
     sun.target.position.copy(p);
     sun.target.updateMatrixWorld();
     sun.position.copy(p).add(V(45, 38, -65));
     if (seven) {
-      camera(floor);
+      camera(floor, dt);
       guide.hidden = riding || night.choosing();
       const prev = objective;
       objective = night.tick(dt, riding, fly, change);
@@ -859,7 +1094,7 @@ function coast() {
       near ? near.fn : change,
     );
     watch(dt, ending || riding);
-    camera(floor);
+    camera(floor, dt);
   };
 }
 

@@ -30,3 +30,26 @@ for (let i = 0; i < 5; i++) {
   delete store[alternateKey()];
 }
 console.log("5 independent alternate saves and original campaigns verified");
+{
+  for (let i = 0; i < 5; i++) {
+    const campaign = store[featureKey(i)],
+      prior = records(i).length;
+    encore = featureRequested = true;
+    start(i);
+    tick(0.5);
+    if (!$("#mission").textContent || modelKey !== featureKey(i) + ".preview")
+      throw Error("Missing direct act two " + i);
+    book.rehearsal = i;
+    save();
+    start(i);
+    tick(0.25);
+    if (
+      book.rehearsal !== i ||
+      records(i).length !== prior ||
+      store[featureKey(i)] !== campaign
+    )
+      throw Error("Act two save conflict " + i);
+  }
+  encore = featureRequested = false;
+  console.log("Five direct starts, independent saves and no unearned endings");
+}

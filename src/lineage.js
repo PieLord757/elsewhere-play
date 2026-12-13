@@ -270,6 +270,7 @@ function lineage(ground, lake, city, grove, ages) {
     );
   }
   function use() {
+    if (s.lock) return voyage.interact();
     if (s.fate) {
       delete s.fate;
       s.rung = false;
@@ -318,6 +319,33 @@ function lineage(ground, lake, city, grove, ages) {
   action("Find Hearth", use);
   const marker = gem(scene, 0, 0, 0);
   const mark = tag(marker, "", use, 1.1, 17);
+  let voyage;
+  const sail = tool("Sail after the flood", () => {
+    if (!s.fate || s.lock || film) return;
+    s.lock = { crew: [], passenger: -1, damage: 0, repairs: 0 };
+    save();
+    embark(true);
+  });
+  function embark(intro) {
+    sail.hidden = true;
+    slider.hidden = true;
+    slider.value = 1000;
+    marker.visible = mark.enabled = false;
+    options.forEach((b) => (b.hidden = true));
+    tags.forEach((t) => (t.enabled = false));
+    voyage = lastLock(s, lake, grove, city);
+    voyage.tick();
+    if (intro)
+      shot(
+        "The Last Lock",
+        s.fate.nara
+          ? "Nara sees three lanterns. ‘The lock keepers stayed to hold the gates. Turn us around.’"
+          : "Three lanterns answer Nara’s bell. The keepers have no way home.",
+        voyage.dock,
+        7,
+        9,
+      );
+  }
   const sites = seedBends.map(([name, x, z], i) => {
     const y = max(-0.55, ground(x, z)),
       site = group(scene, x, y, z);
@@ -455,8 +483,17 @@ function lineage(ground, lake, city, grove, ages) {
     const bell = mesh(works[3], cone, 0xeac47c, 0, 3.14, 0, 0.52, 1.37, 0.52);
     const light = mesh(raft, round, 0xffcc44, 0, 3, 0, 0.37, 0.37, 0.37, true);
     const routeWalker = group();
+    const joints = [];
     if (i) {
-      mesh(routeWalker, rod, 0x8a3430, 0, 0.58, 0, 0.23, 0.86, 0.23);
+      for (const side of [-1, 1]) {
+        const leg = group(routeWalker, 0.1 * side, 0.45, 0),
+          arm = group(routeWalker, 0.24 * side, 0.88, 0);
+        mesh(leg, rod, 0x332837, 0, -0.2, 0, 0.073, 0.42, 0.078);
+        mesh(arm, rod, 0x8a3430, 0, -0.18, 0, 0.064, 0.35, 0.068);
+        mesh(arm, round, 0xd58f63, 0, -0.38, 0, 0.072);
+        joints.push(leg, arm);
+      }
+      mesh(routeWalker, rod, 0x8a3430, 0, 0.68, 0, 0.23, 0.62, 0.23);
       mesh(routeWalker, round, 0xd58f63, 0, 1.14, 0, 0.19);
       mesh(routeWalker, cone, 0xedd080, 0, 1.4, 0, 0.42, 0.26, 0.42);
       box(routeWalker, wood, 0, 0.87, -0.28, 0.42, 0.52, 0.27);
@@ -518,6 +555,11 @@ function lineage(ground, lake, city, grove, ages) {
           max(ground(tx, tz), lake.position.y) + 0.05 * abs(sin(time * 9)),
           tz,
         );
+        const gait =
+          0.61 * sin(time * 10 + i) * min(1, abs(cos(time * 0.37 + i)) * 4);
+        joints.forEach(
+          (j, n) => (j.rotation.x = n === 0 || n === 3 ? gait : -gait),
+        );
         routeWalker.rotation.y =
           Math.atan2(ax - x, az - z) + (cos(time * 0.37 + i) < 0 ? PI : 0);
       }
@@ -560,7 +602,10 @@ function lineage(ground, lake, city, grove, ages) {
     s.endings.length +
     " of 3</p>" +
     s.endings.join("<br>");
+  if (s.lock) embark(false);
   return (v) => {
+    sail.hidden = !s.fate || !!s.lock;
+    if (s.lock) return voyage.tick();
     era = Math.round(v);
     near = rows.findIndex((_, i) => dist(i) < 4.6);
     if (s.watch) {
@@ -603,7 +648,11 @@ function lineage(ground, lake, city, grove, ages) {
       b.hidden = !label || primary === label;
       if (b.textContent !== label) b.textContent = label;
     });
-    goal(s.fate ? s.fate.title : text);
+    goal(
+      s.fate
+        ? s.fate.title + ". Sail after the flood to rescue the lock keepers."
+        : text,
+    );
     meter(
       ages[era] +
         "    " +
@@ -620,4 +669,520 @@ function lineage(ground, lake, city, grove, ages) {
         : seedBends[i][0] + "    " + Math.round(dist(i)) + " m    " + ages[age],
     );
   };
+}
+
+// The lock rides above the flooded rooftops. Its moving water and pilot
+// continue on the simulation clock while cutscenes and menus pause the boat.
+function lastLock(s, lake, grove, city) {
+  const b = s.lock;
+  const tide = 8.6,
+    dock = V(0, tide, 16);
+  const root = group(scene),
+    boat = group(root),
+    velocity = V(),
+    pos = V(b.x ?? 0, tide, b.z ?? 16);
+  let last = elapsed,
+    clock = b.clock || 0,
+    initial = true,
+    immunity = 0,
+    selected = 0,
+    stroke = 0;
+  let released = b.outcome ? 1 : 0;
+  const timber = 0x582d24,
+    copper = 0xc98641,
+    ivory = 0xf1d9ad,
+    blue = 0x136879;
+  const names = ["Ona", "Tam", "Kiri"];
+  const hull = [];
+  for (let j = -9; j <= 9; j++) {
+    const z = j * 0.235,
+      w = 0.93 - 0.0075 * j * j,
+      y = 0.003 * j * j;
+    hull.push([0, y, z, w * 2, 0.13, 0.238, j % 2 ? 0x884927 : 0x9f5e33]);
+    for (const d of [-1, 1])
+      hull.push(
+        [w * d, y + 0.13, z, 0.09, 0.35, 0.26, timber, 0, -d * j * 0.062],
+        [w * d, y + 0.32, z, 0.12, 0.07, 0.26, copper, 0, -d * j * 0.062],
+      );
+  }
+  batch(boat, cube, hull);
+  const pilot = ranger(!s.fate.nara);
+  boat.add(pilot);
+  pilot.position.set(0, 0.09, 0.34);
+  pilot.scale.setScalar(0.79);
+  const paddles = [-1, 1].map((d) => {
+    const shoulder = group(boat, 0.4 * d, 1.01, 0.33);
+    mesh(shoulder, rod, timber, 0, -0.95, 0, 0.049, 2.32, 0.049);
+    mesh(shoulder, round, copper, 0, -1.95, 0, 0.16, 0.4, 0.055);
+    return shoulder;
+  });
+  const spray = [];
+  for (const d of [-1, 1])
+    for (let n = 0; n < 14; n++) {
+      const q = mesh(boat, ball, 0xeaffff, 0, 0, 0, 0.08, 0.016, 0.12, true);
+      spray.push([q, d, n]);
+    }
+  const haven = group(root, 0, tide, 20),
+    posts = [],
+    stone = [];
+  for (let j = -24; j <= 24; j++)
+    posts.push([j * 0.32, 0.05, 0, 0.3, 0.23, 3, j % 3 ? timber : 0x855137]);
+  for (const d of [-1, 1]) {
+    for (let j = 0; j < 11; j++)
+      stone.push([
+        d * 3.76,
+        j * 0.53,
+        0,
+        1.3 + (j % 4 === 0 ? 0.29 : 0),
+        0.51,
+        1.8,
+        j % 3 ? ivory : 0xbda079,
+      ]);
+    for (let i = 0; i < 3; i++)
+      posts.push([d * (5 + i * 0.95), 0.4, -1.45, 0.18, 1.8, 0.18, timber]);
+    mesh(haven, cone, blue, d * 3.76, 6.3, 0, 1.35, 2.8, 1.35);
+    mesh(haven, round, copper, d * 3.76, 7.86, 0, 0.18);
+    mesh(haven, rod, 0xffcc55, d * 3, 3.6, -0.86, 0.22, 0.8, 0.22, true);
+  }
+  for (let n = 0; n < 23; n++) {
+    let a = ((n + 0.5) * PI) / 23;
+    stone.push([
+      3.65 * cos(a),
+      4.9 + 3.65 * sin(a),
+      0,
+      1.03,
+      0.48,
+      1.98,
+      n % 2 ? ivory : 0xe8c7a2,
+      0,
+      0,
+      a,
+    ]);
+  }
+  batch(haven, cube, posts);
+  batch(haven, cube, stone);
+  const rose = group(haven, 0, 6.3, 0);
+  ring(rose, 0, 0, 0, 1.91);
+  ring(rose, 0, 0, 0, 1.6);
+  for (let n = 0; n < 12; n++)
+    box(rose, copper, 0, 0, 0, 0.043, 3.84, 0.11).rotation.z = (n * PI) / 12;
+  mesh(rose, round, 0xffdc85, 0, 0, 0, 0.41, 0.41, 0.24, true);
+  const hazards = [
+    [-12, 6],
+    [10, 2],
+    [0, -12],
+  ].map(([x, z], i) => {
+    const hub = group(root, x, tide, z),
+      wheel = group(hub);
+    mesh(hub, rod, timber, 0, 0.15, 0, 0.62, 1.8, 0.62);
+    mesh(hub, cone, copper, 0, 1.29, 0, 0.99, 1.1, 0.99);
+    const list = [];
+    for (let j = 0; j < 4; j++) {
+      const a = j * PI * 0.5;
+      list.push([
+        2.1 * sin(a),
+        0.14,
+        2.1 * cos(a),
+        0.33,
+        0.51,
+        4.2,
+        0x913021,
+        0,
+        a,
+      ]);
+      mesh(
+        wheel,
+        round,
+        0xff5033,
+        4.24 * sin(a),
+        0.42,
+        4.24 * cos(a),
+        0.19,
+        0.19,
+        0.19,
+        true,
+      );
+      for (let n = 1; n <= 4; n++)
+        list.push([
+          n * sin(a),
+          0.14,
+          n * cos(a),
+          0.88,
+          0.65,
+          0.13,
+          copper,
+          0,
+          a,
+        ]);
+    }
+    batch(wheel, cube, list);
+    return { wheel, x, z, rate: [0.73, -0.97, 1.13][i] };
+  });
+  const boats = [
+    [-16, -7],
+    [14, -15],
+    [-6, -25],
+  ].map(([x, z], i) => {
+    const raft = group(root),
+      human = ranger(i === 1);
+    raft.add(human);
+    human.scale.setScalar(0.8);
+    const boards = [];
+    for (let n = -4; n <= 4; n++)
+      boards.push([n * 0.31, 0.02, 0, 0.29, 0.2, 2.28, timber]);
+    batch(raft, cube, boards);
+    box(raft, copper, 0.83, 1.35, 0, 0.065, 2.7, 0.065);
+    mesh(raft, round, 0xffe794, 0.83, 2.58, 0, 0.24, 0.4, 0.24, true);
+    return { x, z, raft, human };
+  });
+  const fleet = group(root, 0, tide, 0),
+    ships = [];
+  for (let i = 0; i < 13; i++) {
+    const ship = group(fleet);
+    const hull = [];
+    for (let n = -7; n <= 7; n++)
+      hull.push([
+        0,
+        0.16 + n * n * 0.005,
+        n * 0.27,
+        2.1 - 0.026 * n * n,
+        0.46,
+        0.26,
+        n % 3 ? timber : copper,
+      ]);
+    batch(ship, cube, hull);
+    mesh(ship, rod, timber, 0, 1.9, 0, 0.066, 3.72, 0.066);
+    const sail = new T.BufferGeometry();
+    sail.setAttribute(
+      "position",
+      new T.Float32BufferAttribute(
+        [0, 0.6, 0, 0, 3.55, 0, 1.52, 0.62, 0, 0.64, 1.63, -0.42],
+        3,
+      ),
+    );
+    sail.setIndex([0, 1, 3, 1, 2, 3, 2, 0, 3]);
+    sail.computeVertexNormals();
+    mesh(
+      ship,
+      sail,
+      new T.MeshStandardMaterial({
+        color: [ivory, blue, 0xd75225][i % 3],
+        side: T.DoubleSide,
+      }),
+    );
+    mesh(ship, ball, 0xffbf44, 0, 3.86, 0, 0.104, 0.13, 0.104, true);
+    ships.push(ship);
+  }
+  const target = gem(root, 0, tide, 0);
+  const distance = (q) => Math.hypot(pos.x - q.x, pos.z - q.z);
+  const dest = () =>
+    b.passenger >= 0 || b.crew.length === 3
+      ? dock
+      : boats[selected].raft.position;
+  const label = tag(target, "", interact, 1);
+  const brake = tool("Anchor", () => {
+    velocity.set(0, 0, 0);
+  });
+  const cycle = tool("Next keeper", () => {
+    advance();
+    face();
+  });
+  const drain = tool("Open the gates", () => finish(true));
+  const afloat = tool("Seal the gates", () => finish(false));
+  const restart = tool("Return to the census", () => {
+    if (!b.outcome || film) return;
+    delete s.lock;
+    save();
+    start(0);
+  });
+  function advance() {
+    for (let n = 0; n < 3; n++) {
+      selected = (selected + 1) % 3;
+      if (!b.crew.includes(selected)) break;
+    }
+  }
+  if (b.passenger >= 0) selected = b.passenger;
+  if (b.crew.includes(selected)) advance();
+  function face() {
+    const q = dest();
+    yaw = Math.atan2(pos.x - q.x, pos.z - q.z);
+    pitch = -0.31;
+  }
+  function bank() {
+    b.x = pos.x;
+    b.z = pos.z;
+    b.clock = clock;
+    save();
+  }
+  function finish(open) {
+    if (b.outcome || b.crew.length !== 3 || distance(dock) > 4) return;
+    yaw = 0;
+    b.outcome = open ? "The orchard road" : "A school of boats";
+    bank();
+    shot(
+      b.outcome,
+      open
+        ? "Salt drains out through the broken wall. Ona finds green pear shoots under the silt."
+        : "Tam knots the villages together. Kiri’s first lesson is how to steer the classroom.",
+      dock.clone().add(V(0, 2, 0)),
+      8,
+      10,
+    );
+  }
+  function interact() {
+    if (b.outcome) return;
+    if (distance(dest()) > 4) {
+      face();
+      return;
+    }
+    if (velocity.length() > 3) {
+      velocity.setScalar(0);
+      tell("Anchor dropped. Press Space again.");
+      return;
+    }
+    if (b.passenger >= 0) {
+      const i = b.passenger;
+      b.crew.push(i);
+      b.passenger = -1;
+      advance();
+      bank();
+      shot(
+        names[i] + " at the lock",
+        [
+          "Ona knots a second rope around the rudder. Crosswinds now pull half as hard.",
+          "Tam lashes a copper plate across the prow. The boat can take another blow.",
+          "Kiri unfurls a sail cut from the census. Your strokes carry you farther.",
+        ][i],
+        dock.clone(),
+        5,
+        6,
+      );
+    } else if (b.crew.length < 3) {
+      b.passenger = selected;
+      bank();
+      note(19);
+      tell(names[selected] + " aboard. Return to the arch.");
+    }
+    face();
+  }
+  journal = () =>
+    "<h3>The Last Lock</h3><p>Three keepers held the water back long enough for " +
+    s.fate.total +
+    " to escape. Bring them home in any order.</p><p>Space faces the target. Row with WASD and drag to steer. Use Anchor to stop within four metres. Press Space to board or land. Avoid the red paddle wheels. If the hull breaks, the current returns you to the arch.</p><p>Ona steadies the rudder. Tam reinforces the hull. Kiri adds a sail.</p><p>Safe at the lock    " +
+    (b.crew.map((i) => names[i]).join(", ") || "Nobody yet") +
+    "</p><p>Repairs    " +
+    b.repairs +
+    "</p>";
+  function tick() {
+    const dt = clamp(elapsed - last, 0, 0.08);
+    last = elapsed;
+    clock += dt;
+    slider.value = 1000;
+    if (b.outcome) released = min(1, released + dt * 0.23);
+    const wet =
+      b.outcome === "The orchard road" ? 1 - smooth(0, 1, released) : 1;
+    lake.position.y = mix(-0.65, tide, wet);
+    // Port, skiff, and paddle wheels all settle with the receding water.
+    root.position.y = lake.position.y - tide;
+    grove.visible = wet < 0.99;
+    grove.scale.y = 1 - wet;
+    city.scale.y = mix(1, 0.15, wet);
+    rose.rotation.z = 0.26 * clock;
+    fleet.visible = b.outcome === "A school of boats";
+    if (fleet.visible)
+      ships.forEach((ship, i) => {
+        const a = (i * tau) / ships.length + released * 1.85 + clock * 0.06;
+        const r = (14 + (i % 4) * 2) * released;
+        ship.position.set(
+          r * sin(a),
+          sin(i + clock * 2) * 0.09,
+          4 + r * cos(a) * 0.72,
+        );
+        ship.rotation.set(
+          0.041 * cos(clock * 2 + i),
+          a - PI / 2,
+          0.073 * sin(clock * 2 + i),
+        );
+        ship.scale.setScalar(max(0.001, released));
+      });
+    const drive = b.outcome ? V() : inputs(),
+      capacity =
+        2 +
+        Number(b.crew.includes(1)) +
+        Number(s.fate.title === "A city under sail");
+    const current = (b.crew.includes(0) ? 0.5 : 1) * (s.fate.nara ? 0.78 : 1);
+    velocity.addScaledVector(drive, dt * (b.crew.includes(2) ? 22 : 15));
+    if (drive.lengthSq())
+      velocity.x += dt * current * (6 * sin(0.5 * clock + 0.26 * pos.z) + 2);
+    velocity.multiplyScalar(exp(-dt * (drive.lengthSq() ? 1.65 : 3.7)));
+    pos.addScaledVector(velocity, dt);
+    pos.x = clamp(pos.x, -23, 23);
+    pos.z = clamp(pos.z, -32, 17.5); // quay starts at 18.5
+    for (const side of [-1, 1]) {
+      const dx = pos.x - side * 3.76,
+        dz = pos.z - 20,
+        range = Math.hypot(dx, dz);
+      if (range < 2.8) {
+        pos.x += dx * (2.8 / range - 1);
+        pos.z += dz * (2.8 / range - 1);
+      }
+    }
+    immunity -= dt;
+    for (const { wheel, x, z, rate } of hazards) {
+      let a = (wheel.rotation.y = rate * clock);
+      const dx = pos.x - x,
+        dz = pos.z - z,
+        r = Math.hypot(dx, dz);
+      if (
+        b.outcome ||
+        immunity > 0 ||
+        r > 5 ||
+        min(abs(dx * cos(a) - dz * sin(a)), abs(dx * sin(a) + dz * cos(a))) >
+          1.05
+      )
+        continue;
+      immunity = 1.9;
+      velocity
+        .set(dx || 0.1, 0, dz)
+        .normalize()
+        .multiplyScalar(12);
+      if (++b.damage >= capacity) {
+        pos.set(0, tide, 16);
+        velocity.setScalar(0);
+        b.damage = 0;
+        b.repairs++;
+        b.passenger = -1;
+        tell("Hull repaired. Return for the stranded keeper.");
+        face();
+      } else tell("Hull cracked. Steer clear of red lights.");
+      bank();
+    }
+    p.copy(pos);
+    p.y += root.position.y;
+    boat.position.copy(pos);
+    boat.position.y += 0.09 * sin(clock * 2.3);
+    if (velocity.length() > 0.4) {
+      const a = Math.atan2(-velocity.x, -velocity.z) - boat.rotation.y;
+      boat.rotation.y += Math.atan2(sin(a), cos(a)) * min(1, dt * 6);
+    }
+    const pace = min(1, velocity.length() / 6);
+    stroke += dt * (1.5 + pace * 4);
+    boat.rotation.z = 0.045 * sin(2 * clock) + 0.065 * pace * sin(stroke);
+    pilot.tick(clock, false);
+    pilot.rotation.x = 0.19 * pace * sin(stroke);
+    paddles.forEach((o, i) => {
+      o.rotation.z = (i ? 1 : -1) * (0.75 + 0.15 * cos(stroke));
+      o.rotation.x = sin(stroke) * pace * 0.61;
+    });
+    for (const [q, d, n] of spray) {
+      const u = (n / 14 + clock * 0.9) % 1;
+      q.visible = pace > 0.1;
+      q.position.set(
+        d * (0.82 + u * 0.88),
+        0.16 + 0.17 * sin(PI * u),
+        0.35 + u * 4,
+      );
+      q.scale.z = 0.21 * pace * (1 - u);
+    }
+    boats.forEach(({ x, z, raft, human }, i) => {
+      raft.position.set(
+        x + sin(0.49 * clock + i) * 3,
+        tide + 0.12 * sin(2 * clock + i),
+        z + 2 * cos(0.37 * clock + i),
+      );
+      raft.rotation.z = 0.09 * sin(1.4 * clock + i);
+      raft.visible = !b.crew.includes(i) && b.passenger !== i;
+      const owner = raft.visible ? raft : b.passenger === i ? boat : haven;
+      if (human.parent !== owner) owner.add(human);
+      const walk = owner === haven;
+      human.position.set(
+        walk ? sin(clock + i) * 1.8 + 4 * (i - 1) : 0,
+        0.14,
+        owner === boat ? -1.05 : 0,
+      );
+      human.rotation.y = walk ? (cos(clock + i) > 0 ? -PI / 2 : PI / 2) : PI;
+      human.tick(clock + i, walk);
+      human.wave(clock + i, raft.visible);
+    });
+    if (initial) {
+      if (b.outcome) yaw = 0;
+      else face();
+      initial = false;
+    }
+    const q = dest(),
+      close = distance(q) <= 4,
+      choice = close && b.crew.length === 3;
+    drain.hidden = afloat.hidden = !choice || !!b.outcome;
+    restart.hidden = !b.outcome;
+    brake.hidden = !!b.outcome;
+    cycle.hidden = b.passenger >= 0 || b.crew.length >= 2;
+    label.enabled = target.visible = !b.outcome && !choice;
+    target.position.copy(q).y += 3;
+    target.scale.setScalar(0.6);
+    label.el.textContent =
+      b.passenger >= 0 || b.crew.length === 3 ? "The lock" : names[selected];
+    action(
+      b.outcome || choice
+        ? ""
+        : close
+          ? velocity.length() > 3
+            ? "Anchor"
+            : b.passenger >= 0
+              ? "Disembark"
+              : "Take aboard"
+          : "Face " + label.el.textContent,
+      interact,
+    );
+    goal(
+      (b.outcome ? b.outcome + ". Drag to look around." : "") ||
+        (choice
+          ? "Drain the valley or keep the floating city?"
+          : b.passenger >= 0
+            ? "Bring " + names[b.passenger] + " to the arch."
+            : b.crew.length === 3
+              ? "Return to the arch."
+              : "Reach " +
+                names[selected] +
+                ". Avoid the wheels. Stop within 4 m."),
+    );
+    meter(
+      b.crew.length +
+        " of 3 safe    Hull " +
+        (capacity - b.damage) +
+        " of " +
+        capacity,
+    );
+    info(
+      b.outcome
+        ? "The Last Lock"
+        : headingTo(q) +
+            "    " +
+            Math.round(velocity.length()) +
+            " m per second",
+    );
+    pitch = clamp(pitch, -0.98, -0.12);
+    const offset = V(0, 0, 8).applyEuler(new T.Euler(pitch, yaw, 0, "YXZ"));
+    // Shorten the camera boom when a stone pier lies between it and the skiff.
+    for (const side of [-1, 1]) {
+      const dx = side * 3.76 - pos.x,
+        dz = 20 - pos.z;
+      const t = clamp(
+        (dx * offset.x + dz * offset.z) / (offset.x ** 2 + offset.z ** 2),
+      );
+      if (Math.hypot(dx - offset.x * t, dz - offset.z * t) < 1.5)
+        offset.multiplyScalar(max(0.25, t - 0.24));
+    }
+    cam.position.copy(p).add(offset).y += 1.2;
+    cam.lookAt(p.clone().add(V(0, 1, 0)));
+    if (b.outcome) {
+      // Hold the postscript above the city so players can inspect its future.
+      velocity.setScalar(0);
+      pos.set(0, tide, 16);
+      const a = 0.16 * sin(clock * 0.12) + yaw;
+      cam.position.set(29 * sin(a), tide + 7 + 8 * released, 29 * cos(a));
+      cam.lookAt(0, lake.position.y + 2, 0);
+    }
+  }
+  $("#chapter").textContent = "The Last Lock";
+  return { tick, interact, dock };
 }

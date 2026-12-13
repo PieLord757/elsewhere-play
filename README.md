@@ -10,6 +10,18 @@
 
 Run `CHAPTERS=1 node render.test.cjs` from src to verify the five chapter pages after building. Run `node simulate.cjs` to check branching, endings and reloads. Simulations move the player between checkpoints.
 
+## Second acts
+
+Play from your campaign ending to carry your decisions forward. Each direct link below starts with a preset history and uses its own save. Starting here does not award the earlier ending.
+
+* [The Last Lock](https://sathwik.com/elsewhere-play/eons/?chapter=encore) Row through the flood. Rescue three lock keepers. Use Space to face the target, anchor or take someone aboard.
+* [Night School](https://sathwik.com/elsewhere-play/falling-up/?chapter=encore) Board the glider and steer through 18 gates. Use A and D to bank. W climbs and S dives. Press Space to slow down for blue gates.
+* [The Stolen Choir](https://sathwik.com/elsewhere-play/soulshift/?chapter=encore) Follow the keeper with F. Press C nearby. Catch the voices as a fox, fly as an eagle and strike the bell as a bear.
+* [The Stolen Hours](https://sathwik.com/elsewhere-play/worlds-within/?chapter=encore) Ride the clock hand. Press Q to operate the bridge, Space to jump and C to borrow time.
+* [The Eighth Morning](https://sathwik.com/elsewhere-play/afterlife/?chapter=encore) Light the beacon. Tow three fishing boats back to the pier. Ease off W when rope tension rises.
+
+Run `node simulate.cjs --walk --full` for campaign, movement and expedition tests. Run `CHAPTERS=encore node render.test.cjs` for direct second acts. Use `CHAPTERS=feature` for first acts and omit the variable for the original stories.
+
 ## Original stories
 
 Five short 3D campaigns in a WebGL 2 browser. Progress saves in local storage per browser and origin. The journal shows what you have learned. Retry reloads the last objective. Choose New story in the journal to start over.

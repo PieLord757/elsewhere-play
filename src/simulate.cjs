@@ -34,6 +34,7 @@ let source = [
   "ambience",
   "woodland",
   "collection",
+  "vista",
   "feature",
   "lineage",
   "dilation",
@@ -85,7 +86,8 @@ const result = require("esbuild").buildSync({
       read("nested.test.js") +
       read("seven.test.js") +
       `for(let i=0;i<5;i++)if(records(i).length!==endings[i].length)throw Error("Missing ending "+i+JSON.stringify(records(i)));
-  console.log("14 endings saved across 5 chapters");` +
+  console.log("24 endings saved across 5 chapters");` +
+      (process.argv.includes("--walk") ? read("traversal.test.js") : "") +
       "\nfeatureRequested=false;\n" +
       (process.argv.includes("--full")
         ? read("stress.test.js")

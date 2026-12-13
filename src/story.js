@@ -175,13 +175,15 @@ function storyStart(i) {
   $("#tools").replaceChildren();
   journal = extraKey = aim = null;
   modelKey = featureActive()
-    ? featureKey(i)
+    ? featureKey(i) + (encore ? ".preview" : "")
     : "elsewhere.story.2." +
       (i === 4 && !chambersMode && !skyChapter && !expedition ? "coast" : i);
   book = {};
   try {
     book = JSON.parse(localStorage.getItem(modelKey)) || {};
   } catch {}
+  if (featureActive() && encore && !Object.keys(book).length)
+    book = secondAct(i);
   document.body.classList.remove("switching");
 }
 function tool(text, fn) {
@@ -217,7 +219,7 @@ function showBook() {
   bookTab("log");
   $("#session").innerHTML = localClock.report();
   const label = featureActive()
-    ? features[mode][0]
+    ? (encore ? encoreLines : features)[mode][0]
     : skyChapter
       ? crossings[mode].name
       : expedition
@@ -226,7 +228,7 @@ function showBook() {
           ? "The drowned coast"
           : intros[mode][0];
   const lead = featureActive()
-    ? features[mode][1]
+    ? (encore ? encoreLines : features)[mode][1]
     : skyChapter
       ? crossings[mode].start
       : expedition

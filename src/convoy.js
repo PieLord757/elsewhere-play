@@ -133,7 +133,9 @@ function glassConvoy(floor, spawn, arch, flies, seen, shifting) {
   for (const marker of [...camps, courierTag, ...train.map((t) => t.label)]) {
     marker.el.classList.add("bell");
   }
+  let foundry;
   const target = () => {
+    if (foundry) return foundry.target();
     if (state.done) return home();
     if (state.refuge)
       return state.refuge === "wild" ? train[0].car.position : courier.position;
@@ -146,7 +148,20 @@ function glassConvoy(floor, spawn, arch, flies, seen, shifting) {
   function face() {
     let v = target();
     yaw = Math.atan2(p.x - v.x, p.z - v.z);
-    pitch = -0.13;
+    pitch =
+      foundry && flies(form)
+        ? clamp(
+            Math.asin(
+              clamp(
+                (v.y - floor(v.x, v.z) - height) / Math.max(1, near(v)),
+                -1,
+                1,
+              ),
+            ) - 0.12,
+            -1.15,
+            0.99,
+          )
+        : -0.13;
   }
   function bank(title, line, v) {
     state.phase = clock;
@@ -173,6 +188,7 @@ function glassConvoy(floor, spawn, arch, flies, seen, shifting) {
             : "Hide in brush";
   }
   function skill(id) {
+    if (foundry) return foundry.skill();
     if (state.done) return true;
     if (cooldown > 0)
       return tell("Recover for " + Math.ceil(cooldown) + " seconds");
@@ -191,7 +207,9 @@ function glassConvoy(floor, spawn, arch, flies, seen, shifting) {
     return true;
   }
   function call(index) {
-    if (shifting() || film || state.done) return;
+    if (shifting() || film) return;
+    if (foundry) return foundry.call();
+    if (state.done) return;
     const v = target(),
       f = family(form);
     if (freed.length < 3) {
@@ -260,6 +278,7 @@ function glassConvoy(floor, spawn, arch, flies, seen, shifting) {
           : "The council stands trial.") +
         "</p>"
       : "") +
+    (foundry?.log() || "") +
     album("Field guide", wildlife.slice(1), (i) => seen.has(i + 1));
   function tick(dt, id, transfer, pulse, alt) {
     form = id;
@@ -282,6 +301,7 @@ function glassConvoy(floor, spawn, arch, flies, seen, shifting) {
     let exposed = false;
     train.forEach(({ car, lamp, passenger }, i) => {
       const loose = freed.includes(i);
+      if (state.foundry?.choice) return;
       let moving = false;
       if (loose) {
         const dest = state.refuge ? home() : p;
@@ -326,6 +346,15 @@ function glassConvoy(floor, spawn, arch, flies, seen, shifting) {
         );
       }
     }
+    if (state.done) {
+      const start = !foundry;
+      if (start) foundry = buildFoundry();
+      foundry.tick(dt, transfer);
+      if (start) face();
+      arch.visible = false;
+      arch.position.copy(foundry.target());
+      return;
+    }
     const v = target();
     arch.visible = false;
     arch.position.copy(v);
@@ -351,21 +380,17 @@ function glassConvoy(floor, spawn, arch, flies, seen, shifting) {
     $("#chapter").textContent = "The Glass Convoy";
     meter(wildlife[form]);
     goal(
-      state.done
+      state.refuge
         ? court
-          ? "The council stands trial. Explore freely."
-          : "The children are safe. Explore freely."
-        : state.refuge
-          ? court
-            ? "Catch the raven in flight. Take the contract."
-            : "Stop the lead carriage. Break the engine."
-          : freed.length === 3
-            ? preferWild
-              ? "Lead the children to the wild pass."
-              : "Lead the children to the village court."
-            : !form
-              ? "Click an animal or forge orders. Release the children with C."
-              : "Approach a carriage. Use C to open it. Avoid red lamps.",
+          ? "Catch the raven in flight. Take the contract."
+          : "Stop the lead carriage. Break the engine."
+        : freed.length === 3
+          ? preferWild
+            ? "Lead the children to the wild pass."
+            : "Lead the children to the village court."
+          : !form
+            ? "Click an animal or forge orders. Release the children with C."
+            : "Approach a carriage. Use C to open it. Avoid red lamps.",
     );
     info(
       headingTo(v) +
@@ -378,6 +403,474 @@ function glassConvoy(floor, spawn, arch, flies, seen, shifting) {
             ? "Hidden " + Math.ceil(cover) + "s"
             : "Alarm " + Math.round(100 * alarm) + "%"),
     );
+  }
+  // The stolen voices have escaped into the landscape. Rescue progress is
+  // persistent, but the player never has to reload into a timed challenge.
+  function buildFoundry() {
+    const wild = state.refuge === "wild",
+      mirror = wild ? 1 : -1;
+    const story = (state.foundry ??= {
+      started: false,
+      voices: [],
+      gate: 0,
+      notes: 0,
+      choice: "",
+    });
+    const captured = story.voices;
+    const center = ground(108 * mirror, -203);
+    const tower = group(scene, center.x, center.y, center.z);
+    const green = 0x236359,
+      rope = 0xf7c16a;
+    const frame = group(tower, 0, 13, 0);
+    for (let i = 0; i < 6; i++) {
+      const a = (i * PI) / 3;
+      const pillar = group(tower, 5 * sin(a), 0, 5 * cos(a));
+      pillar.rotation.y = a;
+      mesh(pillar, rod, dark, 0, 7, 0, 0.52, 21, 0.52);
+      for (const y of [1, 2, 14, 16])
+        mesh(pillar, rod, bronze, 0, y, 0, 0.74, 0.42, 0.74);
+      box(pillar, green, 0, 12, 0, 2.4, 4, 0.12);
+      mesh(pillar, round, rope, 0, 11, 0.2, 0.46, 0.69, 0.35, true);
+      box(pillar, bronze, 0, 15, -1, 6.5, 0.5, 0.83);
+    }
+    for (let j = 0; j < 3; j++) {
+      const r = 9 - 2 * j,
+        y = 17 + j * 3;
+      mesh(tower, new T.ConeGeometry(r, 5, 6), green, 0, y + 2, 0);
+      mesh(
+        tower,
+        new T.CylinderGeometry(r, r + 0.36, 0.35, 6),
+        bronze,
+        0,
+        y - 0.45,
+        0,
+      );
+    }
+    mesh(tower, rod, bronze, 0, 27, 0, 0.22, 7, 0.22);
+    const crown = gem(tower, 0, 31, 0, mint);
+    const profile = [
+      [0.04, 0],
+      [1.3, -0.3],
+      [1.94, -1],
+      [2.4, -4],
+      [3, -5],
+      [3.35, -5.3],
+      [3.3, -5.6],
+      [2.75, -5.4],
+      [2, -4],
+      [1.4, -1.2],
+      [0.04, -0.55],
+    ];
+    mesh(
+      frame,
+      new T.LatheGeometry(
+        profile.map(([x, y]) => new T.Vector2(x, y)),
+        32,
+      ),
+      new T.MeshStandardMaterial({
+        color: 0xc68542,
+        roughness: 0.39,
+        metalness: 0.4,
+        side: T.DoubleSide,
+      }),
+    );
+    for (const [y, r] of [
+      [-1, 2],
+      [-3.7, 2.38],
+      [-5.35, 3.38],
+    ])
+      ring(frame, 0, y, 0, r, rope).rotation.x = PI / 2;
+    mesh(frame, rod, dark, 0, -4, 0, 0.28, 5, 0.28);
+    mesh(frame, round, bronze, 0, -6.3, 0, 0.76);
+    const ripples = [0, 1, 2].map((i) => {
+      const echo = ring(tower, 0, 8, 0, 1, i === 1 ? mint : rope);
+      echo.rotation.x = PI / 2;
+      return echo;
+    });
+    const wave = ring(tower, 0, 2, 0, 1, mint);
+    wave.rotation.x = PI / 2;
+    const warden = journeyRanger();
+    warden.scale.setScalar(0.84);
+    const rune = gem(warden, 0, 2.9, 0, mint);
+    rune.scale.setScalar(0.35);
+    let beat = 0,
+      last = -10,
+      alternate = false;
+    const paths = [
+      [68, -92, 20, 15],
+      [149, -132, 31, 17],
+      [57, -175, 24, 27],
+    ];
+    // Two ribbons move in the same prevailing wind. Bending increases
+    // with distance from the fastening and carries crests towards the tails.
+    const silk = new T.MeshStandardMaterial({
+      color: 0xbc3828,
+      side: T.DoubleSide,
+      roughness: 0.72,
+    });
+    const flags = [-1, 1].map((side) => {
+      const cloth = new T.PlaneGeometry(1, 1, 28, 4);
+      const flag = mesh(tower, cloth, silk, side * 4.25, 16, 2.5);
+      flag.frustumCulled = false;
+      const { position: points, uv } = cloth.attributes;
+      return (t) => {
+        for (let i = 0; i < points.count; i++) {
+          const u = uv.getX(i),
+            v = uv.getY(i) - 0.5;
+          const wave = sin(9 * u - 4.6 * t + side * 0.65);
+          points.setXYZ(
+            i,
+            13 * u - 1.1 * u * u * (1 + wave * 0.55),
+            2 * v * (1 - 0.72 * u) -
+              2.1 * u * u +
+              u * (0.7 * wave + 0.41 * sin(5 * u - 3 * t)),
+            u * (1.54 * wave + 0.19 * v * sin(8 * t + 16 * u) + 2.5 * side),
+          );
+        }
+        points.needsUpdate = true;
+        cloth.computeVertexNormals();
+      };
+    });
+    const voices = paths.map(([x, z, rx, rz], i) => {
+      const a = creature([4, 7, 2][i]);
+      const spark = gem(a, 0, i ? 2.6 : 4, 0, mint);
+      const name = names[i] + "’s voice";
+      const marker = mark(a, name, 3);
+      return {
+        a,
+        marker,
+        spark,
+        step(t) {
+          const phase = t * (wild ? 0.23 : 0.31) + i * 2;
+          a.position.copy(
+            ground(mirror * (x + rx * sin(phase)), z + rz * cos(phase)),
+          );
+          a.rotation.y = Math.atan2(-mirror * rx * cos(phase), rz * sin(phase));
+          a.tick(t + i, true);
+          spark.rotation.y = t;
+        },
+      };
+    });
+    const flight = [
+      [33, -96, 12],
+      [3, -160, 21],
+      [60, -240, 27],
+      [108, -203, 32],
+    ];
+    // The court hands over the upper gate key. The wild animals help on foot.
+    if (!wild) flight.splice(2, 1);
+    const hoops = flight.map(([x, z, h], i) => {
+      const base = ground(mirror * x, z);
+      const a = group(scene, base.x, base.y + h, base.z);
+      const next = flight[i + 1];
+      a.rotation.y = next
+        ? Math.atan2(mirror * (next[0] - x), next[1] - z)
+        : 0.6;
+      ring(a, 0, 0, 0, 8, mint);
+      ring(a, 0, 0, 0, 8.4, rope);
+      for (let j = 0; j < 8; j++)
+        mesh(
+          a,
+          ball,
+          rope,
+          8 * sin((j * PI) / 4),
+          8 * cos((j * PI) / 4),
+          0,
+          0.45,
+          0.45,
+          0.45,
+          true,
+        );
+      return { a, marker: mark(a, "Wind seal " + (i + 1), 0) };
+    });
+    const keeper = mark(warden, "The bell keeper", 3);
+    function mark(a, label, dy) {
+      const m = tag(a, label, () => call(), dy, 500);
+      m.el.classList.add("bell");
+      return m;
+    }
+    const phase = () =>
+      !story.started
+        ? 0
+        : captured.length < 3
+          ? 1
+          : story.gate < hoops.length
+            ? 2
+            : story.notes < 3
+              ? 3
+              : story.choice
+                ? 5
+                : 4;
+    let helper;
+    const needed = () =>
+      [
+        false,
+        ![1, 4, 7, 11].includes(family(form)),
+        !flies(form),
+        family(form) !== 5,
+        false,
+        false,
+      ][phase()];
+    const target = () => {
+      if (needed() && helper) {
+        const visible = tags
+          .filter((a) => a.enabled && a.el.textContent === wildlife[helper.id])
+          .sort((a, b) => near(a.obj.position) - near(b.obj.position))[0];
+        return visible?.obj.position || helper.anchor;
+      }
+      if (phase() === 1)
+        return voices
+          .filter((v, i) => !captured.includes(i))
+          .sort((a, b) => near(a.a.position) - near(b.a.position))[0].a
+          .position;
+      return phase() === 2 ? hoops[story.gate].a.position : warden.position;
+    };
+    function supply() {
+      const origin =
+        phase() === 2 && story.gate ? hoops[story.gate - 1].a.position : p;
+      const id = [0, 1, 3, 5, 0, 0][phase()];
+      if (!id) return;
+      const anchor =
+        phase() === 3
+          ? ground(center.x + 3, center.z + 7)
+          : ground(origin.x + 3, origin.z - 4);
+      helper = { id, anchor };
+      spawn(id, anchor.x, anchor.z);
+    }
+    if (story.started) {
+      p.copy(story.gate ? hoops[story.gate - 1].a.position : center);
+      p.y = floor(p.x, p.z);
+      supply();
+    }
+    const ready = () => Math.abs(sin(beat)) < 0.56 && beat - last > 1.5;
+    function interact() {
+      if (phase() === 2)
+        return tell(
+          "Inhabit a bird and fly through the seal. Press F to line up.",
+        );
+      if (phase() === 1) {
+        if (![1, 4, 7, 11].includes(family(form)))
+          return tell("Borrow a fox, hare, wolf or lynx.");
+        const v = target();
+        if (near(v) > 10) return tell("Catch a glowing animal within 10 m.");
+        const i = voices.findIndex((o) => o.a.position === v);
+        captured.push(i);
+        bank(
+          names[i] + " remembers",
+          [
+            "“That whistle belongs to your sister. She taught us to call for help.”",
+            "“I was the first to give up my voice. They promised the others could leave.”",
+            "“There’s another list inside the bell. The names of everyone who paid for our voices.”",
+          ][i],
+          v,
+        );
+        if (phase() === 2) supply();
+        face();
+        return;
+      }
+      if (near(warden.position) > 14 || height > 12)
+        return tell("Come down beside the bell keeper.");
+      if (!story.started) {
+        story.started = true;
+        bank(
+          "The stolen choir",
+          wild
+            ? "Breaking the engine scattered three voices. Our foxes have slowed them down. Catch them before they forget their names."
+            : "The council surrendered a key to the upper seal. First, find the three voices they turned into animals.",
+          center,
+        );
+        supply();
+        voices.forEach((v) => v.step(elapsed));
+        face();
+      } else if (phase() === 3) {
+        if (family(form) !== 5) return tell("Borrow the bear at the tower.");
+        if (!ready())
+          return tell("Wait for the bell to swing through the middle.");
+        last = beat;
+        story.notes++;
+        note(9 + story.notes * 3);
+        if (story.notes === 3)
+          bank(
+            "A fourth voice",
+            "Your sister is singing under the bell. Give the children back their voices or let her take the last verse.",
+            center,
+          );
+        else save();
+      } else if (phase() === 4) {
+        story.choice = alternate ? "sister" : "choir";
+        tick(0, false);
+        bank(
+          alternate ? "Four notes" : "Three names",
+          alternate
+            ? "Your sister sings your name. Pip, Ada and Tern keep their animal bodies. They take turns carrying her echoes across the pass."
+            : "Three children walk out of the tower. Pip squeezes your hand. Your sister’s whistle is quiet at last.",
+          center,
+        );
+      }
+    }
+    branch.onclick = () => {
+      if (phase() === 4 && !film) alternate = !alternate;
+    };
+    const children = [];
+    function tick(dt, transfer) {
+      const step = phase();
+      beat += dt * 1.82;
+      crown.rotation.y = elapsed;
+      for (const flutter of flags) flutter(elapsed);
+      frame.rotation.z = 0.45 * sin(beat);
+      ripples.forEach((echo, i) => {
+        const age = beat - last - i * 0.33;
+        echo.visible = age >= 0 && age < 1.9;
+        if (echo.visible) {
+          echo.position.y = 8 - age * 3;
+          echo.scale.setScalar(2.5 + age * 15);
+        }
+      });
+      wave.visible = step === 3;
+      wave.scale.setScalar(ready() ? 9 : 3 + 4 * Math.abs(sin(beat)));
+      warden.position.copy(
+        ground(
+          center.x + sin(elapsed * 0.57) * 3,
+          center.z + 7 + cos(elapsed * 0.57) * 2,
+        ),
+      );
+      warden.rotation.y = Math.atan2(
+        -3 * cos(elapsed * 0.57),
+        2 * sin(elapsed * 0.57),
+      );
+      warden.tick(elapsed, true);
+      rune.rotation.y = elapsed;
+      keeper.enabled = step !== 1 && step !== 2 && step !== 5;
+      voices.forEach(({ a, marker, step: run }, i) => {
+        marker.enabled = a.visible = step === 1 && !captured.includes(i);
+        if (a.visible) run(elapsed);
+      });
+      hoops.forEach(({ a, marker }, i) => {
+        marker.enabled = a.visible = step === 2 && story.gate === i;
+        a.rotation.z = elapsed * 0.42;
+      });
+      if (step === 5) {
+        for (let i = 0; i < 3; i++) {
+          const human = story.choice === "choir";
+          const child = (children[i] ??= human
+            ? journeyRanger()
+            : train[i].passenger);
+          train[i].passenger.visible = !human;
+          if (human) child.scale.setScalar(0.63 + i * 0.06);
+          let a = elapsed * 0.8 + (i * 2 * PI) / 3,
+            r = human ? 6 : 11;
+          child.position.copy(
+            ground(center.x + r * sin(a), center.z + r * cos(a)),
+          );
+          child.rotation.y = a - PI / 2;
+          child.tick(elapsed + i, true);
+        }
+      }
+      const v = target();
+      if (
+        !transfer &&
+        !film &&
+        step === 2 &&
+        flies(form) &&
+        p.distanceTo(v) < 8
+      ) {
+        story.gate++;
+        note(9 + story.gate * 3);
+        if (phase() === 3) {
+          supply();
+          bank(
+            "The great bell",
+            "Ada’s voice is inside the bronze. Land by the keeper. A bear can strike the bell as it swings past the middle.",
+            center,
+          );
+        } else save();
+        face();
+        return;
+      }
+      branch.hidden = step !== 4;
+      branch.textContent = alternate ? "Choose children" : "Choose sister";
+      open.hidden = needed() || step === 2 || step === 3 || step === 5;
+      open.textContent = [
+        "Speak",
+        "Catch voice",
+        "",
+        "Strike bell",
+        alternate ? "Call sister" : "Free children",
+        "",
+      ][step];
+      btn.hidden = needed() || (step !== 2 && step !== 3);
+      btn.textContent =
+        step === 3 ? "Strike bell" : family(form) === 3 ? "Climb" : "Wingbeat";
+      $("#chapter").textContent = "The stolen choir";
+      meter(wildlife[form]);
+      goal(
+        flies(form) && height > 12 && [0, 3].includes(step)
+          ? "Press H to land beside the bell keeper."
+          : needed() && helper
+            ? "Press F to find " +
+              (helper.id === 3 ? "an " : "a ") +
+              wildlife[helper.id].toLowerCase() +
+              ". Click to inhabit it."
+            : [
+                "Meet the bell keeper beyond the pass.",
+                "Chase glowing animals and press C.",
+                "Fly through the wind seal. Press F to aim.",
+                "Press Space when the bell is centered.",
+                "Choose whose voice to return. Press C to confirm.",
+                story.choice === "choir"
+                  ? "The children are human again."
+                  : "The animals carry your sister’s song.",
+              ][step],
+      );
+      info(
+        headingTo(v) +
+          "    " +
+          [
+            "",
+            captured.length + " of 3 voices",
+            story.gate +
+              " of " +
+              hoops.length +
+              " seals    " +
+              Math.round(v.y - p.y) +
+              " m vertically",
+            story.notes + " of 3 notes    " + (ready() ? "Strike now" : "Wait"),
+            "",
+            "",
+          ][step],
+      );
+    }
+    return {
+      tick,
+      target,
+      call: interact,
+      skill() {
+        if (phase() === 3) {
+          interact();
+          return false;
+        }
+        return true;
+      },
+      log: () =>
+        "<h3>The stolen choir</h3><p>Meet the keeper. Chase three voices as a fox. Switch to an eagle near the last voice. F aligns your flight. Fly forward through the seals, then press H to land. Strike three notes as a bear when the ring expands.</p><p>" +
+        (wild
+          ? "The pack slows the voices."
+          : "The court key opens one seal.") +
+        "</p><p>Voices recovered    " +
+        captured.map((i) => names[i]).join(", ") +
+        "</p><p>Wind seals    " +
+        story.gate +
+        " of " +
+        hoops.length +
+        "</p><p>Notes    " +
+        story.notes +
+        " of 3</p>" +
+        (story.choice
+          ? story.choice === "choir"
+            ? "<p>Pip, Ada and Tern have their bodies back. Your sister’s voice remains in the tower.</p>"
+            : "<p>The pack remembers your sister’s last song. She walks with you now.</p>"
+          : ""),
+    };
   }
   tick(0, 0, false, 0, 0);
   face();

@@ -70,5 +70,85 @@
       book.convoy.done && journal().includes(wild ? "silent" : "stands trial"),
       "ending saved",
     );
+
+    keys.KeyW = keys.ShiftLeft = true;
+    for (let step = 0; step < 35 && !book.convoy.foundry.started; step++) {
+      extraKey("KeyF");
+      tick(0.48);
+      extraKey("KeyC");
+    }
+    keys.KeyW = keys.ShiftLeft = false;
+    tick(0.6);
+    verifyConvoy(book.convoy.foundry.started, "keeper handoff");
+    moveTo("Ada’s voice");
+    extraKey("KeyC");
+    verifyConvoy(!book.convoy.foundry.voices.length, "reject human");
+    startFeature(2, false);
+    tick(0.6);
+    tap("fox");
+    tick(1.6);
+    for (let n = 1; n <= 3; n++) {
+      keys.KeyW = keys.ShiftLeft = true;
+      for (
+        let step = 0;
+        step < 50 && book.convoy.foundry.voices.length < n;
+        step++
+      ) {
+        extraKey("KeyF");
+        tick(0.22);
+        extraKey("KeyC");
+      }
+      keys.KeyW = keys.ShiftLeft = false;
+      tick(0.5);
+      verifyConvoy(book.convoy.foundry.voices.length === n, "chase voice " + n);
+    }
+    verifyConvoy(book.convoy.foundry.voices.length === 3, "found voices");
+    tap("eagle");
+    tick(1.6);
+    for (let j = 1; j <= (wild ? 4 : 3); j++) {
+      extraKey("KeyF");
+      keys.KeyW = true;
+      for (let k = 0; k < 230 && book.convoy.foundry.gate < j; k++) tick();
+      keys.KeyW = false;
+      tick();
+      verifyConvoy(book.convoy.foundry.gate === j, "fly through " + j);
+      if (j === 1) {
+        startFeature(2, false);
+        tick(0.65);
+        tap("eagle");
+        tick(1.6);
+      }
+    }
+    startFeature(2, false);
+    tick(0.65);
+    tap("bear");
+    tick(1.6);
+    let waited = false;
+    for (let j = 0; j < 230 && book.convoy.foundry.notes < 3; j++) {
+      tick();
+      if ($("#status").textContent.includes("Strike now")) act();
+      else if (!waited) {
+        const n = book.convoy.foundry.notes;
+        act();
+        verifyConvoy(n === book.convoy.foundry.notes, "reject mistimed strike");
+        waited = true;
+      }
+    }
+    tick();
+    verifyConvoy(waited && book.convoy.foundry.notes === 3, "three beats");
+    if (wild)
+      tools()
+        .find((t) => t.textContent === "Choose sister")
+        .onclick();
+    extraKey("KeyC");
+    tick();
+    startFeature(2, false);
+    verifyConvoy(
+      book.convoy.foundry.choice === (wild ? "sister" : "choir"),
+      "foundry outcome saved",
+    );
   }
+  console.log(
+    "Glass Convoy and Stolen Choir passed both routes, aerial checkpoint, timing and two epilogues",
+  );
 }

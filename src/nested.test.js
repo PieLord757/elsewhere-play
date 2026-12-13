@@ -67,3 +67,108 @@
   }
   console.log("Escape Artist: 3 endings");
 }
+{
+  startFeature(3, false);
+  const useWatch = (name) => {
+    const t = tools().find((el) => el.textContent === name && !el.hidden);
+    if (!t) throw Error("Missing watch tool " + name);
+    t.onclick();
+    tick();
+  };
+  const run = (seconds, dt = 1 / 60) => {
+    keys.KeyW = true;
+    for (let i = 0; i < seconds / dt; i++) {
+      elapsed += dt;
+      time += dt;
+      update(dt);
+      if (film) break;
+    }
+    keys.KeyW = false;
+  };
+  const enterWatch = (choice) => {
+    book.escape.ending = choice;
+    save();
+    startFeature(3, false);
+    useWatch("Enter the watch");
+    return book.escape.watches[choice];
+  };
+  let w = enterWatch("Two way passage");
+  if (!book.escape.watchOpen || w.saved.length) throw Error("Missing watch");
+  // Traverse both directions under normal player movement.
+  run(2.2);
+  run(0.5);
+  act();
+  run(1.3);
+  tick();
+  if (w.saved.length !== 1)
+    throw Error(
+      "Passenger lost " + JSON.stringify(w) + " " + JSON.stringify(p),
+    );
+  startFeature(3, false);
+  w = book.escape.watches["Two way passage"];
+  if (w.saved.length !== 1) throw Error("No watch checkpoint");
+  act();
+  tick(0.2);
+  if (p.y < 2.8) throw Error("Jump failed");
+  tick(1);
+  extraKey("KeyQ");
+  tick(0.7);
+  if (!tools().find((t) => t.textContent === "Stop bridge"))
+    throw Error("Bridge input");
+  extraKey("KeyQ");
+  p.set(0, 2, 10);
+  tick();
+  if (!w.falls) throw Error("Missed fall");
+  // These runs use only movement and visible prompts, even when the
+  // second hand gains speed. Do not change position between crossings.
+  const cross = () => {
+    const count = w.saved.length;
+    if (count) {
+      extraKey("KeyQ");
+      tick(3.05);
+      extraKey("KeyQ");
+    }
+    extraKey("KeyF");
+    const before = w.falls;
+    keys.KeyW = true;
+    for (let i = 0; i < 155 && !film; i++) {
+      if ($("#status").textContent === "Jump now") {
+        if (tools().find((t) => t.textContent === "Borrow time" && !t.hidden))
+          extraKey("KeyC");
+        else act();
+      }
+      tick();
+    }
+    keys.KeyW = false;
+    tick();
+    if (w.saved.length !== count + 1 || w.falls !== before)
+      throw Error(
+        "Bridge traversal " + JSON.stringify(w) + " " + JSON.stringify(p),
+      );
+  };
+  cross();
+  cross();
+  if (w.saved.length !== 3) throw Error("Incomplete watch");
+  useWatch("Return the years");
+  if (w.finish !== "restore") throw Error("No restoration");
+  useWatch("Back to globes");
+  if (book.escape.watchOpen) throw Error("Watch exit");
+  w = enterWatch("Open sky");
+  if (w.saved.length) throw Error("Routes collided");
+  cross();
+  cross();
+  cross();
+  useWatch("Share the watch");
+  startFeature(3, false);
+  if (book.escape.watches["Open sky"].finish !== "keep")
+    throw Error("Missing watch ending");
+  useWatch("Back to globes");
+  w = enterWatch("The new keeper");
+  cross();
+  cross();
+  cross();
+  useWatch("Return the years");
+  console.log(
+    "The stolen hours: traversal, jump, fall, branching, both endings and reload",
+  );
+}

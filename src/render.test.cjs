@@ -5,7 +5,7 @@ const fs = require("node:fs"),
   os = require("node:os"),
   path = require("node:path"),
   { spawn } = require("node:child_process");
-const features = !!process.env.CHAPTERS;
+const features = process.env.CHAPTERS;
 const offline = process.argv[2],
   routes = ["eons", "falling-up", "soulshift", "worlds-within", "afterlife"];
 const profile = fs.mkdtempSync(path.join(os.tmpdir(), "elsewhere-render-"));
@@ -50,21 +50,20 @@ function probe() {
     },
   });
   window.addEventListener("load", () => {
-    const chapter =
-      new URLSearchParams(location.search).get("chapter") === "feature";
+    const chapter = new URLSearchParams(location.search).get("chapter");
     if (chapter && !document.body.classList.contains("movie"))
       return report("Missing chapter opening");
     document.querySelector("#skip").click();
     let frames = 0;
     function check() {
       if (++frames < 12) return requestAnimationFrame(check);
-      const expected = [3, 2, 3, 1, 4][
+      const expected = [3, 2, 3, chapter === "encore" ? 0 : 1, 4][
         Number(
           document.body.dataset.start ||
             new URLSearchParams(location.search).get("variant"),
         ) - 1
       ];
-      if (new URLSearchParams(location.search).get("chapter") === "feature") {
+      if (chapter) {
         if (
           document.querySelector("#feature").textContent !== "Original story" ||
           !document.querySelector("#mission").textContent.trim()
@@ -124,7 +123,11 @@ function target() {
     routes[index] +
     "/?variant=" +
     (index + 1) +
-    (features ? "&chapter=feature" : "")
+    (features === "encore"
+      ? "&chapter=encore"
+      : features
+        ? "&chapter=feature"
+        : "")
   );
 }
 const server = http.createServer((req, res) => {

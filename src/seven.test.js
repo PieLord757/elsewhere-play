@@ -63,6 +63,68 @@
   startFeature(4, false);
   if (book.fate !== "stay" || store["elsewhere.story.2.coast"] !== original)
     throw Error("Night save");
+  function tower() {
+    p.set(22, 2, -100);
+    tick();
+    act();
+    tick();
+  }
+  tower();
+  if (!book.dawn.lit) throw Error("Tower failed");
+  const rescue = (i) => {
+    const a = tags.filter((t) => t.el.textContent.startsWith("Tether "))[i];
+    if (btn.textContent === "Spread wings") act();
+    extraKey("KeyF");
+    keys.KeyW = true;
+    for (let j = 0; j < 240 && !a.enabled; j++) tick(0.06);
+    keys.KeyW = false;
+    if (!a.enabled)
+      throw Error(
+        "No guided approach " + i + " " + p.toArray() + " " + btn.textContent,
+      );
+    act();
+    tick();
+    if (!tools().some((b) => !b.hidden && b.textContent === "Release rope"))
+      throw Error("No tether " + i);
+  };
+  rescue(0);
+  p.y += 45;
+  tick();
+  if (tools().some((b) => !b.hidden && b.textContent === "Release rope"))
+    throw Error("Rope did not slip");
+  for (let i = 0; i < 3; i++) {
+    rescue(i);
+    extraKey("KeyF");
+    keys.KeyW = true;
+    for (let j = 0; j < 350 && book.dawn.rescued.length === i; j++) {
+      const load = Number(
+        $("#meter").textContent.match(/Rope (\d+)/)?.[1] || 0,
+      );
+      keys.KeyW = load < 68;
+      if (!tools().some((b) => !b.hidden && b.textContent === "Release rope"))
+        throw Error("Lost tow " + i + " " + p.toArray());
+      tick(0.06);
+    }
+    keys.KeyW = false;
+    if (book.dawn.rescued.length !== i + 1)
+      throw Error(
+        "Tow failed " + i + " " + p.toArray() + " " + $("#mission").textContent,
+      );
+    startFeature(4, false);
+    if (book.dawn.rescued.length !== i + 1) throw Error("Pier checkpoint");
+  }
+  tower();
+  press("Ring the recovered bell");
+  startFeature(4, false);
+  if (book.dawn.end !== "bell" || !journal().includes("breakfast"))
+    throw Error("Bell ending");
+  delete book.dawn.end;
+  tower();
+  press("Keep the light");
+  if (book.dawn.end !== "flame") throw Error("Beacon ending");
+  console.log(
+    "The Eighth Morning passed rope slip, three guided tows, checkpoints and both outcomes",
+  );
   for (const [label, ending] of [
     ["Go together", "home"],
     ["Share the watch", "relay"],

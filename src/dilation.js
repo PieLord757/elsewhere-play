@@ -221,10 +221,11 @@ function dilation(planets, loc, go) {
       child.position.set(-0.46, -0.12, -1.78);
       return child;
     }
-    const a = group(home, [0, -2, -1.25, 0.66, 1.52][i], -0.19, -1.95);
-    mesh(a, rod, i ? ivory : gold, 0, 0.81, 0, 0.25, 0.68, 0.23);
-    mesh(a, round, iron, 0, 1.37, 0, 0.28, 0.3, 0.28);
-    for (const x of [-1, 1]) box(a, iron, x * 0.14, 0.28, 0, 0.18, 0.61, 0.19);
+    const a = ranger(i % 2 === 1);
+    home.add(a);
+    a.scale.setScalar(0.79);
+    a.position.set([0, -2, -1.25, 0.66, 1.52][i], -0.19, -1.95);
+    a.rotation.y = PI;
     return a;
   });
   let here = 0,
@@ -356,7 +357,8 @@ function dilation(planets, loc, go) {
   };
   $("#chapter").textContent = "The Long Return";
   $("#keys").textContent =
-    "WASD   Walk    Space   Aim or use    Q   Change course    C   Stasis";
+    "WASD   Walk    Space   Aim or use    Q   Change course    C   Stasis    Night school    A and D steer    W climbs    S dives    Space changes speed";
+  let school;
   journal = () =>
     "<h3>Mira, age " +
     age() +
@@ -385,7 +387,14 @@ function dilation(planets, loc, go) {
       .join("") +
     "<p>Press Space to aim, then walk forward. Press C away from Home to freeze ageing for 18 seconds. Click another world to leave early. The hot cell cools even in stasis. At Home, choose a final landing or use Yue’s mirror to leave the crew behind.</p><p>" +
     (log.final || "") +
-    "</p>";
+    "</p>" +
+    (log.fate
+      ? "<h3>Night school</h3><p>Teach the next pilot to link the planets. Use A and D to bank. W climbs and S dives. Space switches between cruise and slow flight. Pass through the gold rings. Blue rings need slow flight. The last fork decides who gets the bridge.</p><p>Gates flown    " +
+        (log.school?.gate || 0) +
+        " of 18</p><p>" +
+        (log.school?.letter || "") +
+        "</p>"
+      : "");
   return (dt, i, up, forward, flying) => {
     surface = up;
     heading = forward;
@@ -439,10 +448,10 @@ function dilation(planets, loc, go) {
     });
     family.forEach((a, j) => {
       a.visible = j ? alive(j) : age() < 88;
-      a.rotation.y = (j ? 0 : PI) + sin(time + j) * 0.26;
-      if (!j && a.visible) {
-        a.tick(time, false);
-        a.wave(time, here === 0);
+      a.rotation.y = PI + sin(time + j) * 0.26;
+      if (a.visible) {
+        a.tick(time + j, false);
+        a.wave(time + j, here === 0 && (!j || cos(time * 1.2 + j * 2) > 0.52));
       }
       if (!j) a.scale.setScalar(min(1, age() / 16));
     });
@@ -485,9 +494,8 @@ function dilation(planets, loc, go) {
     );
     if (log.fate) {
       tags.slice(0, 5).forEach((t) => (t.enabled = false));
-      goal(log.final);
-      meter("Journey complete");
-      return action("", null);
+      school ??= nightSchool(log, rescued(), alive);
+      return school(dt);
     }
     if (moving) {
       meter("In transit");
@@ -578,6 +586,380 @@ function dilation(planets, loc, go) {
               : "Collect"
         : "Face signal",
       use,
+    );
+  };
+}
+
+// A second orbit follows the irreversible decision at Home. The ship banks
+// about a moving Frenet frame. Gate tests use this same local cross section.
+function nightSchool(log, survivors, alive) {
+  const past = log.fate === "mirror",
+    student = past || log.years < 30 ? "Mira" : "Mira’s son";
+  const run = (log.school ??= {
+    gate: 0,
+    launch: false,
+    misses: 0,
+    letter: "",
+    x: 0,
+    y: 0,
+  });
+  const stage = group(),
+    ivory = 0xd0cab8,
+    metal = 0x28384d,
+    teal = 0x70fff3,
+    amber = 0xffbf53;
+  const route = [
+    [0, 0],
+    [3, 1],
+    [3, -2],
+    [-2, -1],
+    [-3, 3],
+    [0, 0],
+    [2, 2],
+    [4, -2],
+    [-1, -3],
+    [-3, 2],
+    [1, 3],
+    [0, 0],
+    [-3, 2],
+    [2, -2],
+    [4, 3],
+    [-2, 3],
+    [0, 0],
+    [-4, 0],
+    [4, 0],
+  ];
+  const radius = 52,
+    length = tau * radius,
+    span = length / 18;
+  function pose(node, s, x = 0, y = 0) {
+    const a = s / radius;
+    node.position.set(
+      (radius + x) * sin(a),
+      51 + y + 5 * sin(a * 2),
+      (radius + x) * cos(a),
+    );
+    node.rotation.set(0, a - PI / 2, 0);
+  }
+  // Rotating truss, fixed pilot deck and docking lights for every survivor.
+  const hub = group(stage);
+  pose(hub, 0);
+  const spans = [];
+  for (let j = 0; j < 48; j++) {
+    const a = (j * tau) / 48;
+    for (const z of [-1.1, 1.1]) {
+      spans.push([
+        10 * sin(a),
+        10 * cos(a),
+        z,
+        1.21,
+        0.48,
+        0.46,
+        j % 4 ? metal : ivory,
+        0,
+        0,
+        -a,
+      ]);
+      if (j % 3 === 0)
+        spans.push([
+          10 * sin(a),
+          10 * cos(a),
+          0,
+          0.95,
+          0.38,
+          2.65,
+          ivory,
+          0,
+          0,
+          -a,
+        ]);
+    }
+    if (j % 6 === 0) {
+      spans.push([13 * sin(a), 13 * cos(a), 0, 0.72, 6, 0.7, ivory, 0, 0, -a]);
+      spans.push([
+        16 * sin(a),
+        16 * cos(a),
+        0,
+        3.8,
+        1.65,
+        2.4,
+        metal,
+        0,
+        0,
+        -a,
+      ]);
+    }
+  }
+  batch(hub, cube, spans, false);
+  ring(hub, 0, 0, 0, 9.6, teal);
+  ring(hub, 0, 0, 0, 10.3, amber);
+  const quay = group(stage);
+  pose(quay, 0);
+  box(quay, metal, 0, -1.38, 1, 10, 0.4, 6);
+  for (let j = 0; j < 4; j++) {
+    const x = (j - 1.5) * 1.2;
+    box(quay, metal, x, -0.97, -1.65, 0.82, 0.5, 0.5);
+    box(
+      quay,
+      j < survivors ? teal : amber,
+      x,
+      -0.66,
+      -1.65,
+      0.65,
+      0.1,
+      0.3,
+      true,
+    );
+  }
+  for (const x of [-4, -2, 2, 4])
+    box(quay, teal, x, -1.16, 1, 0.09, 0.04, 6, true);
+  const pupil = ranger(!past);
+  quay.add(pupil);
+  pupil.scale.setScalar(0.72);
+  const chief = ranger(past);
+  quay.add(chief);
+  chief.position.set(-3.4, -1.17, 0);
+  chief.rotation.y = PI;
+  const ship = group(stage),
+    frame = group(ship);
+  mesh(frame, round, ivory, 0, 0, 0, 0.7, 0.44, 1.6);
+  mesh(frame, round, metal, 0, 0.29, -0.26, 0.49, 0.48, 0.82);
+  const jets = [];
+  for (const s of [-1, 1]) {
+    box(frame, ivory, 1.16 * s, -0.06, 0.19, 1.96, 0.14, 0.69).rotation.y =
+      -s * 0.37;
+    box(frame, metal, 1.95 * s, 0.16, 0.59, 0.13, 0.84, 0.7).rotation.z =
+      -s * 0.48;
+    mesh(frame, rod, metal, 0.58 * s, 0, 0.66, 0.29, 1.35, 0.29).rotation.x =
+      PI / 2;
+    jets.push(
+      mesh(frame, round, teal, 0.58 * s, 0, 1.48, 0.18, 0.18, 0.45, true),
+    );
+  }
+  const slowGate = (i) => i === 7 || i === 11 || i === 15;
+  const hoops = route.map(([x, y], j) => {
+    const root = group(stage),
+      moving = group(root),
+      color = slowGate(j) ? teal : amber;
+    ring(moving, 0, 0, 0, 2.35, color);
+    pose(root, (min(17, j) + 1) * span, x, y);
+    for (let k = 0; k < 8; k++) {
+      const a = (tau * k) / 8;
+      box(
+        moving,
+        k % 2 ? metal : ivory,
+        2.52 * sin(a),
+        2.52 * cos(a),
+        0,
+        1.19,
+        0.25,
+        0.41,
+      ).rotation.z = -a;
+    }
+    if (slowGate(j)) ring(moving, 0, 0, 0.4, 2.12, color);
+    return { root, moving };
+  });
+  let launch = !!run.launch && !run.letter,
+    brake = false,
+    started = false,
+    timer = 0,
+    boarding = 0,
+    x = run.x,
+    y = run.y,
+    vx = 0,
+    vy = 0,
+    progress = run.gate * span;
+  function toggle() {
+    if (!launch) {
+      if (run.letter) {
+        Object.assign(run, {
+          gate: 0,
+          launch: false,
+          letter: "",
+          misses: 0,
+          x: 0,
+          y: 0,
+        });
+        x = y = progress = 0;
+        timer = 0;
+      }
+      run.launch = launch = true;
+      save();
+    } else if (!started && !boarding) {
+      if (run.gate === 0) boarding = 2.6;
+      else started = true;
+    } else if (started) brake = !brake;
+  }
+  function cross() {
+    const j = run.gate;
+    const right = j === 17 && x > 0;
+    const [gx, gy] = route[right ? 18 : j];
+    const missed = Math.hypot(x - gx, y - gy) > 2.35;
+    if (missed || (slowGate(j) && !brake)) {
+      progress = j * span;
+      x = run.x;
+      y = run.y;
+      vx = vy = 0;
+      started = false;
+      run.misses++;
+      brake = false;
+      tell(
+        missed
+          ? "Outside the ring. Try again from the last gate."
+          : "Too fast. Use Space to brake before blue rings.",
+      );
+      save();
+      return;
+    }
+    run.gate++;
+    run.x = x;
+    run.y = y;
+    note(12 + (j % 6));
+    if (run.gate === 18) {
+      run.letter = right
+        ? student +
+          " points the bridge at the silent capsules. Each one lights a window at Home. Families can hear the last recordings together."
+        : student +
+          " opens the bridge to the public. On the first morning a child walks to school on Jade and comes home for lunch.";
+      launch = started = false;
+      run.launch = false;
+      shot(
+        right ? "The listening house" : "No more birthdays lost",
+        run.letter,
+        hub.position,
+        7,
+        3,
+      );
+    } else if (run.gate % 6 === 0) {
+      started = false;
+      brake = false;
+      vx = vy = 0;
+      shot(
+        run.gate === 6 ? "Crosswind" : "Two futures",
+        run.gate === 6
+          ? (alive(3)
+              ? "Ren holds half the wind off your wings. "
+              : "Charged dust is blowing across the channel. ") +
+              "Bank against the drift. Slow down for the blue collectors."
+          : "The last pair of rings decides the bridge. Fly left for a public crossing or right to recover the voices of lost crews.",
+        hoops[run.gate].root.position,
+        7,
+        3,
+      );
+    }
+    save();
+  }
+  return (dt) => {
+    $("#chapter").textContent = "Night school";
+    stage.visible = launch || !!run.letter;
+    if (!launch && !run.letter) {
+      goal(
+        student +
+          " has a plan for a bridge between planets. Teach the first flight.",
+      );
+      meter("Act two");
+      return action("Meet the pilot", toggle);
+    }
+    scene.userData.airborne = true;
+    hub.rotation.z = sin(time * 0.2) * 0.12;
+    if (boarding > 0) {
+      boarding = max(0, boarding - dt);
+      if (!boarding) started = true;
+    }
+    const walking = boarding > 0,
+      home = (run.gate === 0 && !started) || !!run.letter;
+    pupil.visible = home;
+    pupil.rotation.y = walking ? PI / 2 : PI;
+    pupil.position.set(walking ? (3 * boarding) / 2.6 : 3, -1.17, 1.3);
+    pupil.tick(time, walking);
+    pupil.wave(time, !walking);
+    chief.tick(time, false);
+    chief.wave(time, true);
+    quay.visible = home;
+    if (started) {
+      timer += dt;
+      const wind =
+        run.gate < 6 ? 0 : sin(timer * 1.25) * (alive(3) ? 0.65 : 1.3);
+      const input = (a, b) => Number(!!keys[a]) - Number(!!keys[b]);
+      const ease = 1 - exp(-dt * (alive(1) ? 11 : 8));
+      vx = mix(
+        vx,
+        clamp(input("KeyD", "KeyA") + joy[0], -1, 1) * 5 + wind,
+        ease,
+      );
+      vy = mix(vy, clamp(input("KeyW", "KeyS") - joy[1], -1, 1) * 5, ease);
+      x = clamp(x + vx * dt, -7, 7);
+      y = clamp(y + vy * dt, -6, 6);
+      progress += dt * (brake ? 3.5 : run.gate < 6 ? 6 : 8);
+      if (progress >= (run.gate + 1) * span) cross();
+    }
+    pose(ship, progress, x, y);
+    if (run.letter) ship.position.y += 0.12 * sin(time * 1.7);
+    frame.rotation.z = -vx * 0.092;
+    frame.rotation.x = vy * 0.052;
+    jets.forEach(
+      (j) =>
+        (j.scale.z = (started && !brake ? 0.8 : 0.23) + 0.12 * sin(time * 30)),
+    );
+    hoops.forEach(({ root, moving }, j) => {
+      root.visible = j >= run.gate && j <= run.gate + 3;
+      moving.rotation.z = time * 0.6;
+    });
+    cam.up.set(0, 1, 0);
+    cam.position.copy(ship.localToWorld(V(0, 2.3, 8.5)));
+    cam.lookAt(ship.localToWorld(V(0, 0, -6)));
+    if (run.letter) {
+      info(run.misses + " missed rings");
+      meter("Bridge complete");
+      goal(run.letter);
+      return action("Fly again", toggle);
+    }
+    const j = run.gate,
+      [gx, gy] = route[j === 17 && x > 0 ? 18 : j];
+    const adjust = (v, low, high) =>
+      abs(v) < 1 ? "" : (v > 0 ? high : low) + " " + Math.round(abs(v));
+    const hint = [
+      adjust(gx - x, "Left", "Right"),
+      adjust(gy - y, "Dive", "Climb"),
+    ]
+      .filter(Boolean)
+      .join("    ");
+    info(
+      "Ring " +
+        (j + 1) +
+        " of 18    " +
+        Math.ceil((j + 1) * span - progress) +
+        " m    " +
+        (brake ? "Slow" : "Cruise"),
+    );
+    meter(hint || "Aligned");
+    goal(
+      walking
+        ? "Boarding"
+        : !started && j === 0
+          ? student +
+            " is ready. " +
+            survivors +
+            " crew returned. Fly through the rings."
+          : j === 17
+            ? "Left opens the crossing. Right restores lost voices."
+            : slowGate(j)
+              ? "Blue collector. Pass through at slow speed."
+              : j >= 6
+                ? "Compensate for crosswind. Aim for gold."
+                : "A and D steer. W climbs. S dives. Fly through gold.",
+    );
+    action(
+      walking
+        ? ""
+        : !started
+          ? j === 0
+            ? "Board and fly"
+            : "Resume flight"
+          : brake
+            ? "Cruise"
+            : "Brake",
+      walking ? null : toggle,
     );
   };
 }

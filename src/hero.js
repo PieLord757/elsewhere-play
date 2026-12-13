@@ -496,6 +496,74 @@ function journeyRanger() {
         );
     limbs.push({ side, hip, knee, foot, arm, elbow });
   }
+  // A compass hangs from a retaining strap. Its hinged case and the bead on
+  // the hairpin move independently of the luggage and the head.
+  let compass, pendant, needle;
+  if (detail) {
+    compass = group(pack, 0.113, 0.018, 0.185);
+    for (let i = 0; i < 5; i++)
+      oval(
+        compass,
+        i % 2 ? brass : lining,
+        0,
+        -0.011 - i * 0.017,
+        0,
+        0.007,
+        0.012,
+        0.008,
+      );
+    const dial = -0.129;
+    for (const [z, r, col] of [
+      [0, 0.068, lining],
+      [0.014, 0.063, brass],
+      [0.021, 0.051, 0x113739],
+    ]) {
+      band(compass, col, 0, dial, z, r, 0.016, r, 0, PI / 2);
+    }
+    for (let j = 0; j < 8; j++) {
+      const a = (j * PI) / 4;
+      block(
+        compass,
+        0xfde6ae,
+        0.04 * sin(a),
+        dial + 0.04 * cos(a),
+        0.031,
+        0.004,
+        0.01,
+        0.003,
+        -a,
+      );
+    }
+    needle = group(compass, 0, dial, 0.034);
+    for (const side of [-1, 1]) {
+      block(
+        needle,
+        side > 0 ? 0xff7646 : 0xfcf6d0,
+        0,
+        side * 0.016,
+        0,
+        0.009,
+        0.036,
+        0.005,
+      );
+      for (let i = 0; i < 7; i++)
+        block(
+          pack,
+          0xf0c273,
+          side * 0.134,
+          0.077 + i * 0.019,
+          0.16,
+          0.003,
+          0.011,
+          0.003,
+        );
+    }
+    oval(compass, brass, 0, dial, 0.039, 0.008);
+    pendant = group(bun, -0.135, 0.113, 0.011);
+    band(pendant, brass, 0, -0.054, 0, 0.004, 0.081, 0.004);
+    oval(pendant, 0x59d3c6, 0, -0.098, 0, 0.014, 0.025, 0.014);
+    oval(pendant, brass, 0, -0.122, 0, 0.009);
+  }
   sphere.dispose();
   const material = new T.MeshStandardMaterial({
     vertexColors: true,
@@ -509,7 +577,11 @@ function journeyRanger() {
     geo.setIndex(idx);
     geo.computeVertexNormals();
     const m = mesh(bone, geo, material);
-    if (bone !== head && bone !== bun) {
+    if (bone === compass || bone === needle || bone === pendant) {
+      m.material = material.clone();
+      m.material.roughness = 0.35;
+      m.material.metalness = 0.32;
+    } else if (bone !== head && bone !== bun) {
       finishSurface(
         m,
         bone === pack || limbs.some((a) => a.knee === bone || a.foot === bone)
@@ -519,84 +591,278 @@ function journeyRanger() {
       if (m.material !== material) m.material.bumpScale = 0.004;
     }
   }
-  const silk = new T.PlaneGeometry(1, 1, 5, 20),
+  const cols = detail ? 12 : 5,
+    rows = detail ? 36 : 20;
+  const silk = new T.PlaneGeometry(1, 1, cols, rows),
     strands = silk.attributes.position,
     scarf = mesh(
       chest,
       silk,
-      new T.MeshStandardMaterial({ color: red, side: T.DoubleSide }),
+      new T.MeshStandardMaterial({ vertexColors: true, side: T.DoubleSide }),
       -0.174,
       0.65,
       0.16,
     );
+  const trim = [];
+  for (let i = 0; i <= rows; i++)
+    for (let j = 0; j <= cols; j++) {
+      const edge = min(j, cols - j),
+        end = rows - i;
+      const weave =
+        edge === 0 ||
+        end === 2 ||
+        end === 4 ||
+        (detail &&
+          end >= 6 &&
+          end <= 12 &&
+          abs(j - cols / 2) + abs(end - 9) === 3);
+      trim.push(...C(weave ? 0xffc36d : end < 2 ? 0x792210 : red).toArray());
+    }
+  silk.setAttribute("color", new T.Float32BufferAttribute(trim, 3));
   scarf.frustumCulled = false;
   finishSurface(scarf, "cloth");
   const mantle =
     detail && typeof window !== "undefined" ? travelMantle(chest) : null;
+  // Read displacement from the actor so the coastal acceleration, film
+  // blocking and direct valley controls all use the same gait.
+  const last = V();
   let previous = 0,
+    lastYaw = 0,
     stride = 0,
     air = 0,
-    phase = 0;
+    phase = 0,
+    pace = 0,
+    bank = 0,
+    twist = 0,
+    incline = 0,
+    momentum = 0,
+    lift = 0,
+    landing = 0,
+    facing = 1,
+    direction = 1,
+    glance = 0,
+    bag = 0,
+    bagRate = 0,
+    swing = 0,
+    swingRate = 0;
   actor.tick = (t, moving) => {
-    const dt = clamp(t - previous, 0, 0.075),
-      ease = 1 - exp(-12 * dt);
+    const elapsed = t - previous,
+      dt = clamp(elapsed, 0, 0.075),
+      ease = 1 - exp(-12 * dt),
+      follow = 1 - exp(-7 * dt),
+      dx = actor.position.x - last.x,
+      dz = actor.position.z - last.z,
+      distance = Math.hypot(dx, dz),
+      yaw = actor.rotation.y,
+      stepOK = elapsed > 0 && elapsed < 0.15 && distance < elapsed * 48,
+      speed = stepOK ? distance / elapsed : 0,
+      rate = stepOK
+        ? Math.atan2(sin(yaw - lastYaw), cos(yaw - lastYaw)) / elapsed
+        : 0,
+      climb = stepOK ? (actor.position.y - last.y) / elapsed : 0;
     previous = t;
-    air = mix(air, scene.userData.airborne ? 1 : 0, ease);
-    stride = mix(stride, moving ? 1 - air : 0, ease);
-    phase += dt * 10.8;
-    const sw = sin(phase) * stride,
-      breath = sin(2.3 * t);
-    mantle?.(t, dt, stride, air, sw);
-    hips.rotation.y = 0.092 * sw;
+    last.copy(actor.position);
+    lastYaw = yaw;
+    const airborne = scene.userData.airborne ? 1 : 0;
+    if (!airborne && air > 0.75) landing = 1;
+    landing *= exp(-10 * dt);
+    air = mix(air, airborne, ease);
+    const desired = moving ? clamp(speed / 1.4) : 0;
+    pace = mix(pace, desired * speed, ease);
+    stride = mix(stride, desired * (1 - air), ease);
+    momentum = mix(
+      momentum,
+      clamp((desired * speed - pace) * 0.15, -1, 1),
+      follow,
+    );
+    bank = mix(bank, clamp(rate * 0.13, -1, 1), follow);
+    incline = mix(incline, clamp(climb * 0.08, -1, 1), follow);
+    let angle = 0;
+    if (desired && mode === 2 && !airborne) {
+      // Aim stays fixed while walking sideways. Pivot the pelvis under it.
+      const forward = -(dx * sin(yaw) + dz * cos(yaw)) / distance;
+      if (abs(forward) > 0.16) direction = Math.sign(forward);
+      angle = Math.atan2(
+        direction * (dz * sin(yaw) - dx * cos(yaw)),
+        direction * forward * distance,
+      );
+    }
+    facing = mix(facing, direction, 1 - exp(-19 * dt));
+    twist = mix(twist, angle, ease);
+    const run = smooth(2.2, 7, pace),
+      sprint = smooth(7, 12, pace),
+      cadence = 1.16 + run * 0.88 + sprint * 0.59,
+      stance = mix(0.59, 0.27, run) - 0.072 * sprint;
+    phase = (phase + dt * cadence * (moving ? 1 : stride)) % 1;
+    const rhythm = tau * phase,
+      sw = cos(rhythm) * stride,
+      lateral = sin(rhythm) * stride,
+      breath = sin(2.3 * t) + 0.25 * sin(3.77 * t),
+      settle = (1 - stride) * (1 - air),
+      idle = settle * sin(t * 0.79) * 0.037,
+      look = sin(t * 0.73) + 0.31 * sin(t * 1.19);
+    glance = mix(
+      glance,
+      clamp(look * 2, -1, 1) * settle * 0.25 + bank * 0.37,
+      follow,
+    );
+    mantle?.(t, dt, stride, air, sw, bank, momentum);
+    hips.position.x = idle + 0.035 * sw - 0.065 * bank * stride;
+    hips.rotation.y = twist + 0.11 * lateral * facing;
     chest.rotation.set(
-      -0.118 * stride - 0.018 * breath,
-      -0.224 * sw + 0.026 * breath,
-      0.033 * sw,
+      -0.13 * stride -
+        0.11 * sprint -
+        0.02 * breath -
+        0.17 * momentum -
+        0.16 * landing -
+        0.06 * incline,
+      -0.78 * twist - 0.25 * lateral * facing + 0.026 * breath + bank * 0.11,
+      0.046 * sw + 0.18 * bank * stride - idle,
     );
     head.rotation.set(
-      0.098 * stride + 0.024 * cos(1.55 * t),
-      0.106 * sw + 0.094 * sin(0.93 * t),
-      -0.028 * sw,
+      0.12 * stride +
+        0.095 * sprint +
+        0.026 * cos(1.55 * t) +
+        0.087 * momentum +
+        0.13 * incline +
+        0.09 * landing,
+      0.12 * lateral * facing - 0.21 * twist + glance,
+      -0.032 * sw - 0.09 * bank + 0.05 * settle * sin(1.5 * t),
     );
-    if (mantle) pack.position.z = 0.336 + 0.019 * breath;
-    pack.rotation.x = 0.061 * stride * cos(2 * phase - 0.5);
-    bun.rotation.x = 0.08 * stride * sin(2 * phase - 0.9) + 0.024 * breath;
-    let support = 0;
-    for (const { side, hip, knee, foot, arm, elbow } of limbs) {
-      const swing = max(0, side * cos(phase)) * stride;
-      hip.rotation.x =
-        0.51 * side * sw + 0.056 + 0.29 * swing + (0.21 * side - 0.09) * air;
-      knee.rotation.x = -0.106 - 0.95 * swing - 0.46 * air;
-      const shin = hip.rotation.x + knee.rotation.x,
-        ankle = -0.39 * swing - 0.36 * air;
-      foot.rotation.x = ankle - shin;
-      support = max(
-        support,
-        0.471 * cos(hip.rotation.x) +
-          0.466 * cos(shin) +
-          0.14 * cos(ankle) -
-          0.234 * sin(ankle),
-      );
-      arm.rotation.x = -0.18 - side * 0.58 * sw + 0.03 * breath;
-      arm.rotation.z = side * (0.118 + 0.023 * breath + 0.94 * air);
-      elbow.rotation.x = 0.3 + 0.43 * stride + 0.11 * side * sw;
+    // Suspended masses lag the torso. Short substeps keep the springs
+    // stable when frames arrive at irregular intervals.
+    for (let left = dt; left > 0; left -= 0.008) {
+      const h = min(0.008, left);
+      bagRate +=
+        h *
+        (225 * (0.029 * stride * cos(2 * rhythm) - 0.061 * landing - bag) -
+          17 * bagRate);
+      bag += h * bagRate;
+      swingRate +=
+        h *
+        (142 * (0.21 * sw - 0.51 * bank + 0.12 * idle - swing) - 8 * swingRate);
+      swing += h * swingRate;
     }
-    hips.position.y = mix(support, 1.14, air);
-    const lift = clamp(stride + air);
-    for (let i = 0; i < strands.count; i++) {
-      const u = Math.floor(i / 6) / 20,
-        w = (i % 6) / 5 - 0.5;
-      strands.setXYZ(
-        i,
-        w * (0.125 - 0.029 * u) - 0.221 * u + 0.126 * u * sin(4 * t - 5 * u),
-        -0.81 * u * (1 - lift) +
-          0.081 * u * sin(t * 5 - 7 * u) +
-          w * 0.049 * sin(6 * u + t * 3),
-        0.305 * (1 - exp(-u * 14)) +
-          0.74 * u * lift +
-          0.085 * u +
-          0.014 * cos(w * 7),
+    pack.position.y = 0.33 + bag + 0.007 * breath;
+    if (mantle) pack.position.z = 0.336 + 0.019 * breath;
+    pack.rotation.set(
+      -bag * 2.2 + 0.11 * momentum,
+      0.067 * sw,
+      -0.05 * lateral,
+    );
+    bun.rotation.x =
+      0.08 * stride * sin(2 * rhythm - 0.9) + 0.024 * breath + 0.13 * momentum;
+    if (compass) {
+      const difference = yaw - swing - needle.rotation.z;
+      needle.rotation.z +=
+        Math.atan2(sin(difference), cos(difference)) * follow;
+      compass.rotation.set(
+        -0.14 - 0.16 * stride - 0.12 * air - 0.5 * abs(bagRate),
+        0,
+        swing,
       );
+      pendant.rotation.set(
+        -0.18 + 0.115 * breath - 0.21 * stride,
+        0,
+        -0.28 - swing * 0.74,
+      );
+    }
+    // Feet travel backwards under load, then roll off the toe and recover.
+    // Solve the two leg links to the ankle so contact lasts through stance.
+    const reach = min(0.434, (pace * stance) / (2 * cadence)) * stride,
+      height =
+        1.067 -
+        stride * (0.048 + 0.057 * run) +
+        stride * (0.031 + 0.016 * run) * -cos(2 * rhythm) -
+        0.099 * landing -
+        0.005 * breath;
+    hips.position.y = mix(height, 1.14, air);
+    for (const { side, hip, knee, foot, arm, elbow } of limbs) {
+      const cycle = (phase + (side < 0 ? 0.5 : 0) + 0.5 * stance) % 1,
+        u = clamp((cycle - stance) / (1 - stance)),
+        recover = sin(PI * u),
+        offset =
+          cycle < stance
+            ? 1 - (2 * cycle) / stance
+            : 2 * smooth(0.04, 0.94, u) - 1,
+        footZ = reach * offset * facing,
+        roll = stride * recover * (-0.33 - 0.36 * run + 0.82 * u) * facing,
+        soleY = 0.136 * cos(roll) + max(-0.234 * sin(roll), 0.086 * sin(roll)),
+        clearance = height - soleY - recover * stride * (0.11 + 0.22 * run),
+        length = clamp(Math.hypot(footZ, clearance), 0.08, 0.937),
+        thigh =
+          Math.atan2(footZ, clearance) +
+          Math.acos(
+            clamp(
+              (length * length + 0.471 ** 2 - 0.466 ** 2) / (0.942 * length),
+              -1,
+              1,
+            ),
+          ),
+        bend = -Math.acos(
+          clamp(
+            (length * length - 0.471 ** 2 - 0.466 ** 2) / (2 * 0.471 * 0.466),
+            -1,
+            1,
+          ),
+        );
+      hip.rotation.x = mix(thigh, 0.21 * side - 0.09, air);
+      knee.rotation.x = mix(bend, -0.46, air);
+      foot.rotation.x =
+        mix(roll, -0.36, air) - hip.rotation.x - knee.rotation.x;
+      const pump = side * sin(rhythm - 0.19) * stride * facing;
+      arm.rotation.set(
+        -0.16 +
+          pump * (0.45 + 0.24 * run) -
+          0.23 * run +
+          0.029 * breath -
+          0.18 * air,
+        -0.1 * side * run,
+        side *
+          (0.128 +
+            0.023 * breath +
+            0.94 * air +
+            0.14 * landing +
+            0.11 * abs(bank)),
+      );
+      elbow.rotation.x =
+        0.29 + 0.36 * stride + 0.54 * run - 0.19 * pump + 0.15 * landing;
+    }
+    lift = mix(lift, clamp(stride + air + 0.24 * momentum), follow);
+    // Integrate a ribbon along its centreline. Its arc length stays fixed
+    // through acceleration, and ripples travel from the knot to the tip.
+    let x = 0,
+      y = 0,
+      z = 0;
+    const ds = 1.08 / rows;
+    for (let row = 0; row <= rows; row++) {
+      const u = row / rows,
+        gust = t * 6.4 - u * 8,
+        bend = 1.36 * exp(-u * 5.4),
+        pitch = mix(0.04 + bend, 1.61, lift) + u * 0.29 * sin(gust),
+        sweep = clamp(
+          -0.25 -
+            0.42 * exp(-u * 8) +
+            u * (0.49 * sin(t * 4 - u * 6) + 0.42 * bank - 0.08 * swingRate),
+          -0.88,
+          0.88,
+        ),
+        roll = 0.07 + u * (0.78 * sin(gust + 0.33) + bank);
+      if (row) {
+        x += ds * sin(sweep);
+        y -= ds * cos(sweep) * cos(pitch);
+        z += ds * cos(sweep) * sin(pitch);
+      }
+      for (let col = 0; col <= cols; col++) {
+        const w = (col / cols - 0.5) * (0.138 - 0.03 * u),
+          offset = w * sin(roll) + 0.007 * sin((col * PI * 3) / cols + u * 6);
+        strands.setXYZ(
+          row * (cols + 1) + col,
+          x + w * cos(roll),
+          y + offset * sin(pitch),
+          z + offset * cos(pitch),
+        );
+      }
     }
     strands.needsUpdate = true;
     silk.computeVertexNormals();
@@ -651,7 +917,7 @@ function travelMantle(chest) {
   cloak.frustumCulled = false;
   const sway = new Float32Array(rows + 1),
     speed = new Float32Array(rows + 1);
-  return (t, dt, stride, air, sw) => {
+  return (t, dt, stride, air, sw, bank, momentum) => {
     let remaining = dt;
     while (remaining > 0) {
       const step = min(0.008, remaining);
@@ -662,7 +928,8 @@ function travelMantle(chest) {
           stride * 0.45 +
           air * 0.87 +
           sin(t * 2.1 - 2 * v) * 0.07 +
-          0.07 * sw;
+          0.07 * sw +
+          0.22 * momentum;
         const tension = (sway[i - 1] - sway[i]) * 410;
         speed[i] += step * (tension + 65 * (target - sway[i]) - 17 * speed[i]);
         sway[i] += step * speed[i];
@@ -688,7 +955,8 @@ function travelMantle(chest) {
         );
         verts.setXYZ(
           k,
-          u * spread + v * v * (0.04 * sin(t * 2 - v * 3) + 0.064 * sw),
+          u * spread +
+            v * v * (0.04 * sin(t * 2 - v * 3) + 0.064 * sw + 0.24 * bank),
           y,
           back + (0.014 + 0.026 * v) * folds[k],
         );

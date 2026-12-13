@@ -33,6 +33,7 @@ function start(i) {
   $("#shore").hidden = i !== 4 || !!expedition || skyChapter;
   $("#shore").textContent = chambersMode ? "Open coast" : "Echo chambers";
   if (skyChapter || chambersMode || expedition) featureRequested = false;
+  if (!featureRequested) encore = false;
   $("#feature").textContent = featureActive()
     ? "Original story"
     : features[i][0];
@@ -71,7 +72,9 @@ function start(i) {
     .querySelectorAll("nav button")
     .forEach((b, j) => b.classList.toggle("on", j === i));
   $("h1").textContent = names[i];
-  $("#chapter").textContent = featureActive() ? features[i][0] : intros[i][0];
+  $("#chapter").textContent = featureActive()
+    ? (encore ? encoreLines : features)[i][0]
+    : intros[i][0];
   $("#keys").textContent = [
     "WASD to explore    Drag to look    Scroll to change time",
     "WASD to walk    Drag to look    Click to fall",
@@ -103,6 +106,7 @@ function start(i) {
   if (!isSoftware && !expedition && !skyChapter && mode === 0)
     $("#keys").textContent += "\nG   Compare bounced light in the Sun dynasty";
   atmosphere();
+  stageVista();
   update(0);
   if (skyChapter) {
     if (!flightState.leg || !visitedStories.has("sky" + i))
@@ -116,7 +120,9 @@ function start(i) {
     }
   } else missionIntro();
   const query = featureActive()
-    ? "?chapter=feature"
+    ? encore
+      ? "?chapter=encore"
+      : "?chapter=feature"
     : skyChapter
       ? "?chapter=sky"
       : onCoast()
@@ -396,14 +402,16 @@ function frame(now) {
     resize();
     shadowBudget();
   }
+  scene.userData.panorama?.(time);
   updateAmbience(dt);
   drawScene();
   requestAnimationFrame(frame);
 }
 
 expedition = Number(new URLSearchParams(location.search).get("route"));
+encore = new URLSearchParams(location.search).get("chapter") === "encore";
 featureRequested =
-  new URLSearchParams(location.search).get("chapter") === "feature";
+  encore || new URLSearchParams(location.search).get("chapter") === "feature";
 chambersMode =
   new URLSearchParams(location.search).get("chapter") === "chambers";
 skyChapter =

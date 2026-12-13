@@ -1,6 +1,7 @@
 // The Escape Artist. Each globe is the same place from every approach.
 // Tipping the glass changes the physical rules in that world.
 function nestedWorlds() {
+  if (book.escape?.watchOpen) return hourOfGlass(book.escape);
   const { rooms, titles, hues, lows, sparks, portals, districts } =
     glassStage();
   const b = (book.escape ??= { path: [0], tide: 1, rescued: [], ice: 0 });
@@ -274,6 +275,49 @@ function nestedWorlds() {
   ];
   let nearest;
   const interact = tool("Interact", () => nearest?.fn());
+  const follow = tool("Enter the watch", () => {
+    if (!b.ending || film || dive) return;
+    b.watchOpen = true;
+    save();
+    start(3);
+  });
+  // A watch drops from the nursery ceiling once the last door closes.
+  const relic = group(rooms[4], 0, 3, -6);
+  const faceplate = mesh(
+    relic,
+    new T.CylinderGeometry(1, 1, 0.18, 40),
+    new T.MeshStandardMaterial({
+      color: 0x193b41,
+      metalness: 0.48,
+      roughness: 0.31,
+    }),
+  );
+  faceplate.rotation.x = PI / 2;
+  ring(relic, 0, 0, 0.12, 1, gold);
+  ring(relic, 0, 0, 0.12, 0.92, gold);
+  for (let n = 0; n < 12; n++) {
+    const a = (n * PI) / 6;
+    box(
+      relic,
+      gold,
+      0.78 * sin(a),
+      0.78 * cos(a),
+      0.14,
+      0.028,
+      0.14,
+      0.035,
+      true,
+    ).rotation.z = -a;
+  }
+  const minute = group(relic);
+  box(minute, gold, 0, 0.39, 0.17, 0.044, 0.78, 0.033, true);
+  box(relic, blue, -0.19, 0.19, 0.19, 0.06, 0.54, 0.03, true).rotation.z =
+    PI / 4;
+  mesh(relic, rod, 0xc27836, 0, 1.04, 0, 0.15, 0.14, 0.15);
+  for (let n = 0; n < 28; n++)
+    ring(relic, 0, 1.2 + n * 0.145, 0, 0.103, gold).rotation.y =
+      n % 2 ? 1.2 : 0.1;
+  const relicTag = tag(relic, "Enter the watch", () => follow.onclick(), -1.34);
   const rewind = tool("Try another ending", () => {
     if (!b.ending || film) return;
     delete b.ending;
@@ -292,7 +336,8 @@ function nestedWorlds() {
     "WASD   Move    Drag   Look    Click   Interact    Space   Leave globe    F   Face trail    Q   Brake on ice";
   function mission() {
     target = null;
-    if (b.ending) return b.ending + ". Explore freely or try another ending.";
+    if (b.ending)
+      return b.ending + ". Grandfather’s watch is ticking. Enter the watch.";
     if (!stage) {
       target = gate(b.rescued.length ? 2 : 1);
       return b.rescued.length
@@ -475,7 +520,7 @@ function nestedWorlds() {
     lamp.hidden = !!dive || !gate(3) || inside(3);
     lamp.textContent = b.lamp ? "Dim furnace" : "Light furnace";
     brake.hidden = !!dive || stage !== 2;
-    rewind.hidden = !b.ending || !!dive;
+    follow.hidden = rewind.hidden = !b.ending || !!dive;
     action(stage && !dive ? "Return to " + titles[b.path.at(-2)] : "", emerge);
     if (!dive) move(dt);
     if (stage === 3 && !dive) patrol(dt);
@@ -508,6 +553,15 @@ function nestedWorlds() {
         a.rotation.y = Math.atan2(a.position.x - p.x, a.position.z - p.z);
       a.tick(time, a === smith && escort && distance(a) > 1 && distance(a) < 7);
       a.wave(time, a !== smith || !escort);
+    }
+    relic.visible = relicTag.enabled = !!b.ending && stage === 4 && !dive;
+    if (relic.visible) {
+      relic.rotation.y = Math.atan2(
+        p.x - relic.position.x,
+        p.z - relic.position.z,
+      );
+      relic.position.y = 2.52 + 0.17 * cos(1.45 * time);
+      minute.rotation.z = (-Math.floor(time * 2) * PI) / 30;
     }
     star.rotation.y = time;
     star.visible = !b.star;
@@ -558,4 +612,463 @@ function nestedWorlds() {
       }
     }
   };
+}
+
+// Second act. The player stands on an actual rotating bridge. Stopping
+// the minute hand does not stop the storm sweeping under the dial.
+function hourOfGlass(b) {
+  const tracks = (b.watches ??= {});
+  const w = (tracks[b.ending] ??= { saved: [], falls: 0 });
+  const open = b.ending === "Open sky",
+    paired = b.ending === "Two way passage";
+  const gold = 0xffdf83,
+    blue = 0x78ebff,
+    brass = 0xab632d,
+    dark = 0x18303e;
+  setup(open ? 0x5e317e : 0x1e1645, open ? 0xff9859 : 0xbe8787, 0.012);
+  sky.material.uniforms.night.value = open ? 0.23 : 0.82;
+  const stars = mote(2000);
+  const radial = (a, r, y = 0) => V(-sin(a) * r, y, -cos(a) * r);
+  const under = group();
+  const walls = [],
+    lights = [];
+  // A brass escapement the size of a city. Each arch carries a smaller dial.
+  for (let j = 0; j < 60; j++) {
+    const a = (tau * j) / 60,
+      pillar = j % 5 === 0;
+    const column = (r, y, x, h, z, col, arr = walls) => {
+      const v = radial(a, r, y);
+      arr.push([v.x, y, v.z, x, h, z, col, 0, a]);
+    };
+    column(22, -1, 0.3, pillar ? 6 : 1.5, 0.75, pillar ? gold : brass, lights);
+    column(20, -5, 2.22, 1, 2, brass);
+    column(23, -7, 1.8, 6, 3, dark);
+    column(32, -16, 2, 24 + 9 * cos(a * 3), 3, 0x382a44);
+    if (pillar) {
+      column(25, 1, 1.54, 35, 1.6, dark);
+      column(24.1, 6, 0.24, 18, 0.3, gold, lights);
+      for (const y of [-3, 12, 15, 16]) column(25, y, 2.2, 0.55, 2.2, brass);
+      const d = radial(a + PI / 12, 24, 12);
+      ring(under, d.x, d.y, d.z, 5.75, gold).rotation.y = a + PI / 12;
+    }
+  }
+  batch(under, cube, walls);
+  batch(under, cube, lights, false, new T.MeshBasicMaterial());
+  for (const [r, y] of [
+    [20, -4],
+    [22, -1],
+    [25, 15],
+    [25, 16],
+    [16, -9],
+    [11, -14],
+    [6, -19],
+  ]) {
+    annulus(under, r, y, 0.18, brass);
+    ring(under, 0, y + 0.14, 0, r, gold).rotation.x = PI / 2;
+  }
+  const gears = [6, 11, 16].map((r, i) => {
+    const disk = group(under, 0, -19 + i * 5, 0);
+    const teeth = [];
+    for (let j = 0; j < 12 * (i + 2); j++) {
+      const a = (tau * j) / (12 * (i + 2)),
+        v = radial(a, r);
+      teeth.push([v.x, 0, v.z, 0.68, 1.5, 1.2, brass, 0, a]);
+      if (j % (i + 2) === 0)
+        teeth.push([v.x / 2, 0, v.z / 2, 0.4, 0.8, r, dark, 0, a]);
+    }
+    batch(disk, cube, teeth, false);
+    return disk;
+  });
+  const core = group();
+  function terrace(g, r) {
+    mesh(g, rod, dark, 0, -0.5, 0, r, 1, r);
+    mesh(g, rod, brass, 0, -1.1, 0, r * 0.9, 0.25, r * 0.9);
+    mesh(g, cone, 0x425464, 0, -4, 0, r * 0.81, 6, r * 0.81).rotation.z = PI;
+    annulus(g, r - 0.16, 0.04, 0.079, gold);
+    annulus(g, r - 0.42, 0.04, 0.031, blue);
+  }
+  terrace(core, 3.35);
+  const arm = group(),
+    sweep = group();
+  const width = paired ? 4.8 : 3.6;
+  box(arm, dark, 0, -0.32, -8, width, 0.59, 13);
+  for (const sign of [-1, 1]) {
+    box(arm, brass, sign * width * 0.5, -0.28, -8, 0.19, 0.65, 13);
+    box(arm, blue, sign * width * 0.5, 0.05, -8, 0.09, 0.08, 13, true);
+  }
+  for (let i = 0; i < 22; i++)
+    box(arm, 0x9a6b49, 0, -0.025, -3.23 - i * 0.5, width - 0.16, 0.09, 0.46);
+  box(sweep, 0xff5632, 0, 0.34, -8, 0.46, 0.52, 9, true);
+  box(sweep, 0xffaf53, 0, 0.62, -8, 0.53, 0.06, 9, true);
+  for (let i = 0; i < 11; i++)
+    mesh(sweep, cone, 0xff4e26, 0, 0.85, -4 - i * 0.8, 0.15, 0.68, 0.15, true);
+  const pendulum = group(scene, 0, 21, 0);
+  mesh(pendulum, rod, brass, 0, -7, 0, 0.14, 14, 0.14);
+  mesh(pendulum, round, gold, 0, -14, 0, 1.25, 1.25, 0.64, true);
+  ring(pendulum, 0, -14, 0, 1.6);
+  const lines = [
+    [
+      "Morning",
+      "I was the first person he shrank. I asked for a smaller house. He never listened.",
+    ],
+    [
+      "Noon",
+      "Each time you opened a globe, we saw daylight for a second. We planted wheat.",
+    ],
+    [
+      "Midnight",
+      "He never grew old. He paid the clock with our birthdays. Take his hand. Make him count.",
+    ],
+  ];
+  const islands = lines.map(([name], i) => {
+    const a = (i * tau) / 3;
+    const base = group();
+    base.position.copy(radial(a, 15));
+    base.rotation.y = a;
+    terrace(base, 3);
+    const dial = group(base, 0, 3, -1.8);
+    ring(dial, 0, 0, 0, 2.4);
+    ring(dial, 0, 0, 0, 2.14, blue);
+    for (let j = 0; j < 12; j++) {
+      const k = (j * PI) / 6;
+      box(
+        dial,
+        gold,
+        1.9 * sin(k),
+        1.9 * cos(k),
+        0,
+        0.1,
+        0.45,
+        0.12,
+        true,
+      ).rotation.z = -k;
+    }
+    for (const sign of [-1, 1]) {
+      mesh(base, rod, brass, sign * 2, 2, -1.5, 0.17, 4, 0.17);
+      mesh(base, round, gold, sign * 2, 4, -1.5, 0.29, 0.4, 0.29, true);
+    }
+    const figure = ranger(i === 1);
+    const beacon = gem(base, 0, 5.95, -1.8);
+    return { base, figure, a, beacon, dial, name };
+  });
+  let cameraSwing = 0;
+  let borrowed = 0,
+    used = false,
+    angle = 0,
+    sweepAngle = PI,
+    y = 0,
+    vy = 0,
+    stopped = true,
+    direction = 1,
+    carrying = -1,
+    grace = 0,
+    walk = 0;
+  const atHub = () => Math.hypot(p.x, p.z) < 3.35;
+  const onIsland = () =>
+    islands.findIndex(
+      ({ base }) =>
+        Math.hypot(p.x - base.position.x, p.z - base.position.z) < 3,
+    );
+  const next = () => islands.findIndex((_, i) => !w.saved.includes(i));
+  const actor = ranger(true);
+  const halo = group(scene, 0, 3.5, 2);
+  for (let i = 0; i < 5; i++) {
+    const hoop = ring(halo, 0, 0, 0, 0.73 + i * 0.11, i % 2 ? blue : gold);
+    hoop.rotation.y = (i * PI) / 5;
+  }
+
+  const beard = mesh(
+    actor.children[0],
+    round,
+    0xd5d1c2,
+    0,
+    0.74,
+    -0.189,
+    0.234,
+    0.23,
+    0.154,
+  );
+  actor.position.set(0, 0, 2);
+  const end = (w) =>
+    w === "restore" ? "The years come home" : "Keeper of hours";
+  const destination = () =>
+    w.saved.length === 3
+      ? actor.position
+      : carrying >= 0
+        ? core.position
+        : islands[next()].base.position;
+  function aimNow() {
+    const t = destination();
+    yaw = Math.atan2(p.x - t.x, p.z - t.z);
+    pitch = -0.23;
+  }
+  function reset() {
+    carrying = -1;
+    angle = w.dock ?? 0;
+    borrowed = 0;
+    used = false;
+    cameraSwing = 0;
+    stopped = true;
+    sweepAngle = angle + PI;
+    y = vy = 0;
+    grace = 0.8;
+    p.set(0, 2, 0);
+    aimNow();
+    look(p);
+  }
+  reset();
+  const change = () => {
+    if (film || w.finish) return;
+    stopped = !stopped;
+    if (stopped) {
+      // Mechanical detents catch the bridge just before a landing.
+      const snap = (Math.round((angle * 3) / tau) * tau) / 3;
+      if (abs(snap - angle) < 0.165) {
+        if (!atHub() && onIsland() < 0 && onBeam()) {
+          p.applyAxisAngle(V(0, 1, 0), snap - angle);
+          yaw += snap - angle;
+        }
+        angle = snap;
+        note(24);
+      }
+    }
+    note(stopped ? 8 : 18);
+  };
+  const toggle = tool("Move bridge", change);
+  const reverse = tool("Reverse", () => {
+    direction *= -1;
+    stopped = false;
+  });
+  const face = tool("Face trail", aimNow);
+  function jump() {
+    if (y <= 0 && !vy) {
+      vy = 7.8;
+      note(14);
+    }
+  }
+  const hour = tool("Borrow time", () => {
+    if (!w.saved.length || used || film) return;
+    borrowed = 2.5;
+    used = true;
+    note(16);
+  });
+  tool("Back to globes", () => {
+    b.watchOpen = false;
+    save();
+    start(3);
+  });
+  function resolve(outcome) {
+    if (w.finish || w.saved.length !== 3 || !atHub()) return;
+    w.finish = outcome;
+    save();
+    shot(
+      end(outcome),
+      outcome === "restore"
+        ? "He gives back every stolen birthday. His coat slides from his shoulders. There is a little boy inside it."
+        : "He takes the night shift. You take the day. For the first time, all five clocks agree.",
+      actor.position.clone().add(V(0, 1, 0)),
+      7,
+      2,
+    );
+  }
+  const restore = tool("Return the years", () => resolve("restore"));
+  const keep = tool("Share the watch", () => resolve("keep"));
+  $("#chapter").textContent = "The stolen hours";
+  $("#keys").textContent =
+    "WASD   Walk    Space   Jump    Q   Stop or move bridge    C   Borrow time after a rescue    F   Face destination    Shift   Run";
+  extraKey = (code) => {
+    if (code === "KeyQ") change();
+    if (code === "KeyF") aimNow();
+    if (code === "KeyC") hour.onclick();
+  };
+  journal = () =>
+    "<h3>The stolen hours</h3><p>" +
+    b.ending +
+    ". " +
+    (paired
+      ? "The twins widened the bridge."
+      : open
+        ? "The broken glass let the storm in. The red hand turns faster."
+        : "Your key slows the red hand.") +
+    "</p><p>Walk onto the clock hand. Press Q to turn it, then again to stop at a dial. A passenger joins you at each island. Walk them back to the hub. Jump over the red hand with Space. Falls return you to the hub. Saved passengers stay there. After the first rescue press C once per crossing to let the red hand pass through you for 2.5 seconds.</p>" +
+    w.saved
+      .map((i) => "<h3>" + lines[i][0] + "</h3><p>" + lines[i][1] + "</p>")
+      .join("") +
+    (w.finish ? "<h3>" + end(w.finish) + "</h3>" : "");
+  const speed = () => (open ? 1.24 : paired ? 1.01 : 0.84);
+  function onBeam() {
+    const across = p.x * cos(angle) - p.z * sin(angle);
+    const along = -p.x * sin(angle) - p.z * cos(angle);
+    return abs(across) < width * 0.5 && along >= 1.5 && along <= 14.5;
+  }
+  function step(dt) {
+    const delta = stopped ? 0 : direction * 0.68 * dt;
+    if (!atHub() && onIsland() < 0 && onBeam() && y === 0) {
+      p.applyAxisAngle(V(0, 1, 0), delta);
+      yaw += delta;
+    }
+    angle += delta;
+    sweepAngle -= dt * (speed() + w.saved.length * 0.08);
+    grace -= dt;
+    borrowed = max(0, borrowed - dt);
+    const v = inputs();
+    walk = v.length();
+    p.addScaledVector(v, dt * (keys.ShiftLeft ? 8 : 5.7));
+    vy -= 18 * dt;
+    y = max(0, y + dt * vy);
+    if (!y) vy = 0;
+    p.y = 2 + y;
+    const dock = onIsland();
+    const along = -p.x * sin(sweepAngle) - p.z * cos(sweepAngle);
+    const hit =
+      along > 3.5 &&
+      along < 12.5 &&
+      abs(p.x * cos(sweepAngle) - p.z * sin(sweepAngle)) < 0.49 &&
+      y < 0.92 &&
+      grace < 0 &&
+      !borrowed;
+    if (!atHub() && dock < 0 && ((!onBeam() && !y) || hit)) {
+      reset();
+      w.falls++;
+      save();
+      veil = 0.9;
+      tell(
+        hit
+          ? "Jump before the red hand reaches you."
+          : "Stay between the blue rails. Press Q to stop the bridge.",
+      );
+    } else if (dock >= 0 && carrying < 0 && !w.saved.includes(dock)) {
+      carrying = dock;
+      note(20);
+      const previous = yaw;
+      aimNow();
+      cameraSwing = Math.atan2(sin(previous - yaw), cos(previous - yaw));
+      tell(lines[dock][0] + " follows. Bring them back to the hub.");
+    } else if (atHub() && carrying >= 0) {
+      const i = carrying;
+      w.saved.push(i);
+      w.dock = angle;
+      borrowed = 0;
+      used = false;
+      p.set(0, 2, 0);
+      stopped = true;
+      vy = y = 0;
+      carrying = -1;
+      save();
+      note(24);
+      aimNow();
+      shot(
+        ...lines[i],
+        islands[i].base.position.clone().add(V(0, 2, 0)),
+        5,
+        1.5,
+      );
+    }
+    look(p);
+    cameraSwing *= exp(-dt * 10);
+    cam.rotation.y += cameraSwing;
+  }
+  update = (dt) => {
+    if (!w.finish) step(dt);
+    else {
+      p.addScaledVector(inputs(), dt * 4);
+      p.y = 0;
+      p.clampLength(0, 3);
+      p.y = 2;
+      look(p);
+    }
+    arm.rotation.y = angle;
+    sweep.rotation.y = sweepAngle;
+    sweep.visible = !borrowed && w.saved.length < 3;
+    gears.forEach((g, i) => (g.rotation.y = elapsed * (i % 2 ? -0.08 : 0.1)));
+    hour.hidden = !w.saved.length || used || w.saved.length === 3;
+    pendulum.rotation.z = 0.52 * sin(elapsed * 1.25);
+    stars.rotation.y = elapsed * 0.018;
+    halo.visible = w.saved.length === 3;
+    halo.rotation.y = elapsed * 0.6;
+    halo.rotation.z = elapsed * 0.28;
+    if (w.finish) {
+      const dawn = w.finish === "restore";
+      sky.material.uniforms.night.value = dawn ? 0.03 : 1;
+      sky.material.uniforms.high.value.set(dawn ? 0xff9559 : 0x241553);
+      sky.material.uniforms.low.value.set(dawn ? 0xffea9b : 0x7652ab);
+    }
+    actor.rotation.y = Math.atan2(
+      actor.position.x - p.x,
+      actor.position.z - p.z,
+    );
+    actor.tick(elapsed, false);
+    actor.wave(elapsed, w.saved.length === 3 && !w.finish);
+    actor.children[0].rotation.x = 0.13 * sin(elapsed * 1.5);
+    beard.visible = w.finish !== "restore";
+    actor.scale.setScalar(w.finish === "restore" ? 0.56 : 0.94);
+    islands.forEach(({ base, beacon, dial, figure, a }, i) => {
+      dial.rotation.z = elapsed * (i + 1) * 0.12;
+      const saved = w.saved.includes(i);
+      beacon.visible = !saved && i !== carrying;
+      const follow = carrying === i;
+      if (follow)
+        figure.position.copy(p).add(V(1.1 * sin(yaw), 0, 1.1 * cos(yaw)));
+      else if (saved) figure.position.copy(radial(a, 2.55));
+      else
+        figure.position
+          .copy(base.position)
+          .addScaledVector(radial(a + PI / 2, 1), 0.5 * sin(elapsed));
+      figure.position.y = follow ? y : 0;
+      figure.children[0].rotation.x = follow
+        ? clamp(-vy * 0.045, -0.25, 0.25)
+        : 0;
+      figure.rotation.y = follow
+        ? yaw
+        : Math.atan2(figure.position.x - p.x, figure.position.z - p.z);
+      figure.tick(elapsed + i, follow ? walk > 0.2 : !saved);
+      figure.wave(elapsed + i, !follow && !saved);
+    });
+    const done = w.saved.length === 3;
+    restore.hidden = keep.hidden = !done || !!w.finish;
+    toggle.hidden = reverse.hidden = !!w.finish || done;
+    toggle.textContent = stopped ? "Move bridge" : "Stop bridge";
+    face.hidden = !!w.finish;
+    action(done ? "" : "Jump", done ? null : jump);
+    goal(
+      w.finish
+        ? end(w.finish)
+        : done
+          ? "Grandfather owes them a lifetime. Decide who pays."
+          : carrying >= 0
+            ? "Return " + lines[carrying][0] + " to the hub. Jump over red."
+            : onIsland() < 0 &&
+                abs(sin((angle - islands[next()].a) / 2)) < 0.069
+              ? "Cross to " + lines[next()][0] + ". Jump over red."
+              : "Turn the bridge with Q. Stop beside " + lines[next()][0] + ".",
+    );
+    meter(w.saved.length + " of 3 aboard    " + headingTo(destination()));
+    const redTime =
+      ((((sweepAngle - Math.atan2(-p.x, -p.z)) % tau) + tau) % tau) /
+      (speed() + w.saved.length * 0.08);
+    const warning = !atHub() && onIsland() < 0 && redTime < 0.57;
+    info(
+      done
+        ? ""
+        : borrowed
+          ? "Borrowed time    " + borrowed.toFixed(1)
+          : warning
+            ? "Jump now"
+            : (stopped ? "Bridge stopped" : "Turning") +
+              "    " +
+              w.falls +
+              " falls",
+    );
+  };
+  if (!w.seen) {
+    w.seen = true;
+    save();
+    shot(
+      "The stolen hours",
+      "Three children live in Grandfather’s pocket watch. Each one has carried an hour of his life since the fire.",
+      islands[0].base.position.clone().add(V(0, 1, 0)),
+      6,
+      2,
+    );
+  }
 }
