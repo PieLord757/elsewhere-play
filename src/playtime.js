@@ -1,6 +1,55 @@
 // Count foreground, recently active time only. No network calls or cross-device identifiers.
 const localClock = (() => {
-  const names = ["Story", "Sky story", "Expeditions", "Campaign", "Prologue"];
+  const names = [
+    "Story",
+    "Sky story",
+    "Expeditions",
+    "Campaign",
+    "Prologue",
+    "First act",
+    "Second act",
+    "Boss encounters",
+    "Floodline",
+    "The Ninth Bell",
+    "Five Trials",
+  ];
+  const acts = [
+    ["The Glass Orchard", "The Return Current"],
+    ["The Gravity Choir", "The Glass Tide"],
+    ["The Ember Migration", "Night Watch"],
+    ["The Clockwork Republic", "Midnight Tram"],
+    ["The Sea of Names", "The Last Sounding"],
+  ];
+  function chapter() {
+    if (circuit) return 10;
+    if (learning) return 4;
+    if (!sagaActive()) return skyChapter ? 1 : expedition ? 2 : 0;
+    if (bossRequested) return 7;
+    if (floodRequested) return 8;
+    if (bellRequested) return 9;
+    if (!frontierRequested) return 3;
+    let later;
+    switch (mode) {
+      case 0:
+        later = book.kingdom?.orchard?.crossing;
+        break;
+      case 1:
+        later = book.fleetSaga?.choir?.dive;
+        break;
+      case 2:
+        later = book.migration?.phase === 6;
+        break;
+      case 3:
+        later = book.watch?.stage === 4;
+        break;
+      case 4:
+        later = ["sound", "echo", "race", "weather"].includes(
+          book.letters?.stage,
+        );
+        break;
+    }
+    return later ? 6 : 5;
+  }
   let pending = 0,
     slot = "",
     last = -Infinity;
@@ -25,10 +74,7 @@ const localClock = (() => {
   function frame(now, inp, foreground) {
     const dt = now - last;
     last = now;
-    let id = key(
-      mode,
-      learning ? 4 : sagaActive() ? 3 : skyChapter ? 1 : expedition ? 2 : 0,
-    );
+    let id = key(mode, chapter());
     if (slot !== id) {
       flush();
       slot = id;
@@ -45,7 +91,7 @@ const localClock = (() => {
   function report() {
     flush();
     const counts = names.map((_, j) => read(key(mode, j)));
-    let total = counts.reduce((a, b) => a + b, 0);
+    const total = counts.reduce((a, b) => a + b, 0);
     const human = (t) =>
       t >= 3600
         ? Math.floor(t / 3600) + " h " + Math.floor((t % 3600) / 60) + " min"
@@ -59,9 +105,13 @@ const localClock = (() => {
       namesForGame() +
       "</p>" +
       names
-        .map((n, j) => "<div>" + n + "    " + human(counts[j]) + "</div>")
+        .map((n, j) => {
+          if (!counts[j] && j !== chapter()) return "";
+          const title = j === 5 || j === 6 ? acts[mode][j - 5] : n;
+          return "<div>" + title + "    " + human(counts[j]) + "</div>";
+        })
         .join("") +
-      "<p>Estimates include retries. The timer stops in menus, during films and after 15 seconds without input. Only this browser stores the times.</p>"
+      "<p>Times include retries. Earlier chapter times stay in Campaign. The timer stops in menus, during films and after 15 seconds without input. Only this browser stores the times.</p>"
     );
   }
   function namesForGame() {

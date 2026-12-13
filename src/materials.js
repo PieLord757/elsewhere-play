@@ -129,8 +129,100 @@ const sheetBase =
     : document.currentScript?.src ||
       document.querySelector('script[src*="game.js"]')?.src ||
       location.href;
+const measuredTiles = {
+  soil: ["scan_soil_color.webp", "scan_soil_arm.webp", "scan_soil_normal.webp"],
+  metal: [
+    "scan_metal_color.webp",
+    "scan_metal_arm.webp",
+    "scan_metal_normal.webp",
+  ],
+  wood: ["scan_wood_color.webp", "scan_wood_arm.webp", "scan_wood_normal.webp"],
+  rock: ["scan_rock_color.webp", "scan_rock_arm.webp", "scan_rock_normal.webp"],
+  grass: [
+    "scan_grass_color.webp",
+    "scan_grass_arm.webp",
+    "scan_grass_normal.webp",
+  ],
+  bronze: [
+    "scan_bronze_color.webp",
+    "scan_bronze_arm.webp",
+    "scan_bronze_normal.webp",
+  ],
+};
+// Stable texture objects keep shader programs and instanced materials valid
+// while loading. Publish all maps at once, or retain the procedural fallback.
+function scannedTile(kind, urls) {
+  const [color, relief] = makeSurface(kind);
+  const normal = new T.DataTexture(new Uint8Array([128, 128, 255, 255]), 1, 1);
+  normal.wrapS = normal.wrapT = T.RepeatWrapping;
+  normal.magFilter = T.LinearFilter;
+  normal.minFilter = T.LinearMipmapLinearFilter;
+  normal.generateMipmaps = true;
+  normal.anisotropy = 4;
+  normal.needsUpdate = true;
+  const maps = [color, relief, normal];
+  surfaceLibrary.set(kind, maps);
+  const size = 640;
+  // Three requires fixed dimensions after first use. Expand the placeholder.
+  for (const tex of maps) {
+    const { data, width } = tex.image;
+    const initial = new Uint32Array(data.buffer),
+      full = new Uint32Array(size * size);
+    for (let y = 0; y < size; y++) {
+      let row = Math.floor((y * width) / size) * width;
+      for (let x = 0; x < size; x++)
+        full[y * size + x] = initial[row + Math.floor((x * width) / size)];
+    }
+    tex.image = {
+      data: new Uint8Array(full.buffer),
+      width: size,
+      height: size,
+    };
+  }
+  Promise.all(
+    urls.map(
+      (src) =>
+        new Promise((resolve) => {
+          const img = new Image();
+          img.onload = () => resolve(img);
+          img.onerror = () => resolve(null);
+          img.src = new URL(src, sheetBase).href;
+        }),
+    ),
+  ).then((images) => {
+    if (images.some((i) => !i)) return;
+    const c = document.createElement("canvas");
+    c.width = c.height = size;
+    const ctx = c.getContext("2d", { willReadFrequently: true });
+    ctx.translate(0, size);
+    ctx.scale(1, -1);
+    images.forEach((img, j) => {
+      ctx.drawImage(img, 0, 0);
+      const pixels = ctx.getImageData(0, 0, size, size).data;
+      // Base paint comes from the game. Preserve the scanned chroma and
+      // local contrast but normalize exposure to the existing palette.
+      if (j === 0) {
+        let avg = 0;
+        for (let i = 0; i < pixels.length; i += 4)
+          avg += pixels[i] * 0.25 + pixels[i + 1] * 0.55 + pixels[i + 2] * 0.2;
+        avg /= size * size;
+        for (let i = 0; i < pixels.length; i += 4) {
+          const l =
+            pixels[i] * 0.25 + pixels[i + 1] * 0.55 + pixels[i + 2] * 0.2;
+          for (let k = 0; k < 3; k++)
+            pixels[i + k] = 194 + 1.66 * (l - avg) + 0.82 * (pixels[i + k] - l);
+        }
+      }
+      maps[j].image.data.set(pixels);
+      maps[j].needsUpdate = true;
+      maps[j].userData.loaded = true;
+    });
+  });
+  return maps;
+}
 function surfacePair(kind) {
   if (surfaceLibrary.has(kind)) return surfaceLibrary.get(kind);
+  if (measuredTiles[kind]) return scannedTile(kind, measuredTiles[kind]);
   const sheet = sheets.find((s) => s.names.includes(kind));
   const size = 512;
   const pair = makeSurface(kind);
@@ -209,7 +301,7 @@ function finishSurface(mesh, kind, repeatX = 1, repeatY = 1) {
     !mesh.material?.isMeshStandardMaterial
   )
     return mesh;
-  const [color, detail] = surfacePair(kind),
+  const [color, detail, normal] = surfacePair(kind),
     m = (mesh.material = mesh.material.clone());
   if (repeatX !== 1 || repeatY !== 1) {
     const g = (mesh.geometry = mesh.geometry.clone()),
@@ -218,7 +310,14 @@ function finishSurface(mesh, kind, repeatX = 1, repeatY = 1) {
       uv.setXY(i, uv.getX(i) * repeatX, uv.getY(i) * repeatY);
   }
   m.map = color;
-  m.bumpMap = m.roughnessMap = detail;
+  m.roughnessMap = detail;
+  if (normal) {
+    m.normalMap = normal;
+    m.normalScale.setScalar(kind === "metal" ? 0.5 : 0.83);
+    m.bumpMap = null;
+    m.aoMap = detail;
+    m.aoMapIntensity = 0.68;
+  } else m.bumpMap = detail;
   m.roughness = 1;
   m.bumpScale = kind === "cloth" ? 0.012 : kind === "limestone" ? 0.085 : 0.044;
   m.metalness = kind === "bronze" || kind === "metal" ? 0.45 : 0;

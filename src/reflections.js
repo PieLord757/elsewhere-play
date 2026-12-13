@@ -78,9 +78,9 @@ function selectReflectedScenery(state) {
         !o.material.transparent &&
         !leaves.has(o) &&
         (state.material.userData.polished ||
-          o.isInstancedMesh ||
+          (o.isInstancedMesh && o.count < 750) ||
           o.geometry.type === "PlaneGeometry" ||
-          Math.max(o.scale.x, o.scale.y, o.scale.z) >= 1.15))
+          (!o.isInstancedMesh && Math.max(o.scale.x, o.scale.y, o.scale.z) >= 1.15)))
     )
       o.layers.enable(29);
   });

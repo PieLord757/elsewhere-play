@@ -29,6 +29,7 @@ function clockworkRepublic() {
     const line = ring(basin, 0, 0.8, 0, r, 0xbe8443);
     line.rotation.x = PI / 2;
   }
+  const hands = [];
   const roman = [],
     lamps = [],
     edges = [],
@@ -110,8 +111,11 @@ function clockworkRepublic() {
           ivory,
         ]);
       }
-      box(watch, ivory, 0, 0.51, 0.27, 0.066, 0.96, 0.06, true);
-      box(watch, ivory, 0.32, 0, 0.27, 0.67, 0.08, 0.06, true);
+      const long = group(watch),
+        short = group(watch);
+      hands.push({ long, short, angle: a });
+      box(long, ivory, 0, 0.51, 0.27, 0.066, 0.96, 0.06, true);
+      box(short, ivory, 0.32, 0, 0.34, 0.67, 0.08, 0.06, true);
       braces.push([
         (radius + 36) * 0.5 * sin(a),
         peak * 0.7,
@@ -125,6 +129,29 @@ function clockworkRepublic() {
       ]);
     }
     for (let n = 0; n < h - 1; n += 2) {
+      // Stone hoods, lintels, copper rails and narrow leaded lights.
+      const wy = h - n - 6;
+      const trim = (dx, dy, depth, w, high, deep, c) =>
+        braces.push([
+          x + dx * cos(a) - depth * sin(a),
+          wy + dy,
+          z - dx * sin(a) - depth * cos(a),
+          w,
+          high,
+          deep,
+          c,
+          0,
+          a,
+        ]);
+      trim(0, -0.48, 1.46, 1.15, 0.105, 0.39, 0x987757);
+      trim(0, 0.48, 1.41, 0.86, 0.09, 0.25, 0xc8a57d);
+      trim(0, 0.12, 1.46, 0.44, 0.048, 0.05, 0x543529);
+      trim(0, 0, 1.46, 0.034, 0.89, 0.05, 0x382622);
+      if ((n + i) % 3 === 0) {
+        trim(0, -0.12, 1.72, 1.28, 0.048, 0.07, gold);
+        for (let j = -2; j <= 2; j++)
+          trim(j * 0.29, -0.29, 1.72, 0.032, 0.39, 0.034, 0x907458);
+      }
       lamps.push([
         x - sin(a) * 1.35,
         h - n - 6,
@@ -280,8 +307,20 @@ function clockworkRepublic() {
         0,
         angle,
       ]);
+      const chimneyX = x + cos(angle) * 0.56,
+        chimneyZ = z - sin(angle) * 0.56;
+      rails.push(
+        [chimneyX, h + 0.51, chimneyZ, 0.21, 1.08, 0.24, 0x804937, 0, angle],
+        [chimneyX, h + 1.04, chimneyZ, 0.3, 0.12, 0.3, 0xd3af87, 0, angle],
+      );
       for (let sign of [-1, 1])
         for (let k = 0.35; k < h - 0.31; k += 0.63) {
+          const wx = x + sign * 0.8 * sin(angle),
+            wz = z + sign * 0.8 * cos(angle);
+          rails.push(
+            [wx, k - 0.2, wz, 0.69, 0.065, 0.18, 0x654431, 0, angle],
+            [wx, k, wz, 0.04, 0.38, 0.048, 0x4a3025, 0, angle],
+          );
           windows.push([
             x + sign * 0.755 * sin(angle),
             k,
@@ -333,6 +372,38 @@ function clockworkRepublic() {
   for (let sign of [-1, 1]) {
     const wing = group(moth, sign * 0.17, 0.09, 0);
     flaps.push(wing);
+    // Brass veins share the hinge transform. Their inlays follow the camber.
+    const inlay = [],
+      enamel = [];
+    for (let j = 0; j < 11; j++) {
+      const a = (j - 5) * 0.135;
+      const x = 1.06 + 0.88 * cos(a * 1.68),
+        z = -0.24 + 0.48 * sin(a * 1.68) - 0.28 * (x - 1);
+      const length = Math.hypot(x - 0.14, z + 0.05);
+      inlay.push([
+        sign * (0.14 + x) * 0.5,
+        0.062,
+        (z - 0.05) * 0.5,
+        length,
+        0.02,
+        0.018,
+        0x7f3924,
+        0,
+        -sign * Math.atan2(z + 0.05, x - 0.14),
+      ]);
+      enamel.push([
+        sign * x,
+        0.056,
+        z,
+        0.065,
+        0.025,
+        0.049,
+        j % 2 ? 0xffdd81 : 0x172443,
+      ]);
+    }
+    batch(wing, cube, inlay, false);
+    batch(wing, round, enamel, false);
+
     for (let j = 0; j < 2; j++) {
       const shape = mesh(
         wing,
@@ -427,11 +498,18 @@ function clockworkRepublic() {
     ready = 0,
     bank = 0;
   const stage = () => state.stage;
+  // Stage 3 is the old vote. Never take the vote away from an older save.
+  const towing = () => stage() === 4;
+  const rail = (state.rail ??= { docked: [], breaks: 0 });
   const finished = () => stage() === 3;
   const done = () => (stage() === 0 ? state.lit : state.rescued);
   const first = () => cities.findIndex((_, i) => !done().includes(i));
   let choice = state.load ?? first();
   function locate() {
+    if (towing())
+      return goalPoint.copy(
+        rail.hit ? docks[rail.pick].position : trams[rail.pick].root.position,
+      );
     if (finished()) return goalPoint.copy(axis);
     if (state.load != null) {
       if (stage() === 0) return goalPoint.copy(axis);
@@ -461,11 +539,19 @@ function clockworkRepublic() {
   const correct = () => (state.load == null ? tiny : !tiny);
   const inRange = () => dist(locate()) < (state.load == null ? 2.7 : 3.65);
   function resize() {
+    if (towing()) {
+      if (rail.hit) {
+        brake = !brake;
+        boost = 0;
+      }
+      return;
+    }
     if (finished()) return;
     tiny = !tiny;
     note(tiny ? 24 : 11);
   }
   function serve() {
+    if (towing()) return hook();
     if (finished()) return resolve("Common hour");
     if (!inRange()) {
       face();
@@ -489,6 +575,10 @@ function clockworkRepublic() {
     else done().push(from);
     const count = stage() === 2 ? state.cores : done().length;
     if (count === (stage() === 2 ? 3 : 4)) {
+      if (stage() === 2) {
+        enterRail();
+        return;
+      }
       state.stage++;
       speed.setScalar(0);
       guard = 4;
@@ -500,10 +590,6 @@ function clockworkRepublic() {
         [
           "The tax collector",
           "The automaton carries every missing hour. Steal three orbiting keys. Shrink below the red wave. Grow at the ruby eye.",
-        ],
-        [
-          "The last vote",
-          "One bell lets the towns trade safely. Four bells let each town set its own workday. Who should own the hours?",
         ],
       ][stage() - 1];
       shot(title, line, axis, 6, 5);
@@ -522,9 +608,15 @@ function clockworkRepublic() {
     face();
   }
   function resolve(legacy) {
+    if (!finished()) return;
     state.legacy = legacy;
     save();
     requestFrontier(false);
+    if (rail.docked.length === 4 && !book.citySaga.tramGrant) {
+      book.citySaga.tramGrant = true;
+      book.citySaga.coins += 6;
+      save();
+    }
     shot(
       legacy,
       legacy === "Common hour"
@@ -539,13 +631,22 @@ function clockworkRepublic() {
   const swap = tool("Change size", resize);
   const route = tool("Next town", () => {
     if (route.hidden) return;
+    if (towing()) {
+      if (rail.hit) return;
+      do {
+        rail.pick = (rail.pick + 1) % 4;
+      } while (rail.docked.includes(rail.pick));
+      save();
+      face();
+      return;
+    }
     do {
       choice = (choice + 1) % 4;
     } while (done().includes(choice));
     face();
   });
   const burst = tool("Dash", () => {
-    if (finished() || ready > 0) return;
+    if (finished() || ready > 0 || (towing() && rail.hit && brake)) return;
     boost = 0.4;
     guard = max(guard, 0.54);
     ready = 3;
@@ -563,6 +664,8 @@ function clockworkRepublic() {
     save();
     requestFrontier(true);
   });
+  const oldRoute = tool("Midnight tram", enterRail);
+  oldRoute.hidden = true;
   const track = tool("Face target", face);
   extraKey = (k) => {
     if (k === "KeyF") face();
@@ -571,6 +674,9 @@ function clockworkRepublic() {
     if (k === "ShiftLeft" || k === "ShiftRight") burst.onclick();
   };
   journal = () =>
+    "<h3>Midnight tram</h3><p>The collector cut the cables. Catch each free carriage with Space. Tow it to the matching halo. A dash can snap a loaded cable. Tap Space to reel it close. Q lowers the landing gear and damps the swing. Stop the carriage inside the ring for one second. Each dock repairs part of your rig. Four arrivals fund six Night Post coins on the first vote.</p><p>" +
+    rail.docked.map((i) => cities[i] + "    " + repairs[i]).join("<br>") +
+    "</p>" +
     "<h3>The Clockwork Republic</h3><p>Each borough sits on a moving gear. Fly small to collect a spring, passenger or key. Grow to deliver it. Small moths fly beneath the clock hand. A dash slips through its sweep. Three hits send you back to the dial. Completed deliveries stay saved.</p><p>" +
     cities
       .map(
@@ -590,6 +696,279 @@ function clockworkRepublic() {
   $("#keys").textContent =
     "WASD   Fly    Drag   Steer    F   Face target    Q   Change size    Space   Interact    Shift   Dash    C   Next town";
   $("#chapter").textContent = "The Clockwork Republic";
+  const repairs = [
+    "Longer cable",
+    "Stronger brake",
+    "Faster winch",
+    "Wider berths",
+  ];
+  const cabins = [
+    "The bakery ovens are still hot.",
+    "The orchestra kept playing in the dark.",
+    "They stuffed the cracks with sheet music.",
+    "There are seedlings in every seat.",
+  ];
+  const trams = [],
+    docks = [];
+  let cable,
+    warning,
+    brake = false,
+    dockTime = 0,
+    winch = 0;
+  const pilotKeys = $("#keys").textContent;
+  function railIntro() {
+    shot(
+      "Midnight tram",
+      "The last key cut four carriages loose. Catch one with Space. Tow it to the matching ring. Use Q to brake. The bell keepers are aboard.",
+      locate().clone(),
+      6,
+      6,
+    );
+  }
+  function enterRail() {
+    if (towing() || rail.docked.length === 4) return;
+    state.stage = 4;
+    setupRail();
+    save();
+    face();
+    railIntro();
+  }
+  function setupRail() {
+    $("#keys").textContent =
+      "WASD   Fly    F   Aim    C   Select tram    Space   Hook or reel    Q   Brake    Shift   Risk a dash";
+    rail.pick ??= 0;
+    guard = 3;
+    tiny = true;
+    p.set(0, 10, 9);
+    speed.setScalar(0);
+    boost = 0;
+    const district = group();
+    cable = box(district, 0x8cf9ff, 0, 0, 0, 0.05, 0.05, 1, true);
+    warning = box(district, 0xff613b, 0, 0, 0, 0.08, 0.08, 1, true);
+    cable.visible = warning.visible = false;
+    const struts = [],
+      lights = [];
+    for (let i = 0; i < 4; i++) {
+      // An enamel funicular with timber ribs, illuminated clerestory and two pulley wheels.
+      const car = group(district),
+        body = [],
+        panes = [],
+        roof = [];
+      for (const side of [-1, 1]) {
+        body.push(
+          [0, side * 0.65, 0, 1.62, 0.15, 3.46, gold],
+          [side * 0.72, -0.35, 0, 0.09, 0.53, 3.14, colors[i]],
+        );
+        for (let j = -2; j <= 2; j++) {
+          body.push([side * 0.74, 0.19, j * 0.76, 0.09, 0.93, 0.075, gold]);
+          if (j < 2)
+            panes.push([
+              side * 0.72,
+              0.24,
+              j * 0.76 + 0.38,
+              0.055,
+              0.63,
+              0.64,
+              ivory,
+            ]);
+        }
+        panes.push([0, 0.12, side * 1.52, 1.38, 0.86, 0.07, ivory]);
+        body.push([0, -0.39, side * 1.55, 1.5, 0.48, 0.08, colors[i]]);
+        const wheel = ring(car, 0, 0.97, side * 0.79, 0.34, ivory);
+        wheel.rotation.y = PI / 2;
+        body.push([0, 0.94, side * 0.79, 0.18, 0.64, 0.11, gold]);
+        panes.push([0, -0.46, side * 1.67, 0.31, 0.18, 0.2, colors[i]]);
+      }
+      for (let j = -5; j <= 5; j++) {
+        roof.push([
+          j * 0.15,
+          0.81 - 0.006 * j * j,
+          0,
+          0.155,
+          0.13,
+          3.51,
+          j % 3 ? 0x1a4650 : gold,
+        ]);
+      }
+      finishSurface(batch(car, cube, body), "bronze");
+      batch(car, cube, panes, false, new T.MeshBasicMaterial());
+      batch(car, cube, roof, false);
+      const pos = car.position;
+      const a = (i * PI) / 2;
+      pos.set(14 * sin(a), 10, 14 * cos(a));
+      const pier = group(district, -19 * sin(a), 10, -19 * cos(a));
+      circle(pier, 3.1, 0, colors[i]);
+      circle(pier, 3.22, -0.25, ivory);
+      for (let j = 0; j < 16; j++) {
+        const theta = (j * tau) / 16;
+        const x = pier.position.x + 3.3 * sin(theta),
+          z = pier.position.z + 3.3 * cos(theta);
+        lights.push([x, 9.66, z, 0.14, 0.23, 0.14, colors[i]]);
+        if (!(j % 4))
+          struts.push(
+            [x, 2.42, z, 0.19, 14, 0.19, gold],
+            [x, 8.75, z, 0.39, 0.3, 0.39, gold],
+          );
+      }
+      docks.push(pier);
+      if (rail.docked.includes(i)) pos.copy(pier.position);
+      if (rail.hit && rail.pick === i) pos.copy(p).add(V(0, 0, 2));
+      trams.push({ root: car, vel: V() });
+    }
+    batch(district, cube, struts);
+    batch(district, round, lights, false, new T.MeshBasicMaterial());
+  }
+  function hook() {
+    if (film || !towing()) return;
+    if (!rail.hit) {
+      if (dist(locate()) > 4.6) return face();
+      rail.hit = true;
+      boost = 0;
+      save();
+      note(24);
+      face();
+      tell(cabins[rail.pick] + " Pull towards the ring.");
+    } else if (winch <= 0) {
+      winch = 1.7;
+      note(19);
+    }
+  }
+  const reach = () => (rail.docked.includes(0) ? 10 : 8);
+  const slip = () => (rail.docked.includes(3) ? 3.75 : 3.1);
+  function advanceRail(dt) {
+    const idx = rail.pick;
+    for (let i = 0; i < 4; i++) {
+      const { root, vel } = trams[i];
+      if (rail.docked.includes(i) || (rail.hit && i === idx)) continue;
+      const a = (i * PI) / 2 + t * [0.27, -0.39, 0.48, -0.51][i];
+      const radius = 14 + sin(t * 0.79 + i) * i * 1.9;
+      root.position.set(
+        radius * sin(a),
+        10 + 0.41 * sin(t * 2 + i),
+        radius * cos(a),
+      );
+      root.rotation.y = PI / 2 + a;
+      root.rotation.z = 0.14 * sin(t * 2 + i);
+    }
+    cable.visible = warning.visible = false;
+    if (!rail.hit) return;
+    winch = max(0, winch - dt);
+    const { root, vel } = trams[idx];
+    const pos = root.position;
+    const pull = V().subVectors(p, pos);
+    const len = pull.length();
+    if (len > reach()) {
+      rail.hit = brake = false;
+      dockTime = winch = 0;
+      rail.breaks++;
+      save();
+      return tell(
+        "Cable slipped. Reel in with Space before the line turns red.",
+      );
+    }
+    const tight = winch > (rail.docked.includes(2) ? 0.45 : 1);
+    const rest = tight ? 0.35 : brake ? 0.85 : 2;
+    const drag = brake ? (rail.docked.includes(1) ? 10 : 7) : 2;
+    vel.addScaledVector(
+      pull,
+      ((tight ? 36 : brake ? 17 : 7) * max(0, len - rest) * dt) /
+        max(0.01, len),
+    );
+    // Bellwater crosswind and Briar's updraft buffet the suspended cabins.
+    if (idx % 2 && !brake) vel.x += dt * 6 * sin(t * 1.85);
+    vel.multiplyScalar(exp(-drag * dt));
+    pos.addScaledVector(vel, dt);
+    if (vel.length() > 0.4) root.rotation.y = Math.atan2(vel.x, vel.z);
+    root.rotation.z = 0.24 * sin(3 * t) * min(1, vel.length() / 5);
+    const line = len > reach() * 0.72 ? warning : cable;
+    line.visible = true;
+    line.position.copy(pos).lerp(p, 0.5);
+    line.lookAt(p);
+    line.scale.z = len;
+    const dock = docks[idx];
+    const stable = pos.distanceTo(dock.position) < slip() && vel.length() < 2;
+    dockTime = stable ? dockTime + dt : 0;
+    dock.scale.setScalar(slip() / 3.1 + 0.06 * sin(t * 4));
+    if (dockTime < 1) return;
+    pos.copy(dock.position);
+    root.rotation.z = 0;
+    rail.docked.push(idx);
+    rail.hit = brake = false;
+    dockTime = winch = 0;
+    line.visible = false;
+    if (rail.docked.length === 4) {
+      state.stage = 3;
+      $("#keys").textContent = pilotKeys;
+      shot(
+        "The last vote",
+        "All four bell keepers arrived. The conductors pledge six coins to the Night Post. One bell for trade, or four independent workdays?",
+        axis,
+        6,
+        5,
+      );
+    } else {
+      rail.pick = cities.findIndex((_, i) => !rail.docked.includes(i));
+      tell(cities[idx] + " arrived. " + repairs[idx] + " fitted.");
+      face();
+    }
+    save();
+    note(28);
+  }
+  function railHud(q) {
+    const tram = trams[rail.pick].root;
+    const close = dist(q) < 4.6;
+    const inside = tram.position.distanceTo(q) < slip();
+    route.hidden = !!rail.hit || rail.docked.length >= 3;
+    route.textContent = "Next tram";
+    swap.hidden = !rail.hit;
+    swap.textContent = brake ? "Release brake" : "Brake";
+    burst.hidden = brake;
+    burst.textContent = ready > 0 ? "Dash in " + Math.ceil(ready) : "Dash";
+    alternative.hidden = replay.hidden = true;
+    track.hidden = !rail.hit;
+    goal(
+      !rail.hit
+        ? "Catch the " +
+            cities[rail.pick] +
+            " tram. " +
+            repairs[rail.pick] +
+            " on arrival."
+        : inside
+          ? brake
+            ? "Release movement for one second."
+            : "Release movement and press Q to brake."
+          : "Tow the tram to the ring. Space reels in the cable.",
+    );
+    meter(
+      "Trams " +
+        rail.docked.length +
+        " of 4    " +
+        (!rail.hit
+          ? cities[rail.pick]
+          : "Cable " +
+            dist(tram.position).toFixed(1) +
+            " of " +
+            reach() +
+            " m    " +
+            (brake ? "Brake on" : "Brake off")),
+    );
+    info(
+      dockTime > 0
+        ? "Landing " + Math.floor(dockTime * 100) + "%"
+        : headingTo(q) + "    F to aim",
+    );
+    action(
+      !rail.hit
+        ? close
+          ? "Hook tram"
+          : "Face tram"
+        : winch > 0
+          ? "Reeling"
+          : "Reel in",
+      hook,
+    );
+  }
+
   function animate() {
     for (const { a, dir } of gears) a.rotation.y = t * dir * 0.24;
     for (let j = 0; j < 4; j++) {
@@ -610,7 +989,7 @@ function clockworkRepublic() {
     shock.position.z = -14 * cos(t * 0.53);
     shock.scale.setScalar(0.9 + max(0, pulse - 0.18) * 22);
     handPivot.rotation.y = angle;
-    hand.visible = !finished();
+    hand.visible = !finished() && !towing();
     seal.set(12 * cos(t * 0.45), 4.5, 12 * sin(t * 0.45));
     robber.visible = stage() === 2;
     robber.position.set(17 * sin(t * 0.34), 6.7, -14 * cos(t * 0.53));
@@ -619,18 +998,32 @@ function clockworkRepublic() {
     spark.rotation.y = 0.013 * t;
   }
   animate();
+  if (towing()) setupRail();
   face();
   update = (dt) => {
+    for (const { long, short, angle } of hands) {
+      long.rotation.z = angle - elapsed * 0.21;
+      short.rotation.z = angle * 4 - elapsed * 0.0175;
+    }
     t += dt;
     animate();
     boost = max(0, boost - dt);
     ready = max(0, ready - dt);
     guard = max(0, guard - dt);
     const move = inputs();
-    const factor = boost > 0 ? 26 : tiny ? 14 : 10;
+    const factor =
+      boost > 0
+        ? 26
+        : towing() && rail.hit
+          ? brake
+            ? 3.5
+            : 8
+          : tiny
+            ? 14
+            : 10;
     speed.lerp(move.multiplyScalar(factor), 1 - exp(-dt * 8));
     p.addScaledVector(speed, dt);
-    p.y = mix(p.y, tiny ? 4.5 : 6.7, 1 - exp(-dt * 10));
+    p.y = mix(p.y, towing() ? 10 : tiny ? 4.5 : 6.7, 1 - exp(-dt * 10));
     if (Math.hypot(p.x, p.z) > 28.5) {
       const f = 28.5 / Math.hypot(p.x, p.z);
       p.x *= f;
@@ -643,6 +1036,7 @@ function clockworkRepublic() {
       shock.visible && abs(dist(shock.position) - shock.scale.x) < 0.75;
     if (
       !finished() &&
+      !towing() &&
       !tiny &&
       guard <= 0 &&
       ((along > 3 && abs(side) < 1.19) || blast)
@@ -677,6 +1071,7 @@ function clockworkRepublic() {
       flaps[i].rotation.z =
         (i ? 1 : -1) * (0.28 + 0.73 * sin(t * (tiny ? 19 : 13)));
     cargo.visible = state.load != null;
+    if (towing()) advanceRail(dt);
     const q = locate();
     beacon.position.copy(q);
     beacon.position.y += 1.4 + 0.25 * sin(3 * t);
@@ -689,6 +1084,9 @@ function clockworkRepublic() {
       p.z + cos(yaw) * 7,
     );
     cam.lookAt(p.x - sin(yaw) * 4, p.y, p.z - cos(yaw) * 4);
+    oldRoute.hidden = !finished() || rail.docked.length === 4;
+    if (towing()) return railHud(q);
+    route.textContent = "Next town";
     route.hidden = stage() > 1 || state.load != null || done().length >= 3;
     swap.hidden = burst.hidden = finished();
     alternative.hidden = replay.hidden = !finished();
@@ -757,6 +1155,15 @@ function clockworkRepublic() {
     );
   };
   update(0);
+  if (towing()) return railIntro();
+  if (finished())
+    return shot(
+      "The last vote",
+      "One bell lets the towns trade safely. Four bells let each town set its own workday. Who should own the hours?",
+      axis,
+      6,
+      5,
+    );
   shot(
     "The Clockwork Republic",
     "Grandfather built four towns inside his watch. He gave each one a spring. At midnight somebody came to collect them.",

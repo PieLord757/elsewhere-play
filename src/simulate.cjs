@@ -61,6 +61,7 @@ let source = [
   "wildheart",
   "clockwork",
   "lanternsea",
+  "circuit",
   "controls",
 ]
   .map((x) => read(x + ".js"))
@@ -108,6 +109,8 @@ const result = require("esbuild").buildSync({
       read("simulation-helpers.js") +
       (endurance !== -1
         ? enduranceSuite()
+        : process.argv.includes("--circuit") ? read("circuit.test.js")
+        : process.argv.includes("--time") ? read("playtime.test.js")
         : process.argv.includes("--orchard") ? read("orchard.test.js")
         : process.argv.includes("--slingshot") ? read("slingshot.test.js")
         : process.argv.includes("--wildheart") ? read("wildheart.test.js")

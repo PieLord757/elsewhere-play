@@ -1,5 +1,41 @@
 # Elsewhere
 
+## Five Trials
+
+Play each new act directly or reach it in the campaign. The trials have separate saves. Advance to the next game from the result screen. Your best medal and checkpoint times stay in this browser. A higher medal takes priority over a faster time.
+
+### Afterlife
+
+[Play The Last Sounding](https://sathwik.com/elsewhere-play/afterlife/?chapter=circuit). Three letters change the calls of a lost calf. Play its songs back. Follow its mother through four moving rings before the storm closes in.
+
+Press F to aim. Use C to select a bell. Repeat the notes with 1, 2 and 3. Hold Shift to dash.
+
+### Soulshift
+
+[Play Night Watch](https://sathwik.com/elsewhere-play/soulshift/?chapter=circuit). Inhabit an owl under the northern lights. Choose which owlet to rescue first. A song can call your flock or repel a raven. Time it carefully.
+
+Press C to call an owl. Click it to shift. Press F to aim. Fly with W. Sing with Space.
+
+### Worlds Within
+
+[Play Midnight Tram](https://sathwik.com/elsewhere-play/worlds-within/?chapter=circuit). Bring four runaway carriages into port. The order sets your towing upgrades. Reeling in shortens the line. A sudden dash can snap it.
+
+Press C to select a carriage. Aim with F. Use Space to hook or reel. Press Q to brake.
+
+### Falling Up
+
+[Play The Glass Tide](https://sathwik.com/elsewhere-play/falling-up/?chapter=circuit). Fly through twelve orbital greenhouses. Save the crew inside the blue rim. Slow down in the amber center to bring their seed vault home.
+
+Launch with Space. Steer with WASD. Toggle the brake with Space. Press Q before crossing a red ring.
+
+### Eons
+
+[Play The Return Current](https://sathwik.com/elsewhere-play/eons/?chapter=circuit). Escort Mother through six flooded crossings. Match the shield to each of fifteen waves. Leave her side to retrieve three verses of her song.
+
+Aim with F. Walk with W. Change the shield with Space. Press C to freeze the current once per crossing.
+
+From `src`, run `node simulate.cjs --circuit` to play through each trial with scripted controls. Run `node simulate.cjs --time` for the active time checks. Run `node build.cjs` and `CHAPTERS=circuit node render.test.cjs` for Chrome. Use `node offline.cjs ../../offline/Worlds` to make a standalone copy. Open `Play.html` in that folder.
+
 ## Five new chapters
 
 Each chapter has two endings. Your choice changes the main campaign on the same browser and device.
@@ -29,14 +65,6 @@ Press F to aim. Hold Shift to dash. Press Q to change size. Press Space to inter
 Hold W to intercept. Press F for free flight. Use Q to shield the ship. Press Space to rescue.
 
 ### Eons
-
-[Play The Glass Orchard](https://sathwik.com/elsewhere-play/eons/?chapter=frontier). Defend four trees across time. Your earlier movements and pulses replay alongside you. Choose between a wider pulse and a faster recovery.
-
-Press F to face the tree. Walk to it with W. Press Space to begin. Pulse with Space. Recall echoes with C.
-
-Run the chapter simulations from `src` with `for chapter in orchard wildheart slingshot clockwork lanternsea; do node simulate.cjs --$chapter || exit 1; done`. Run `node build.cjs` and then `CHAPTERS=frontier node render.test.cjs` for the Chrome checks.
-
-## Eons
 
 [Play The Glass Orchard](https://sathwik.com/elsewhere-play/eons/?chapter=frontier). Defend four trees across time. Your earlier movements and pulses replay alongside you. Choose between a wider pulse and a faster recovery.
 

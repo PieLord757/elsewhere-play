@@ -60,6 +60,53 @@
         tick();
       }
     }
+    const ride = () => state().crossing;
+    verifyO(ride()?.gate === 0, "return crossing");
+    extraKey("KeyC");
+    tick(2.3);
+    verifyO($("#meter").textContent.includes("Strength 2"), "freeze");
+    const banks = [
+      [-2, -4],
+      [-12, -9],
+      [-4, 5],
+      [13, -2],
+      [4, 13],
+      [-11, 11],
+      [-3, 20],
+    ];
+    let reloaded = false;
+    for (let j = 0; j < 1800 && !ride().home; j++) {
+      const i = ride().gate;
+      if (i === 2 && !reloaded) {
+        startOrchard(false);
+        reloaded = true;
+        verifyO(ride().gate === 2, "gate save");
+      }
+      const [x, z] = banks[i + 1];
+      const hint = $("#meter").textContent;
+      const shouldFail = !alternate && i === 3 && !ride().breaks;
+      if (
+        hint.includes("Wave") &&
+        (hint.includes("Shield Blue") === hint.includes("Wave Blue")) ===
+          shouldFail
+      )
+        act();
+      extraKey("KeyF");
+      const meters = Math.hypot(x - p.x, z - p.z);
+      keys.KeyW =
+        meters > 2.1 &&
+        (j % 3 === 0 ||
+          $("#mission").textContent.includes("Return to Mother") ||
+          hint.includes("Clear"));
+      tick(0.06);
+      keys.KeyW = false;
+    }
+    verifyO(ride().home && ride().gate === 6, "river");
+    verifyO(
+      alternate ? ride().breaks === 0 : ride().breaks === 1,
+      "shield break",
+    );
+    tick();
     if (alternate)
       tools()
         .find((b) => b.textContent === "Plant the pear")
@@ -71,7 +118,24 @@
       "Legacy",
     );
   }
+  delete book.kingdom.orchard.crossing;
+  save();
+  startOrchard(false);
+  verifyO(
+    btn.textContent === "Share the harvest" &&
+      book.kingdom.orchard.legacy === 2,
+    "legacy version 46",
+  );
+  tools()
+    .find((b) => b.textContent === "Find Mother")
+    .onclick();
+  tick();
+  verifyO(
+    book.kingdom.orchard.crossing?.gate === 0 &&
+      book.kingdom.orchard.legacy === 2,
+    "start rescue on completed save",
+  );
   console.log(
-    "Four watches with echoes, both upgrades, loss, reload and both legacies passed",
+    "Six crossings, 15 waves, shield break, version 46 saves. Four watches with echoes, both upgrades, loss, reload and both legacies passed",
   );
 }

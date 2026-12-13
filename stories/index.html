@@ -380,6 +380,7 @@
         ></a>
         <div id="stories" role="group" aria-label="Standalone stories">
           <a id="frontier"></a>
+          <a id="trial"></a>
           <a id="alternate"></a>
           <a id="flood" hidden>Floodline</a>
           <a id="bell" hidden>The Ninth Bell</a>
@@ -499,6 +500,8 @@
           "The Clockwork Republic", "The Sea of Names",
         ][current];
         find("#frontier").href = first.href.replace("chapter=feature", "chapter=frontier");
+        find("#trial").textContent = "Trial    " + ["The Return Current","The Glass Tide","Night Watch","Midnight Tram","The Last Sounding"][current];
+        find("#trial").href = first.href.replace("chapter=feature","chapter=circuit");
         for (const route of ["flood", "bell"]) {
           const link = find("#" + route);
           link.hidden = current !== 0;
@@ -516,10 +519,9 @@
             localStorage.getItem("elsewhere.lesson.1." + current),
           );
           saved = !!localStorage.getItem("elsewhere.saga.1." + current);
-          seconds =
-            Number(
-              localStorage.getItem("elsewhere.active.1." + current + ".3"),
-            ) || 0;
+          // Include story extensions while keeping trial time separate.
+          seconds = [3,5,6,7,8,9].reduce((total,section)=>
+            total+(Number(localStorage.getItem("elsewhere.active.1."+current+"."+section))||0),0);
           const seen = JSON.parse(
             localStorage.getItem("elsewhere.special.1." + current + ".endings"),
           );
@@ -585,6 +587,7 @@
           e.key === "Enter" &&
           document.activeElement !== find("#saga") &&
           document.activeElement !== find("#play") &&
+          document.activeElement !== find("#trial") &&
           document.activeElement !== find("#frontier") &&
           document.activeElement !== find("#alternate") &&
           document.activeElement !== find("#flood") &&

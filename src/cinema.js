@@ -164,10 +164,21 @@ function atmosphere() {
       }
       if (m.userData.terrain) {
         prog.uniforms.landGrass = { value: surfacePair("grass")[0] };
+        prog.uniforms.turfNormal = {value:surfacePair("grass")[2]};
+        prog.uniforms.rockNormal = {value:surfacePair("rock")[2]};
         prog.uniforms.landRock = { value: surfacePair("rock")[0] };
         prog.fragmentShader =
-          "uniform sampler2D landGrass, landRock;\n" +
-          prog.fragmentShader.replace(
+          "uniform sampler2D landGrass, landRock, turfNormal, rockNormal;\n" +
+          prog.fragmentShader.replace("#include <normal_fragment_maps>", `
+ #ifdef USE_NORMALMAP_TANGENTSPACE
+ vec3 groundN = mix(texture2D(normalMap,vNormalMapUv).xyz,texture2D(turfNormal,stonePos.xz*.48).xyz,green);
+ groundN = mix(groundN,texture2D(rockNormal,cragUV).xyz,bluff)*2.-1.;
+ groundN.xy *= normalScale * mix(1.,.42,smoothstep(8.,58.,length(vViewPosition)));
+ normal = normalize(tbn * groundN);
+ #else
+ #include <normal_fragment_maps>
+ #endif
+ `).replace(
             "#include <map_fragment>",
             `
  vec3 face=normalize(cross(dFdx(stonePos),dFdy(stonePos)));
@@ -176,7 +187,8 @@ function atmosphere() {
  float green=smoothstep(.29,.76,patchiness+clamp(diffuse.g-diffuse.r,-.24,.23));
  vec3 soil=texture2D(map,vMapUv).rgb;
  vec3 turf=texture2D(landGrass,stonePos.xz*.48).rgb*vec3(.85,1.04,.72);
- vec3 crag=texture2D(landRock,(stonePos.xz+stonePos.y*vec2(.61,.47))*.22).rgb;
+ vec2 cragUV=(stonePos.xz+stonePos.y*vec2(.61,.47))*.22;
+ vec3 crag=texture2D(landRock,cragUV).rgb;
  diffuseColor.rgb*=mix(mix(soil,turf,green),crag*vec3(.86,.88,1.),bluff);
 `,
           );
@@ -296,6 +308,7 @@ function filmPass() {
     axis: { value: new T.Vector2() },
     flare: { value: new T.Vector3() },
     realm: { value: 0 },
+    viewScale: { value: new T.Vector2() },
   };
   function pass(fragmentShader) {
     return new T.ShaderMaterial({
@@ -305,7 +318,7 @@ function filmPass() {
       vertexShader:
         "varying vec2 coord;void main(){coord=uv;gl_Position=vec4(position.xy,0.,1.);}",
       fragmentShader:
-        `varying vec2 coord;uniform sampler2D src,depthMap,lightMap,beams;uniform float beamGain;uniform vec2 texel,axis;uniform vec3 flare;uniform float realm;
+        `varying vec2 coord;uniform sampler2D src,depthMap,lightMap,beams;uniform float beamGain;uniform vec2 texel,axis,viewScale;uniform vec3 flare;uniform float realm;
  ` + fragmentShader,
     });
   }
@@ -319,17 +332,27 @@ function filmPass() {
  gl_FragColor=vec4(c*.185,1.);}`);
   let composite = pass(`
  float dist(vec2 p){return .055/(1.00006471-texture2D(depthMap,p).r);}
+ vec3 reconstruct(vec2 p,float z){return vec3((p*2.-1.)*viewScale,-1.)*z;}
  void main(){
- vec2 uv=coord;float z=dist(uv);vec3 rgb=texture2D(src,uv).rgb;
+ vec2 uv=coord;float z=dist(uv);
+ vec3 center=reconstruct(uv,z);
+ vec3 normalV=cross(dFdx(center),dFdy(center));
+ normalV*=inversesqrt(max(dot(normalV,normalV),1e-18));
+ float radius=clamp(.32/(z*viewScale.y*texel.y),3.,44.);
+vec3 rgb=texture2D(src,uv).rgb;
  float ao=0.;vec3 haze=vec3(0.);vec3 scatter=vec3(0.);
  for(int i=0;i<9;i++){
- float j=float(i);vec2 v=vec2(cos(2.4*j),sin(2.4*j));float d=dist(uv+v*texel*(3.+j));
- float delta=z-d;ao+=smoothstep(.012,.15,delta)*(1.-smoothstep(.2,2.,abs(delta)));
+ float j=float(i);vec2 v=vec2(cos(2.4*j),sin(2.4*j));vec2 probe=uv+v*texel*(1.5+radius*(j+.5)/9.);
+ vec3 delta=reconstruct(probe,dist(probe))-center;
+ float gap=length(delta);
+ // Only geometry above the tangent plane shades the receiver.
+ float cosine=dot(normalV,delta)/max(gap,.001);
+ ao+=max(cosine-.08,0.)*(1.-smoothstep(.1,1.3,gap));
  haze+=texture2D(lightMap,uv+v*texel*(j*3.2)).rgb;
  vec2 samp=mix(uv,flare.xy,j*.058);
  scatter+=texture2D(lightMap,samp).rgb;
  }
- rgb*=1.-.048*ao;
+ rgb*=1.-min(.55,.148*ao)*(1.-smoothstep(35.,80.,z));
  rgb+=.018*haze+.24*texture2D(lightMap,uv).rgb;
  vec3 mistLight=mix(vec3(1.,.71,.38),vec3(.42,.64,1.),step(2.5,realm));
  if(beamGain>0.){
@@ -370,7 +393,8 @@ function filmPass() {
       blur.setSize(bloom.width, bloom.height);
       u.texel.value.set(1 / w, 1 / h);
     }
-    const f = V(0.48, 0.34, -1).add(cam.position).project(cam);
+    u.viewScale.value.set(1/cam.projectionMatrix.elements[0],1/cam.projectionMatrix.elements[5]);
+    const f = sun.position.clone().sub(sun.target.position).normalize().add(cam.position).project(cam);
     u.flare.value.set(f.x * 0.5 + 0.5, f.y * 0.5 + 0.5, f.z < 1 ? 1 : 0);
     renderer.setRenderTarget(target);
     renderer.render(film?.establish ? scene : film?.stage?.set || scene, cam);

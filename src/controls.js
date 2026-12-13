@@ -17,6 +17,9 @@ function requestFrontier(open) {
 function start(i) {
   if (!sagaActive() || lessonRequested || bossRequested || bellRequested || floodRequested)
     frontierRequested = false;
+  if (!frontierRequested) circuit = false;
+  $("#courseResult").hidden=true;
+  $("#splitTime").textContent="";
   resetClash();
   if (i !== 0 || !sagaActive() || lessonRequested || bossRequested) bellRequested = false;
   if (i !== 0 || !sagaActive() || lessonRequested || bossRequested || bellRequested) floodRequested = false;
@@ -56,7 +59,7 @@ function start(i) {
     ? "Original story"
     : features[i][0];
   storyStart(i);
-  applyOrigin(i);
+  if (!circuit) applyOrigin(i);
   if (duel && i === 2) book.huntIndex ??= 0;
   document.body.classList.toggle("board", !!expedition && i !== 2);
   document.body.classList.toggle("helm", !!expedition && i === 1);
@@ -136,6 +139,7 @@ function start(i) {
       (expedition ? "\nC   Call herd" : "\nT   Lost towns\nB   Strike a shade");
   if (!isSoftware && !expedition && !skyChapter && mode === 0)
     $("#keys").textContent += "\nB   Compare bounced light in the Sun dynasty";
+  if(circuit)installCourse();
   atmosphere();
   stageVista();
   update(0);
@@ -150,7 +154,7 @@ function start(i) {
       save();
     }
   } else missionIntro();
-  const query = frontierRequested ? "?chapter=frontier" : floodRequested ? "?chapter=flood" : bellRequested ? "?chapter=bell" : learning
+  const query = circuit ? "?chapter=circuit" : frontierRequested ? "?chapter=frontier" : floodRequested ? "?chapter=flood" : bellRequested ? "?chapter=bell" : learning
     ? "?chapter=learn"
     : duel
       ? "?chapter=boss"
@@ -209,6 +213,10 @@ function restartCurrent() {
 $("#reset").onclick = restartCurrent;
 onkeydown = (e) => {
   if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (!$("#courseResult").hidden) {
+    if(e.code==="Escape")$("#backStory").click();
+    return;
+  }
   if (film) {
     if (e.repeat) return;
     if (e.code === "Space") {
@@ -404,6 +412,7 @@ function frame(now) {
     document.hasFocus() &&
       !document.hidden &&
       !film &&
+      $("#courseResult").hidden &&
       $("#book").hidden &&
       $("#options").hidden &&
       !document.body.classList.contains("switching"),
@@ -458,7 +467,8 @@ lessonRequested =
   new URLSearchParams(location.search).get("chapter") === "learn";
 bellRequested = new URLSearchParams(location.search).get("chapter") === "bell";
 floodRequested = new URLSearchParams(location.search).get("chapter") === "flood";
-frontierRequested = new URLSearchParams(location.search).get("chapter") === "frontier";
+circuit = new URLSearchParams(location.search).get("chapter") === "circuit";
+frontierRequested = circuit || new URLSearchParams(location.search).get("chapter") === "frontier";
 sagaRequested =
   frontierRequested ||
   floodRequested ||

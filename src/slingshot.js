@@ -285,7 +285,8 @@ function gravityChoir(fleet, planets) {
     steering = V(),
     lead = V(),
     tmp = V();
-  const voting = () => run.crew.length === 6 && !run.course;
+  const diving = () => run.dive && run.dive.gate < 12;
+  const voting = () => run.crew.length === 6 && !run.course && !diving();
   const complete = () => !!run.result;
   const open = (i) =>
     i < 6 &&
@@ -332,9 +333,11 @@ function gravityChoir(fleet, planets) {
   const shieldBtn = tool("Shield", () => {
     if (cool > 0 || voting() || complete()) return;
     shield = run.crew[0] === 1 ? 3.2 : 2.6;
-    cool = 6;
+    cool = diving() ? 5 : 6;
     note(9);
   });
+  const flightKeys =
+    "W    Thrust    S    Brake    A and D    Strafe    F    Toggle intercept    Q    Shield    C    Other signal    Space    Rescue";
   const trackBtn = tool("Free flight", () => {
     auto = !auto;
     pendingX = pendingY = 0;
@@ -350,7 +353,8 @@ function gravityChoir(fleet, planets) {
     requestFrontier(true);
   });
   extraKey = (key) => {
-    if (key === "KeyQ") shieldBtn.onclick();
+    if (key === "KeyQ" && (!diving() || launched)) shieldBtn.onclick();
+    if (diving()) return;
     if (key === "KeyF") trackBtn.onclick();
     if (key === "KeyC") swap.onclick();
   };
@@ -412,6 +416,12 @@ function gravityChoir(fleet, planets) {
     }
     const i = target;
     run.crew.push(i);
+    if (run.crew.length === 6) {
+      run.dive = { gate: 0, pods: 0, breaks: 0, points: 0 };
+      saveProgress();
+      introduceDive();
+      return;
+    }
     saveProgress();
     next();
     shot(crew[i][0], crew[i][4], nodes[i].g.getWorldPosition(V()), 4.7, 5);
@@ -507,7 +517,518 @@ function gravityChoir(fleet, planets) {
   }
   const forecast = V(),
     future = V();
+  // The glass tide. Each pass follows a carrier on a straight tangent
+  // above Jade. Transverse velocity stays continuous through each rescue.
+  const locks = [
+    [-6, 1],
+    [5, 5],
+    [8, -5],
+    [-4, -3],
+    [5, -4],
+    [-7, 4],
+    [-4, -5],
+    [6, 2],
+    [-6, 5],
+    [5, -3],
+    [-5, -4],
+    [4, 3],
+  ];
+  const pass = () => Math.floor(run.dive.gate / 4);
+  const aperture = (j) => 5.3 - Math.floor(j / 4) * 0.55;
+  const hot = (j) => [5, 7, 8, 10].includes(j);
+  const sector = ["Glass tide", "Sunward", "Storm garden"];
+  const words = [
+    "We find twelve greenhouses drifting under the mirror. Steer through blue rings with WASD. Brake inside the gold circle to save seeds too.",
+    "The sun has reached the next carrier. Raise your shield with Q just before each red ring. Brake in the last eleven metres for seeds.",
+    "The last ship carries Jade’s only living orchard. The storm will push you sideways. Watch the drifting lights and lean into the wind.",
+  ];
+  let tunnel,
+    shuttle,
+    doors,
+    streaks,
+    arc,
+    engines,
+    sight,
+    braking = false,
+    heat = 0,
+    speed = 0,
+    launched = false,
+    seconds = 0;
+  const plane = V(),
+    slide = V(),
+    home = V(),
+    length = 44;
+  const vanes = [];
+  function makeDive() {
+    tunnel = group(system, 0, 60, 0);
+    shuttle = group(tunnel);
+    shuttle.add(body.clone());
+    // Radiators swing out as the pilot brakes. Their glow follows actual heat.
+    for (const side of [-1, 1]) {
+      const hinge = group(shuttle, side * 0.59, 0.18, 0.38);
+      const panels = [],
+        fins = [];
+      for (let j = 0; j < 8; j++) {
+        panels.push([
+          side * 0.52,
+          0.03,
+          j * 0.103 - 0.4,
+          1.04,
+          0.035,
+          0.089,
+          0x657481,
+        ]);
+        fins.push([
+          side * 0.53,
+          0.055,
+          j * 0.103 - 0.4,
+          0.94,
+          0.018,
+          0.018,
+          0xffc784,
+        ]);
+      }
+      panels.push([side * 1.03, 0.045, -0.03, 0.065, 0.077, 0.93, 0xc89461]);
+      finishSurface(batch(hinge, cube, panels, false), "metal");
+      const light = new T.MeshBasicMaterial();
+      batch(hinge, cube, fins, false, light);
+      vanes.push({ hinge, light, side });
+    }
+    for (const s of [-1, 1]) {
+      mesh(
+        shuttle,
+        rod,
+        0x9c613b,
+        s * 1.31,
+        0.06,
+        0.1,
+        0.21,
+        1.48,
+        0.21,
+      ).rotation.x = PI / 2;
+      ring(shuttle, s * 1.31, 0.06, 0.85, 0.21, ice);
+    }
+    sight = ring(tunnel, 0, 0, 0, 0.72);
+    sight.material = new T.MeshBasicMaterial({ color: 0xffffff });
+    engines = jets.map((j) => {
+      const f = j.clone();
+      shuttle.add(f);
+      return f;
+    });
+    arc = bubble.clone();
+    shuttle.add(arc);
+    // Suspension ribs and a double line of windows give the pilot a
+    // stationary reference even as the greenhouses swing on their tethers.
+    const beams = [],
+      bulbs = [],
+      panes = [];
+    for (let i = 0; i < 86; i++) {
+      const z = 128 - 3 * i;
+      for (const s of [-1, 1]) {
+        beams.push([s * 24, -6, z, 4, 5, 2.94, 0x393c54]);
+        bulbs.push([s * 21.92, -4, z, 0.2, 0.4, 2.8, i % 6 ? ice : lantern]);
+        if (i % 6 === 0) {
+          beams.push([s * 23, 1, z, 1.4, 18, 1.5, 0x967f69, 0, 0, -s * 0.23]);
+          bulbs.push([s * 24, 10, z, 1, 0.29, 1, lantern]);
+          for (let a = 0; a < 12; a++) {
+            const theta = s * (a + 0.5) * 0.13;
+            beams.push([
+              24 * sin(theta),
+              -8 + 24 * cos(theta),
+              z,
+              3.1,
+              1,
+              1.6,
+              0x957264,
+              0,
+              0,
+              -theta,
+            ]);
+            bulbs.push([
+              23.4 * sin(theta),
+              -8 + 23.4 * cos(theta),
+              z,
+              2.8,
+              0.08,
+              0.2,
+              a % 3 ? ice : 0xff9867,
+              0,
+              0,
+              -theta,
+            ]);
+          }
+        }
+        for (let k = 0; k < 7; k++)
+          panes.push([
+            s * (2 + 3.1 * k),
+            -14 + 0.04 * k,
+            z,
+            3,
+            0.18,
+            2.96,
+            rng() < 0.34 ? 0x224966 : 0x346887,
+          ]);
+      }
+    }
+    // Each glass bed contains a row of orchard trees. The two-sided
+    // laminate catches grazing light while the interior stays readable.
+    const roots = [],
+      crowns = [],
+      glazing = [];
+    for (const s of [-1, 1]) {
+      for (let i = 0; i < 64; i++) {
+        const z = 124 - i * 4;
+        glazing.push([s * 18.35, -10, z, 5.4, 7.4, 3.97, 0xccfaff]);
+        for (const j of [17, 19.5]) {
+          const h = 3 + rng() * 2.9;
+          roots.push([
+            s * j,
+            -14 + h * 0.42,
+            z,
+            0.17,
+            h * 0.84,
+            0.17,
+            0x372715,
+          ]);
+          for (let k = 0; k < 6; k++) {
+            const a = k * 2.4;
+            crowns.push([
+              s * j + sin(a) * 1.1,
+              -14 + h - rng() * 1.3,
+              z + cos(a),
+              1.2,
+              0.84 + rng() * 0.8,
+              1,
+              [0x92b33e, 0x33625a, 0x3a894e, 0xd98023, 0x699945][
+                Math.floor(rng() * 5)
+              ],
+            ]);
+          }
+        }
+        roots.push(
+          [s * 15.65, -10, z, 0.21, 7.5, 0.25, 0xa59173],
+          [s * 18.35, -6.21, z, 5.4, 0.17, 0.21, 0x637a89],
+        );
+        bulbs.push([s * 15.57, -6.2, z, 0.16, 0.15, 3.96, 0xffd783]);
+      }
+    }
+    batch(tunnel, cube, roots, false);
+    if (!isSoftware && typeof window !== "undefined") {
+      batch(
+        tunnel,
+        woodlandCross(2.2, 2.4),
+        crowns,
+        false,
+        woodlandMat("maple"),
+      );
+    } else batch(tunnel, ball, crowns, false);
+    batch(
+      tunnel,
+      cube,
+      glazing,
+      false,
+      new T.ShaderMaterial({
+        transparent: true,
+        depthWrite: false,
+        vertexShader: `varying float light;
+        varying vec2 tex;
+        void main(){
+          vec4 v=modelViewMatrix*instanceMatrix*vec4(position,1.);
+          light=pow(1.-abs(dot(normalize(v.xyz),normalize(normalMatrix*normal))),3.);
+          tex=uv;gl_Position=projectionMatrix*v;
+        }`,
+        fragmentShader: `varying float light;varying vec2 tex;
+        void main(){
+          vec2 edge=abs(fract(tex*vec2(4.,2.))-.5);
+          float line=smoothstep(.481,.498,max(edge.x,edge.y));
+          gl_FragColor=vec4(.41,.86,1.,.09+.51*light+.35*line);
+        }`,
+      }),
+    );
+    finishSurface(batch(tunnel, cube, beams, false), "metal");
+    batch(
+      tunnel,
+      cube,
+      panes,
+      false,
+      new T.MeshStandardMaterial({ metalness: 0.55, roughness: 0.23 }),
+    );
+    batch(tunnel, cube, bulbs, false, new T.MeshBasicMaterial());
+    const dust = [];
+    for (let n = 0; n < (isSoftware ? 200 : 1100); n++)
+      dust.push([
+        rng() * 80 - 40,
+        rng() * 40 - 20,
+        120 - rng() * 280,
+        0.021,
+        0.019,
+        0.1 + rng() * 0.41,
+        n % 4 ? 0xacfdff : 0xffd8a7,
+      ]);
+    streaks = batch(tunnel, cube, dust, false, new T.MeshBasicMaterial());
+    doors = Array.from({ length: 4 }, (_, i) => {
+      const door = group(tunnel, 0, 0, 88 - (i + 1) * length);
+      const rim = ring(door, 0, 0, 0, 1);
+      rim.material = new T.MeshBasicMaterial({ color: ice });
+      const vault = ring(door, 0, 0, 0, 2.1, lantern);
+      const fixtures = group(door),
+        beds = [],
+        lights = [];
+      for (let k = 0; k < 36; k++) {
+        const b = (k * tau) / 36;
+        beds.push([
+          6.35 * sin(b),
+          6.35 * cos(b),
+          0,
+          1.04,
+          1.4,
+          2.1,
+          k % 3 ? 0x34544a : 0xc6ac79,
+          0,
+          0,
+          -b,
+        ]);
+        lights.push([
+          6.35 * sin(b),
+          6.35 * cos(b),
+          1.1,
+          0.84,
+          k % 3 ? 0.15 : 0.68,
+          0.12,
+          k % 3 ? 0x9fffc1 : 0xffa456,
+          0,
+          0,
+          -b,
+        ]);
+      }
+      batch(fixtures, cube, beds, false);
+      batch(fixtures, cube, lights, false, new T.MeshBasicMaterial());
+      const membrane = mesh(
+        door,
+        new T.CircleGeometry(1, 48),
+        new T.MeshBasicMaterial({
+          transparent: true,
+          depthWrite: false,
+          color: 0xff3510,
+          opacity: 0.31,
+        }),
+      );
+      return { door, rim, fixtures, vault, membrane };
+    });
+  }
+  function resetApproach() {
+    const k = run.dive.gate % 4;
+    if (!k) home.set(0, 0, 88);
+    else home.set(...locks[run.dive.gate - 1], 88 - length * k);
+    plane.copy(home);
+    slide.set(0, 0, 0);
+    launched = braking = false;
+    speed = heat = cool = shield = seconds = 0;
+  }
+  function introduceDive() {
+    if (!tunnel) makeDive();
+    resetApproach();
+    tunnel.rotation.y = pass() * 2.1;
+    diveFrame(0);
+    shot(sector[pass()], words[pass()], shuttle.getWorldPosition(V()), 7, 6);
+  }
+  function toggleBrake() {
+    if (!diving()) return;
+    if (!launched) {
+      launched = true;
+      return;
+    }
+    if (!braking && heat > 2.4) return tell("Wait for the brake to cool.");
+    braking = !braking;
+  }
+  const wind = () => (pass() === 2 ? 4.6 * sin(seconds * 1.6) : 0);
+  function moveDoors() {
+    for (const [i, d] of doors.entries()) {
+      const j = pass() * 4 + i;
+      d.door.visible = j >= run.dive.gate;
+      const [x, y] = locks[j],
+        a = seconds * 0.85 + i;
+      d.door.position.x = x + pass() * 1.35 * sin(a);
+      d.door.position.y = y + pass() * 0.92 * cos(a);
+      d.rim.scale.setScalar(aperture(j));
+      d.rim.material.color.set(hot(j) && !shield ? 0xff3917 : ice);
+      d.membrane.visible = hot(j) && !shield;
+      d.membrane.scale.setScalar(aperture(j));
+      d.fixtures.rotation.z = seconds * 0.2 * (i % 2 ? 1 : -1);
+      d.vault.visible = j === run.dive.gate;
+    }
+  }
+  function diveStep(h) {
+    if (!launched) return;
+    seconds += h;
+    cool = max(0, cool - h);
+    shield = max(0, shield - h);
+    heat = clamp(heat + (braking ? 1 : -1.15) * h, 0, 3);
+    if (heat >= 3) {
+      braking = false;
+      tell("Brake overheated. Coast to cool down.");
+    }
+    speed = mix(speed, braking ? 5 : 14, 1 - exp(-4 * h));
+    const dx =
+      Number(!!(keys.KeyD || keys.ArrowRight)) -
+      Number(!!(keys.KeyA || keys.ArrowLeft)) +
+      joy[0];
+    const dy =
+      Number(!!(keys.KeyW || keys.ArrowUp)) -
+      Number(!!(keys.KeyS || keys.ArrowDown)) -
+      joy[1];
+    slide.lerp(tmp.set(11 * dx + wind(), 10 * dy, -speed), 1 - exp(-5 * h));
+    plane.addScaledVector(slide, h);
+    plane.x = clamp(plane.x, -13, 13);
+    plane.y = clamp(plane.y, -10, 10);
+    moveDoors();
+    const d = run.dive,
+      j = d.gate;
+    const portal = doors[j % 4].door.position;
+    if (plane.z > portal.z) return;
+    const miss = plane.distanceTo(portal);
+    if (miss > aperture(j) || (hot(j) && !shield)) {
+      d.breaks++;
+      resetApproach();
+      tell(
+        miss > aperture(j)
+          ? "Outside the rim. Press Space to retry."
+          : "Plasma burn. Shield with Q just before crossing.",
+      );
+      save();
+      return;
+    }
+    const seeds = miss <= 2.1 && speed < 8;
+    if (seeds) d.pods++;
+    d.gate++;
+    note(seeds ? 33 : 20);
+    if (d.gate % 4 === 0) {
+      if (d.gate === 12) {
+        // Only improvements over a previous harvest pay out on replay.
+        const pay = 30 + d.pods * 8;
+        d.points = max(0, pay - (fleet.bestHarvest || 0));
+        fleet.bestHarvest = max(pay, fleet.bestHarvest || 0);
+        fleet.credits += d.points;
+        respawn();
+        shot(
+          "The last orchard",
+          "Twelve crews are safe. You brought back " +
+            d.pods +
+            " seed vaults and earned " +
+            d.points +
+            " fleet credits. Now decide where the mirror belongs.",
+          center,
+          7,
+          9,
+        );
+      } else introduceDive();
+    } else
+      tell(
+        seeds
+          ? "Crew and seed vault aboard."
+          : "Crew aboard. Brake in the gold circle to save seeds.",
+      );
+    save();
+  }
+  function diveFrame(dt) {
+    const n = max(1, Math.ceil(dt * 90));
+    for (let k = 0; k < n && diving() && launched; k++) diveStep(dt / n);
+    if (!diving()) return frame(0);
+    moveDoors();
+    const j = run.dive.gate,
+      q = doors[j % 4].door.position;
+    const x = q.x - plane.x,
+      y = q.y - plane.y,
+      z = plane.z - q.z;
+    craft.visible = path.visible = wave.visible = false;
+    sight.position.set(plane.x, plane.y, q.z + 0.16);
+    sight.material.color.set(
+      x * x + y * y < 4.41 && speed < 8 ? 0xffba24 : 0xffffff,
+    );
+    for (const n of nodes)
+      n.g.visible = n.track.visible = n.marker.enabled = false;
+    shuttle.position.copy(plane);
+    shuttle.rotation.set(slide.y * 0.018, -slide.x * 0.014, -slide.x * 0.046);
+    for (const { hinge, light, side } of vanes) {
+      hinge.rotation.z = mix(
+        hinge.rotation.z,
+        side * (braking ? 1.06 : 0.08),
+        1 - exp(-dt * 10),
+      );
+      light.color.setRGB(
+        0.14 + heat * 0.98,
+        0.4 + heat * 0.075,
+        0.85 - 0.27 * heat,
+      );
+    }
+    arc.visible = !!shield;
+    for (const jet of engines) jet.scale.y = 0.5 + 0.1 * speed;
+    streaks.position.x = wind() * 1.6;
+    streaks.position.z = (seconds * 4) % 24;
+    shuttle.getWorldPosition(p);
+    cam.position.copy(tunnel.localToWorld(tmp.copy(plane).add(V(0, 2.9, 10))));
+    cam.up.set(0, 1, 0);
+    cam.lookAt(tunnel.localToWorld(vector.copy(plane).add(V(0, 1, -12))));
+    scene.userData.airborne = true;
+    exit.hidden = false;
+    trackBtn.hidden =
+      recall.hidden =
+      swap.hidden =
+      caravan.hidden =
+      replay.hidden =
+        true;
+    shieldBtn.hidden = !launched || !pass();
+    shieldBtn.textContent = shield
+      ? "Shield active"
+      : cool
+        ? "Shield in " + Math.ceil(cool) + " s"
+        : "Shield";
+    $("#chapter").textContent = sector[pass()];
+    $("#keys").textContent =
+      "W and S    Rise or descend    A and D    Strafe    Space    Toggle brake    Q    Shield";
+    action(
+      !launched ? "Launch" : braking ? "Release brake" : "Brake",
+      toggleBrake,
+    );
+    goal(
+      !launched
+        ? "Press Space to launch. Steer through the ring with WASD."
+        : hot(j) && !shield
+          ? z < 11
+            ? "Raise the shield now with Q."
+            : "Red gate ahead. Save Q until the last 11 metres."
+          : "Aim for gold. Brake below 8 m/s to lift the seed vault.",
+    );
+    meter(
+      "Crews " +
+        j +
+        " of 12    Seeds " +
+        run.dive.pods +
+        "    Speed " +
+        Math.round(speed) +
+        " m/s    Heat " +
+        Math.round((heat / 3) * 100) +
+        "%",
+    );
+    info(
+      (x < 0 ? "Left " : "Right ") +
+        Math.abs(x).toFixed(1) +
+        (y < 0 ? "    Down " : "    Up ") +
+        Math.abs(y).toFixed(1) +
+        "    Gate " +
+        Math.ceil(z) +
+        " m",
+    );
+  }
+
   function frame(dt) {
+    if (diving()) return diveFrame(dt);
+    if (tunnel?.visible) {
+      tunnel.visible = false;
+      craft.visible = path.visible = true;
+      $("#keys").textContent = flightKeys;
+      $("#chapter").textContent = "The Gravity Choir";
+    }
     if (!complete() && !voting()) {
       const count = max(1, Math.ceil(dt * 90));
       for (let k = 0; k < count; k++) step(dt / count);
@@ -650,8 +1171,7 @@ function gravityChoir(fleet, planets) {
     );
   }
   $("#chapter").textContent = "The Gravity Choir";
-  $("#keys").textContent =
-    "W    Thrust    S    Brake    A and D    Strafe    F    Toggle intercept    Q    Shield    C    Other signal    Space    Rescue";
+  $("#keys").textContent = flightKeys;
   journal = () =>
     "<h3>The Gravity Choir</h3><p>Six voices remain on the silent side of Jade. Each pair travels on a different orbit. Choose who comes aboard first. Pia tunes your engines. Jun extends your shield. The second pair has a rotating seal. Catch the gold latch under the blue arrow. The last two labs leak plasma. Raise your shield before bringing the crew aboard.</p><p>Hold W with guidance to match an orbit. Press Space within 7 metres at less than 5 metres per second relative speed. In free flight, drag to turn. The dotted line predicts your next five seconds without thrust. Use Q just before a solar surge. Reset orbit keeps everyone aboard.</p><p>" +
     run.crew.map((i) => crew[i][0]).join(", ") +
@@ -659,7 +1179,22 @@ function gravityChoir(fleet, planets) {
     run.blocks +
     "    Ships lost    " +
     run.losses +
-    "</p>";
+    "</p>" +
+    (run.dive
+      ? "<h3>The glass tide</h3><p>Each moving aperture is a greenhouse. Fly through its blue rim to lift the crew. Approach within the small amber circle below 8 metres per second and the seed vault comes too. Brake with Space. The brake overheats after three seconds. Release it between gates to cool down. Use Q to shield red gates. Miss a gate and restart that approach.</p><p>Greenhouses " +
+        run.dive.gate +
+        " of 12. Seed vaults " +
+        run.dive.pods +
+        ". Retries " +
+        run.dive.breaks +
+        ". Fleet credits earned " +
+        run.dive.points +
+        ".</p>"
+      : "");
+  if (diving()) {
+    introduceDive();
+    return frame;
+  }
   frame(0);
   shot(
     "The Gravity Choir",

@@ -84,6 +84,46 @@
     choose.onclick();
     tick();
     verify(state().gift === end, "ending");
+    const button = (name) => tools().find((t) => t.textContent === name);
+    button("Night Watch").onclick();
+    tick();
+    shift("owl");
+    tick(10);
+    verify(book.redAshNight.falls === 1, "raven retry");
+    if (end === "Village") extraKey("KeyC");
+    for (let i = 0; i < 4; i++) {
+      for (
+        let n = 0;
+        n < 420 && state().phase === 6 && book.redAshNight.route.length === i;
+        n++
+      ) {
+        extraKey("KeyF");
+        keys.KeyW =
+          Number($("#meter").textContent.match(/(\d+) m away/)?.[1]) > 7;
+        if (btn.textContent === "Sing now" || btn.textContent === "Repel now")
+          act();
+        tick(0.07);
+        keys.KeyW = false;
+      }
+      verify(
+        i === 3
+          ? book.redAshNight.done
+          : book.redAshNight.route.length === i + 1,
+        "flight stalled",
+      );
+      if (i === 3) break;
+      if (i === 0) {
+        verify(
+          book.redAshNight.route[0] === (end === "Village" ? 1 : 0),
+          "route selection",
+        );
+        startFire(false);
+        shift("owl");
+      }
+      button(i === 1 ? "Extra heart" : "Faster song").onclick();
+      tick();
+    }
+    verify(state().phase === 5 && state().gift === end, "warmer nest");
     requestFrontier(false);
     tick();
     verify(
@@ -92,6 +132,6 @@
     );
   }
   console.log(
-    "Ember Migration passed three shifts, fire recovery, gates, guardian and both gifts",
+    "Ember Migration passed three shifts, fire recovery, gates, guardian, both gifts and Night Watch with aerial defense, upgrade reload and both routes",
   );
 }

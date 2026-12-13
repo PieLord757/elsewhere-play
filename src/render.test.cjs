@@ -171,6 +171,10 @@ function probe() {
           !document.querySelector("#bypass").hidden
         )
           return report("Skip failed");
+      } else if (chapter==="circuit") {
+        document.querySelector("#journal").click();
+        if (!document.querySelector("#branches").hidden || !document.querySelector("#entries").textContent.includes("Five Trials"))
+          return report("Trial journal or save isolation failed");
       } else if (chapter) {
         document.querySelector("#journal").click();
         if (
@@ -203,7 +207,7 @@ function target() {
     routes[index] +
     "/?variant=" +
     (index + 1) +
-    (features === "frontier" ? "&chapter=frontier" : features === "flood"
+    (features === "circuit" ? "&chapter=circuit" : features === "frontier" ? "&chapter=frontier" : features === "flood"
       ? "&chapter=flood"
       : features === "bell"
         ? "&chapter=bell"
@@ -264,6 +268,7 @@ const server = http.createServer((req, res) => {
       "/amphora.glb",
       "/cliff.glb",
       "/sedge.glb",
+      ...fs.readdirSync("..").filter(name => /^scan_\w+\.webp$/.test(name)).map(name => "/" + name),
       "/earth.webp",
       "/masonry.webp",
       "/Cinzel.ttf",

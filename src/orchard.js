@@ -29,6 +29,10 @@ function glassOrchard(state, ground, lake, ages) {
     shield = 4,
     record,
     perktime = false;
+  // Completed version 46 saves keep their harvest until the player opts in.
+  const escorting = () =>
+    roundIndex === 4 && !s.crossing?.home && (s.legacy == null || !!s.crossing);
+  let rescue;
   const origin = () => sites[min(roundIndex, 3)];
   const distance = (a, x, z) => Math.hypot(a.x - x, a.z - z);
   const pulseRadius = () =>
@@ -306,20 +310,29 @@ function glassOrchard(state, ground, lake, ages) {
     intro();
   }
   function finish(k) {
-    if (roundIndex !== 4) return;
+    if (roundIndex !== 4 || escorting()) return;
     s.legacy = k;
     save();
     requestFrontier(false);
     shot(
       "The last pear",
-      k === 0
-        ? "You divide the fruit among the hungry. A child returns the seeds. Every province gains grain."
-        : "You plant the last pear. Its roots find a buried spring beneath each province. Every province gains water.",
+      (s.crossing?.songs?.length === 3
+        ? "Your mother sings the whole planting song. "
+        : "") +
+        (k === 0
+          ? "You divide the fruit among the hungry. A child returns the seeds. Every province gains grain."
+          : "You plant the last pear. Its roots find a buried spring beneath each province. Every province gains water."),
       V(0, 4, 4),
       6,
       6,
     );
   }
+  const revisit = tool("Find Mother", () => {
+    if (roundIndex !== 4 || s.crossing || film) return;
+    s.crossing = { gate: 0, songs: [], breaks: 0 };
+    save();
+    intro();
+  });
   const alternate = tool("", () =>
     roundIndex === 4 ? finish(2) : choose("Tempo"),
   );
@@ -332,12 +345,29 @@ function glassOrchard(state, ground, lake, ages) {
   });
   tool("Return to charter", () => requestFrontier(false));
   extraKey = (k) => {
+    if (escorting()) return rescue?.key(k);
     if (k === "KeyF") face();
     if (k === "KeyC") recall.onclick();
     if (k === "KeyQ" && !live) nextRiverEra();
   };
   function intro() {
-    const [x, z] = origin();
+    if (escorting()) {
+      s.crossing ??= { gate: 0, songs: [], breaks: 0 };
+      save();
+      rescue = orchardPassage(s.crossing, guide, floor, () => {
+        intro();
+      });
+      return;
+    }
+    const [x, z] = s.crossing?.home ? [-3, 20] : origin();
+    if (s.crossing?.home) {
+      $("#keys").textContent = "Space   Share harvest    J   Journal";
+      guide.position.set(x, floor(x, z), z);
+      p.set(x + 2, floor(x + 2, z + 4) + 2.25, z + 4);
+      yaw = Math.atan2(2, 4);
+      pitch = -0.1;
+      pendingX = pendingY = 0;
+    }
     shot(
       roundIndex === 4 ? "The last pear" : ages[roundIndex],
       roundIndex === 4
@@ -349,11 +379,14 @@ function glassOrchard(state, ground, lake, ages) {
     );
   }
   intro();
-  film.rail = [V(16, 18, 28), V(-11, 12, 14), V(0, 4, 8)];
+  if (!escorting() && !s.crossing?.home)
+    film.rail = [V(16, 18, 28), V(-11, 12, 14), V(0, 4, 8)];
   $("#chapter").textContent = "The Glass Orchard";
-  $("#keys").textContent =
-    "WASD   Move    Shift   Run    Space   Pulse    F   Face tree    G   Jump    C   Recall echoes";
+  if (!s.crossing?.home)
+    $("#keys").textContent =
+      "WASD   Move    Shift   Run    Space   Pulse    F   Face tree    G   Jump    C   Recall echoes";
   journal = () =>
+    (rescue?.journal() || "") +
     "<h3>The Glass Orchard</h3><p>Defend the tree in each era. Run close to red moths and pulse before they strike. The tree survives three hits. Your successful path and pulses play back in the next watch. Leave your echoes a good route.</p><p>Recall echoes once per watch to clear the older trees and heal one hit. Each reach upgrade adds 0.85 m. Tempo cuts recovery by 0.17 seconds. Retry restarts this watch and leaves your earlier recordings intact.</p><p>Watches completed    " +
     roundIndex +
     "    Lost    " +
@@ -458,7 +491,7 @@ function glassOrchard(state, ground, lake, ages) {
       ward.visible = i === roundIndex;
       obstacle.visible = i <= roundIndex;
     });
-    guide.position.y = floor(x + 2, z);
+    guide.position.y = floor(guide.position.x, guide.position.z);
     guide.rotation.y = Math.atan2(
       guide.position.x - p.x,
       guide.position.z - p.z,
@@ -469,11 +502,20 @@ function glassOrchard(state, ground, lake, ages) {
     dust.rotation.y = sin(time * 0.1) * 0.18;
     slider.hidden = live || perktime || done;
     scene.userData.recommendedEra = done ? null : roundIndex;
+    revisit.hidden = !done || !!s.crossing;
+    if (escorting()) {
+      alternate.hidden = aimTree.hidden = restart.hidden = recall.hidden = true;
+      rescue.tick(dt);
+      return;
+    }
     alternate.hidden = !perktime && !done;
     alternate.textContent = done ? "Plant the pear" : "Faster pulse";
     aimTree.hidden = perktime || done;
     restart.hidden = !live;
-    if (live) watchTick(dt);
+    if (live) {
+      watchTick(dt);
+      if (!live) return;
+    }
     recall.hidden = !live || !roundIndex || !!record?.recalled;
     if (film) return;
     action(
@@ -529,5 +571,337 @@ function glassOrchard(state, ground, lake, ages) {
             ages[min(roundIndex, 3)] +
             (failed ? "    Try again" : ""),
     );
+  };
+}
+
+// The flooded river runs backwards. The current meets the guide at a known
+// distance along each passage. Test the sweep, not a narrow frame of overlap.
+function orchardPassage(s, guide, floor, end) {
+  const banks = [
+    [-2, -4],
+    [-12, -9],
+    [-4, 5],
+    [13, -2],
+    [4, 13],
+    [-11, 11],
+    [-3, 20],
+  ];
+  const tides = [[1], [0, 1], [1, 0], [0, 0, 1], [1, 0, 1], [0, 1, 0, 1]];
+  const lines = [
+    "She has followed your footsteps for four lifetimes. Walk beside her. Press Space to match her shield to each approaching wave.",
+    "She points at a glint on the bank. There’s a verse of our planting song in there. Can you still hear it?",
+    "I remember a cradle on a raft. I pulled it through this bend with a string tied to my wrist.",
+    "I had to cut the string. You drifted out of sight. That was the day I learned to turn back time.",
+    "Once I got you home I kept coming back here. I wanted to save the other children too.",
+    "One last bend. If you hear me singing on the far shore, you’ll know we made it.",
+  ];
+  const colors = [0xffab38, 0x68edff],
+    names = ["Gold", "Blue"];
+  const root = group(),
+    arch = group(root),
+    ward = group(root),
+    relic = group(root);
+  const bead = new T.OctahedronGeometry(1);
+  const jewels = [];
+  for (let i = 0; i < 144; i++) {
+    const a = (tau * i) / 144,
+      r = i % 4 ? 2.75 : 3.03;
+    jewels.push([
+      cos(a) * r,
+      sin(a) * r,
+      0,
+      0.08,
+      i % 4 ? 0.16 : 0.49,
+      0.12,
+      i % 4 ? 0xffce79 : 0xfffce1,
+      0,
+      0,
+      a - PI / 2,
+    ]);
+  }
+  batch(arch, bead, jewels, false, new T.MeshBasicMaterial());
+  ring(arch, 0, 0, 0, 2.55, 0xffebbe);
+  const voice = mesh(relic, bead, 0xfff0b4, 0, 0, 0, 0.31, 0.88, 0.31, true);
+  ring(relic, 0, 0, 0, 0.86, 0xffd470);
+  const fields = colors.map((col, i) => {
+    const side = group(ward);
+    ring(side, 0, 0, 0, 1.54, col);
+    ring(side, 0, 0, 0, 1.42, col).rotation.x = PI / 2;
+    mesh(
+      side,
+      new T.SphereGeometry(1.48, 24, 12),
+      new T.MeshBasicMaterial({
+        color: col,
+        transparent: true,
+        opacity: 0.12,
+        depthWrite: false,
+      }),
+    );
+    mesh(side, bead, col, 0, 1.64, 0, i ? 0.18 : 0.33, 0.29, 0.18, true);
+    return side;
+  });
+  const crest = group(root);
+  const curtain = new T.ShaderMaterial({
+    uniforms: { clock: { value: 0 }, tint: { value: C(colors[0]) } },
+    vertexShader: `uniform float clock; varying vec2 st;
+      void main(){
+        st=uv;vec3 q=position;
+        q.y+=uv.y*(.45*sin(q.x*2.+clock*4.)+.18*sin(q.x*5.-clock*3.));
+        q.z+=.42*sin(uv.y*4.+clock*1.2)+.15*cos(q.x*2.);
+        gl_Position=projectionMatrix*modelViewMatrix*vec4(q,1.);
+      }`,
+    fragmentShader: `uniform vec3 tint; uniform float clock; varying vec2 st;
+      void main(){
+        float ridge=pow(st.y,6.);
+        float light=pow(abs(sin(st.x*99.+3.*sin(6.*st.y+clock)+clock)),12.);
+        gl_FragColor=vec4(mix(tint,vec3(1.),ridge),(.22+ridge+.34*light)*smoothstep(0.,.24,min(st.x,1.-st.x)));
+        #include <colorspace_fragment>
+      }`,
+    side: T.DoubleSide,
+    transparent: true,
+    depthWrite: false,
+  });
+  mesh(crest, new T.PlaneGeometry(16, 3.1, 96, 12), curtain, 0, 1.05, 0);
+  const particles = [];
+  const rand = seeded(951);
+  for (let n = 0; n < 190; n++)
+    particles.push([
+      rand(14) - 7,
+      2.5 + rand(1.03),
+      rand(0.75),
+      0.025,
+      0.1,
+      0.025,
+      0xfff8d4,
+    ]);
+  const spray = batch(crest, bead, particles, false, new T.MeshBasicMaterial());
+  const stop = tool("Still the tide", freeze),
+    focus = tool("Face crossing", face);
+  let start,
+    dest,
+    span,
+    ax,
+    az,
+    progress,
+    index,
+    charge,
+    shield,
+    slow,
+    paused,
+    guard,
+    inside,
+    tide,
+    opening;
+  const near = (v) => Math.hypot(p.x - v.x, p.z - v.z);
+  const pos = (v, d, off = 0) => {
+    const x = start.x + ax * d - az * off,
+      z = start.z + az * d + ax * off;
+    v.set(x, floor(x, z), z);
+  };
+  function face() {
+    const target = near(guide.position) > 6 ? guide.position : dest;
+    yaw = Math.atan2(p.x - target.x, p.z - target.z);
+    pitch = -0.074;
+    pendingX = pendingY = 0;
+  }
+  function freeze() {
+    if (film || s.home || !charge || index >= tides[s.gate].length) return;
+    charge = false;
+    slow = 3;
+    note(22);
+  }
+  function next() {
+    const [x, z] = banks[s.gate],
+      [u, w] = banks[s.gate + 1];
+    start = V(x, 0, z);
+    dest = V(u, 0, w);
+    span = start.distanceTo(dest);
+    ax = (u - x) / span;
+    az = (w - z) / span;
+    progress = index = slow = shield = 0;
+    guard = 2;
+    charge = true;
+    opening = 1.1;
+    tide = span;
+    pos(guide.position, 0);
+    pos(p, -4.9, 0.7);
+    p.y += 2.25;
+    face();
+    arch.rotation.y = crest.rotation.y = Math.atan2(ax, az);
+    guide.rotation.y = Math.atan2(-ax, -az);
+    pos(arch.position, span);
+    arch.position.y += 1.75;
+    relic.visible = s.gate % 2 === 1 && !s.songs.includes(s.gate);
+    pos(relic.position, span * 0.55, 3.55);
+    crest.visible = false;
+  }
+  function story() {
+    shot(
+      "The return current",
+      lines[s.gate],
+      guide.position.clone().add(V(0, 1, 0)),
+      7,
+      6,
+    );
+    film.rail = [
+      V(start.x + 9, 15, start.z - 5),
+      V(dest.x - 5, 10, dest.z + 8),
+      V(start.x - 4, 8, start.z + 3),
+    ];
+  }
+  next();
+  story();
+  function swap() {
+    if (s.home || film) return;
+    shield = 1 - shield;
+    note(shield ? 19 : 10);
+  }
+  function tick(dt) {
+    const waves = tides[s.gate];
+    const prompt =
+      "WASD   Move    Space   Change shield    C   Still tide    F   Face crossing";
+    if ($("#keys").textContent !== prompt) $("#keys").textContent = prompt;
+    slider.value = 999;
+    const gap = near(guide.position);
+    paused = gap > 6;
+    inside = near(dest) < 3.5;
+    const pace = paused || film || opening > 0 || slow > 0 ? 0 : dt;
+    if (!film) {
+      opening = max(0, opening - dt);
+      slow = max(0, slow - dt);
+    }
+    progress = min(span, progress + pace * 2.3);
+    pos(guide.position, progress);
+    guide.rotation.y = Math.atan2(-ax, -az);
+    guide.tick(time, !paused && progress < span && pace > 0);
+    guide.wave(time, paused);
+    ward.position.copy(guide.position);
+    ward.position.y += 1.22;
+    ward.rotation.y = arch.rotation.y + sin(time) * 0.25;
+    fields[0].visible = !shield;
+    fields[1].visible = !!shield;
+    pos(arch.position, span);
+    arch.position.y += 1.75;
+    if (relic.visible) {
+      pos(relic.position, span * 0.55, 3.55);
+      relic.position.y += 1.74 + 0.14 * sin(time * 2);
+      relic.rotation.y = time * 1.4;
+      voice.rotation.z = 0.28 * sin(time);
+      if (!film && near(relic.position) < 1.8) {
+        s.songs.push(s.gate);
+        relic.visible = false;
+        save();
+        note(31);
+        tell(
+          [
+            "We buried a seed in a teacup.",
+            "We gave it a spoonful of rain.",
+            "We grew a ladder back home.",
+          ][s.gate >> 1],
+        );
+      }
+    }
+    crest.visible = index < waves.length;
+    if (crest.visible) {
+      // Each new front starts beyond the arch and crosses at the next mark.
+      // The speed follows the remaining distance so the warning is predictable.
+      const mark = (span * (index + 1)) / (waves.length + 1);
+      const previous = (span * index) / (waves.length + 1);
+      const f = clamp((progress - previous) / (mark - previous));
+      tide = mix(span, mark, f);
+      pos(crest.position, tide);
+      curtain.uniforms.clock.value = time;
+      curtain.uniforms.tint.value.copy(C(colors[waves[index]]));
+      spray.position.y = 0.26 * sin(time * 5);
+      if (progress >= mark) {
+        if (shield !== waves[index]) {
+          guard--;
+          note(1);
+          if (!guard) {
+            s.breaks++;
+            save();
+            next();
+            tell(
+              "The river pulled her back. Match the shield to each wave. C gives you three seconds.",
+            );
+            return;
+          }
+          tell("The shield cracked. Match the next wave to survive.");
+        } else note(27);
+        index++;
+      }
+    }
+    if (progress >= span && inside && !film) {
+      s.gate++;
+      if (s.gate === 6) {
+        s.home = true;
+        save();
+        root.visible = false;
+        stop.hidden = focus.hidden = true;
+        guide.position.copy(arch.position);
+        guide.position.y -= 1.75;
+        end();
+      } else {
+        save();
+        next();
+        story();
+      }
+      return;
+    }
+    stop.hidden = !charge || index >= waves.length;
+    if (film) return;
+    const warning = index < waves.length;
+    action("Switch to " + names[1 - shield], swap);
+    goal(
+      paused
+        ? "Return to Mother. Press F to face her."
+        : warning
+          ? (shield === waves[index]
+              ? "Hold the " + names[shield] + " shield."
+              : "Press Space for a " + names[waves[index]] + " shield.") +
+            " Stay within 6 m of Mother."
+          : "Walk through the golden arch with Mother.",
+    );
+    info(
+      headingTo(paused ? guide.position : dest) +
+        "    Crossing " +
+        (s.gate + 1) +
+        " of 6    Verses " +
+        s.songs.length +
+        " of 3",
+    );
+    meter(
+      "Shield " +
+        names[shield] +
+        "    Strength " +
+        guard +
+        "    " +
+        (warning
+          ? "Wave " +
+            names[waves[index]] +
+            "    " +
+            (
+              ((span * (index + 1)) / (waves.length + 1) - progress) / 2.3 +
+              slow +
+              opening
+            ).toFixed(1) +
+            " s"
+          : "Clear"),
+    );
+  }
+  return {
+    tick,
+    key(k) {
+      if (k === "KeyF") face();
+      if (k === "KeyC") freeze();
+    },
+    journal: () =>
+      "<h3>The return current</h3><p>Walk with Mother to each arch. Her shield must match the incoming wave when it touches her. Press Space to change it. Press C once per crossing to freeze the current and Mother for three seconds. Walk near the floating crystals for the verses of her song.</p><p>Crossings " +
+      s.gate +
+      " of 6    Verses " +
+      s.songs.length +
+      " of 3    Resets " +
+      s.breaks +
+      "</p>",
   };
 }

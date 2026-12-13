@@ -210,7 +210,258 @@ function seaOfNames(pos, brother, face) {
     arrived = 0;
   const index = () => state.answers.length;
   const open = () => state.answers.reduce((n, a) => n + Number(a), 0);
-  const speaking = () => state.stage === "answer" || state.stage === "brother";
+  // Old saves retain their ending. Players at the gate can still take the flight.
+  const calls = ["Moor", "Tide", "Star"],
+    pitches = [9, 16, 21];
+  const bays = [V(32, 69, 95), V(-172, 61, -86), V(159, 75, -104)];
+  const winds = [
+    V(102, 54, 50),
+    V(-81, 69, 12),
+    V(-119, 60, -151),
+    V(13, 52, -194),
+  ];
+  const voyage = (state.voyage ??= { chords: [], misses: 0, pace: 0 });
+  const inSong = () => state.stage === "sound" || state.stage === "echo";
+  const racing = () => state.stage === "race";
+  const lost = () => state.stage === "weather";
+  const newAct = () => inSong() || racing() || lost();
+  const nextCall = () => voyage.next ?? 0;
+  const phrase = () => {
+    const k = nextCall();
+    const notes = [
+      [0, 2, 1],
+      [1, 0, 1, 2],
+      [2, 1, 0, 2, 0],
+    ][k];
+    return state.answers[k] ? notes : notes.slice().reverse();
+  };
+  const whaler = soundingWhale();
+  const beacons = bays.map((v, i) => {
+    const node = group(scene, v.x, v.y, v.z);
+    for (let j = 0; j < 3; j++)
+      ring(node, 0, 0, 0, 7 + j * 0.48, letters[i][2]).rotation.y =
+        (j * PI) / 3;
+    gem(node, 0, 0, 0, letters[i][2]).scale.setScalar(3);
+    return node;
+  });
+  const sails = winds.map((v, i) => {
+    const node = group(scene, v.x, v.y, v.z);
+    ring(node, 0, 0, 0, 14, 0x96ffe4);
+    ring(node, 0, 0, 0, 14.4, 0xffbf73);
+    const sparks = [];
+    for (let j = 0; j < 76; j++) {
+      const a = (j / 76) * tau;
+      sparks.push([
+        14 * sin(a),
+        14 * cos(a),
+        0,
+        0.16,
+        0.16,
+        j % 4 === 0 ? 4 : 0.6,
+        0xffefaa,
+      ]);
+    }
+    batch(node, ball, sparks, false, new T.MeshBasicMaterial());
+    return node;
+  });
+  let singTime = 0,
+    heard = -1,
+    sung = 0,
+    errors = 0;
+  let seconds = 0;
+  const limit = () => 32 + open() * 2 + min(30, voyage.misses * 6);
+  function wind(i) {
+    const v = winds[i];
+    return V(v.x + 8 * sin(t * 0.67 + i), v.y + 6 * cos(t * 0.8 + i), v.z);
+  }
+  function beginSong() {
+    state.stage = "sound";
+    state.voyage.next = 0;
+    aim();
+    face(point);
+    saveHere();
+  }
+  function cycle() {
+    if (state.stage !== "sound" || film) return;
+    do voyage.next = (nextCall() + 1) % 3;
+    while (voyage.chords.includes(nextCall()));
+    aim();
+    face(point);
+    saveHere();
+  }
+  function demo() {
+    singTime = 0;
+    heard = -1;
+    sung = 0;
+  }
+  function launchRace() {
+    if (film) return;
+    state.stage = "race";
+    seconds = limit();
+    aim();
+    face(point);
+    saveHere();
+  }
+  function echo(i) {
+    if (state.stage !== "echo" || film || heard < phrase().length) return;
+    const song = phrase();
+    if (i !== song[sung]) {
+      note(0, 1);
+      errors++;
+      demo();
+      tell("She calls again. Listen for the order of her notes.");
+      return;
+    }
+    note(pitches[i], 1.2);
+    sung++;
+    if (sung < song.length) return;
+    const k = nextCall();
+    voyage.chords.push(k);
+    demo();
+    errors = 0;
+    if (voyage.chords.length < 3) {
+      state.stage = "sound";
+      cycle();
+    } else {
+      voyage.start = p.toArray();
+      launchRace();
+    }
+    shot(
+      "The " + calls[k] + " bell",
+      [
+        "The whales carried the lighthouse bells when the sea swallowed the tower.",
+        "That answering voice isn't thunder. It's her calf.",
+        "Her calf is lost in the storm. Fly through the four moving rings to lead her home. Hold Shift to dash.",
+      ][voyage.chords.length - 1],
+      bays[k].clone().add(V(0, 12, -33)),
+      7,
+      52,
+    );
+  }
+  function retry() {
+    if (!lost() || film) return;
+    p.fromArray(voyage.start);
+    voyage.pace = 0;
+    launchRace();
+  }
+  const tones = calls.map((name, i) =>
+    tool(i + 1 + "  " + name, () => echo(i)),
+  );
+  const replay = tool("Hear again", demo),
+    nextBell = tool("Next bell", cycle);
+  const oldSave = tool("The last sounding", beginSong);
+  function displayAct() {
+    oldSave.hidden = state.stage !== "home" || voyage.finished;
+    replay.hidden = state.stage !== "echo";
+    nextBell.hidden = state.stage !== "sound" || voyage.chords.length >= 2;
+    tones.forEach((b) => (b.hidden = state.stage !== "echo"));
+  }
+  function soundTick(dt, ride, fly, change) {
+    read.hidden =
+      keep.hidden =
+      watch.hidden =
+      post.hidden =
+      shelter.hidden =
+        true;
+
+    flash.visible = shield.visible = strand.visible = false;
+    leave.hidden = false;
+    seal.visible = state.stage === "sound";
+    seal.position.copy(point).y += 9;
+    seal.rotation.y = t;
+    const singing = state.stage === "echo";
+    if (singing) {
+      const v = bays[nextCall()];
+      point.set(v.x, v.y + 12, v.z - 33);
+      face(point);
+    }
+    const d = p.distanceTo(point);
+    if (singing) {
+      const song = phrase();
+      singTime += dt;
+      if (heard < song.length && singTime > 0.45 + (heard + 1) * 0.87) {
+        heard++;
+        if (heard < song.length) note(pitches[song[heard]], 1.2);
+      }
+      const listening = heard < song.length;
+      goal(
+        listening
+          ? "Listen to the " + calls[nextCall()] + " bell."
+          : "Repeat her call with 1, 2 and 3.",
+      );
+      info(
+        listening
+          ? heard < 0
+            ? "Listen"
+            : song[heard] + 1 + "    " + calls[song[heard]]
+          : errors >= 2
+            ? "Her song    " + song.map((n) => n + 1).join("    ")
+            : "Your turn",
+      );
+      meter(song.map((n, i) => (i < sung ? calls[n] : "◇")).join("    "));
+      action("Hear again", demo);
+    } else if (lost()) {
+      goal("The storm closed in. The whale will wait for you.");
+      info("Your next flight has " + limit() + " seconds.");
+      action("Retry flight", retry);
+      meter("");
+    } else {
+      action(ride ? "Jump off" : fly ? "Fold wings" : "Spread wings", change);
+      goal(
+        racing()
+          ? "Lead the whale through the moving rings."
+          : "Fly to the " + calls[nextCall()] + " bell to learn her song.",
+      );
+      info(headingTo(point) + "    F to steer    Shift to dash");
+      meter(
+        racing()
+          ? voyage.pace + " of 4 rings    " + Math.ceil(seconds) + " seconds"
+          : voyage.chords.length + " of 3 bells",
+      );
+      if (!film && dt > 0) {
+        if (racing()) {
+          seconds -= dt;
+          if (seconds <= 0) {
+            voyage.misses++;
+            state.stage = "weather";
+            saveHere();
+          } else if (fly && !ride && d < 14) {
+            voyage.pace++;
+            note(12 + voyage.pace * 4);
+            if (voyage.pace === 4) {
+              state.stage = state.bond ? "home" : "follow";
+              voyage.finished = true;
+              aim();
+              face(point);
+              saveHere();
+              shot(
+                "Two voices",
+                "The calf slips under her fin. Ivo answers them from the gate with the bell from our old front door.",
+                gate,
+                7,
+                32,
+              );
+            } else {
+              aim();
+              face(point);
+              saveHere();
+            }
+          }
+        } else if (d < 12 && fly && !ride) {
+          state.stage = "echo";
+          demo();
+          saveHere();
+        }
+      }
+    }
+    displayAct();
+    return point;
+  }
+  const speaking = () =>
+    state.stage === "answer" ||
+    state.stage === "brother" ||
+    state.stage === "echo" ||
+    lost();
   const row = () => letters[index()];
   const target = (i, time) => {
     const [x, y, z] = letters[i][3],
@@ -218,10 +469,13 @@ function seaOfNames(pos, brother, face) {
     return V(x + 25 * sin(a), y + (4 + i) * cos(a * 1.5), z + 19 * sin(2 * a));
   };
   function aim() {
-    if (!row()) point.copy(gate).y += 3;
+    if (inSong()) point.copy(bays[nextCall()]);
+    else if (racing()) point.copy(wind(voyage.pace));
+    else if (!row()) point.copy(gate).y += 3;
     else if (state.stage === "follow") point.copy(target(index(), t));
     else point.copy(hosts[index()].position).y += 3;
   }
+  if (racing()) seconds = voyage.remaining ?? limit();
   if (state.anchor) p.fromArray(state.anchor);
   else p.copy(launch);
   aim();
@@ -234,6 +488,7 @@ function seaOfNames(pos, brother, face) {
     face(point);
   }
   function saveHere() {
+    voyage.remaining = seconds;
     state.anchor = [p.x, p.y, p.z];
     save();
   }
@@ -252,10 +507,14 @@ function seaOfNames(pos, brother, face) {
     const r = row();
     state.answers.push(read);
     reset();
+    if (!row()) beginSong();
     saveHere();
     shot(
       r[1],
-      r[read ? 5 : 6],
+      r[read ? 5 : 6] +
+        (!row()
+          ? " Listen. A mother whale just called for her calf. Can you answer her bells?"
+          : ""),
       hosts[index() - 1].position.clone().add(V(0, 1, 0)),
       5,
       4,
@@ -288,7 +547,12 @@ function seaOfNames(pos, brother, face) {
   const shelter = tool("Shelter", defend);
   const leave = tool("Return to the Union", () => requestFrontier(false));
   const old = extraKey;
-  extraKey = (k) => (k === "KeyC" ? defend() : old?.(k));
+  extraKey = (k) => {
+    if (state.stage === "echo" && /^Digit[123]$/.test(k))
+      return echo(Number(k.at(-1)) - 1);
+    if (state.stage === "sound" && k === "KeyC") return cycle();
+    return k === "KeyC" ? defend() : old?.(k);
+  };
   $("#keys").textContent +=
     "    F   Follow the moth    C   Shelter from a wave";
   $("#chapter").textContent = "The Sea of Names";
@@ -300,6 +564,9 @@ function seaOfNames(pos, brother, face) {
           "<p>" + letters[i][1] + "    " + letters[i][a ? 5 : 6] + "</p>",
       )
       .join("") +
+    (newAct() || voyage.finished
+      ? "<h3>The last sounding</h3><p>Visit the bells in any order. Repeat their call with keys 1, 2 and 3. Press Space to listen again. Each letter read aloud adds two seconds to the flight. Each secret reverses a call. Hold Shift while flying to sprint.</p>"
+      : "") +
     (state.bond
       ? "<p>" +
         (state.bond === "Watch"
@@ -311,8 +578,51 @@ function seaOfNames(pos, brother, face) {
   sky.material.uniforms.high.value.set(0x1b164e);
   sky.material.uniforms.low.value.set(0xdb6995);
   let lastFilm = 0;
+  const calf = soundingWhale(0.48);
   function motion(dt) {
     t += dt;
+    beacons.forEach((node, i) => {
+      node.visible = state.stage === "sound" && !voyage.chords.includes(i);
+      if (!node.visible) return;
+      node.rotation.y = t * 0.36;
+    });
+    sails.forEach((node, i) => {
+      node.visible = racing() && i >= voyage.pace;
+      if (!node.visible) return;
+      node.position.copy(wind(i));
+      node.lookAt(p);
+      node.rotateZ(t * 0.41);
+    });
+    if (inSong()) {
+      const v = bays[nextCall()];
+      whaler(t, v.x + 16 * sin(t * 0.34), v.y + 12, v.z - 33, 0.12);
+    } else if (racing()) {
+      whaler(
+        t,
+        p.x + 27 * cos(yaw),
+        p.y + 18,
+        p.z - 27 * sin(yaw),
+        PI * 1.5 + yaw,
+      );
+    } else if (voyage.finished) {
+      whaler(
+        t,
+        54 * sin(t * 0.16),
+        72,
+        gate.z + 26 * cos(t * 0.16),
+        PI - t * 0.16,
+      );
+    } else whaler(t);
+    if (voyage.finished)
+      calf(
+        t + 0.7,
+        54 * sin(t * 0.16),
+        53,
+        gate.z + 26 * cos(t * 0.16) + 8,
+        PI - t * 0.16,
+      );
+    else calf(t);
+
     if (state.stage === "home") arrived = min(1, arrived + dt * 0.2);
     procession(t, smooth(0, 1, arrived));
     hosts.forEach((npc, i) => {
@@ -363,6 +673,8 @@ function seaOfNames(pos, brother, face) {
     lastFilm = 0;
     motion(dt);
     aim();
+    displayAct();
+    if (newAct()) return soundTick(dt, ride, fly, change);
     guard = max(0, guard - dt);
     cool = max(0, cool - dt);
     scare = max(0, scare - dt);
@@ -514,15 +826,116 @@ function seaOfNames(pos, brother, face) {
   motion(0);
   shot(
     "The Sea of Names",
-    state.stage === "home"
-      ? "We watched the last lamp rise."
-      : state.stage === "deliver" || state.stage === "answer"
-        ? row()[4]
-        : "Ivo wrote three letters before the ferry went down. When the postman opened his bag, the letters flew away.",
+    newAct()
+      ? "A whale is calling for her calf. Find the bells she carries."
+      : state.stage === "home"
+        ? "We watched the last lamp rise."
+        : state.stage === "deliver" || state.stage === "answer"
+          ? row()[4]
+          : "Ivo wrote three letters before the ferry went down. When the postman opened his bag, the letters flew away.",
     point.clone(),
     8,
     9,
   );
   film.rail = [V(-21, 79, 24), V(-79, 57, 6), point.clone()];
   return { tick, choosing: speaking, procession: true };
+}
+// Each row of the skin follows a cross-section from the lip to the flukes.
+// The flukes and long pectoral fins share the spine's swimming phase.
+function soundingWhale(size = 1) {
+  const root = group(),
+    clock = { value: 0 };
+  root.scale.setScalar(size);
+  const skin = new T.ShaderMaterial({
+    uniforms: { clock },
+    side: T.DoubleSide,
+    vertexShader: `
+ uniform float clock;
+ varying vec3 body,normalV;
+ void main(){
+ body=position;
+ vec3 p=position;
+ p.y+=sin(clock*1.65-p.x*.09)*(0.55+6.*smoothstep(0.,41.,p.x));
+ p.y+=sin(clock*1.65-.4)*max(0.,abs(p.z)-10.)*.34;
+ normalV=normalMatrix*normal;
+ gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
+ }`,
+    fragmentShader: `
+ varying vec3 body,normalV;
+ uniform float clock;
+ void main(){
+ vec3 n=normalize(normalV);
+ float rib=sin(3.2*body.z+.025*body.x*body.x);
+ float glow=pow(1.-abs(n.z),2.5);
+ float speck=fract(sin(dot(floor(body.xy*2.),vec2(53.18,9.321)))*318.28);
+ float pulse=pow(.5+.5*cos(body.x*.25-clock*2.),6.);
+ vec3 c=mix(vec3(.43,.72,.78)+rib*.078,vec3(.012,.048,.14),smoothstep(-4.,.2,body.y+.27*sin(body.x*.4)));
+ c+=vec3(.06,.26,.37)*max(n.y,0.);
+ c+=vec3(.8,.55,.23)*step(.985,speck)*(.28+.7*pulse);
+ c+=vec3(.28,.85,1.)*(glow*.74+pulse*.13);
+ gl_FragColor=vec4(c,1.);
+ #include <colorspace_fragment>
+ }`,
+  });
+  function patch(fn) {
+    const g = new T.PlaneGeometry(1, 1, 80, 32),
+      a = g.attributes.position,
+      u = g.attributes.uv;
+    for (let i = 0; i < a.count; i++) a.setXYZ(i, ...fn(u.getX(i), u.getY(i)));
+    g.computeVertexNormals();
+    const m = mesh(root, g, skin);
+    m.castShadow = m.receiveShadow = false;
+    m.frustumCulled = false;
+  }
+  patch((u, v) => {
+    const r = Math.pow(Math.max(0, sin(PI * u)), 0.4) * (1.42 - 1.18 * u),
+      a = tau * v;
+    return [
+      -32 + 73 * u,
+      10 * r * cos(a) - 1.1 * sin(u * tau),
+      11.7 * r * sin(a),
+    ];
+  });
+  for (const side of [-1, 1]) {
+    patch((u, v) => [
+      34 + 12 * u + sin(PI * u) * 10 * (v - 0.4),
+      0.22 * sin(v * PI) + u * u * 3,
+      side * u * 15,
+    ]);
+    patch((u, v) => [
+      -14 + u * 24 + 9 * (v - 0.5) * (1 - u * u),
+      -1 - 13 * sin(u * 1.78) + u * 2 + v,
+      side * (6 + u * 25),
+    ]);
+    const mouth = [];
+    for (let i = 0; i <= 35; i++) {
+      const u = 0.004 + i * 0.0046;
+      const radius = 11.7 * Math.pow(sin(PI * u), 0.4) * (1.42 - 1.18 * u);
+      mouth.push(V(-32 + 73 * u, -1.1 * sin(u * tau) - 1.7, side * radius));
+    }
+    const line = new T.Line(
+      new T.BufferGeometry().setFromPoints(mouth),
+      new T.LineBasicMaterial({ color: 0x26394b }),
+    );
+    root.add(line);
+    mesh(
+      root,
+      new T.SphereGeometry(0.8, 16, 10),
+      0xffdf94,
+      -20,
+      -1.6,
+      side * 10.55,
+      1,
+      1,
+      1,
+      true,
+    );
+  }
+  return (a, x, y, z, rot) => {
+    root.visible = x != null;
+    if (!root.visible) return;
+    clock.value = a;
+    root.position.set(x, y + 2 * sin(a * 0.7), z);
+    root.rotation.set(sin(a * 0.72) * 0.15, rot, 0.04 * cos(a));
+  };
 }

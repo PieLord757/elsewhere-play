@@ -187,7 +187,7 @@ function storyStart(i) {
   $("#status").textContent = "";
   $("#tools").replaceChildren();
   journal = extraKey = aim = null;
-  modelKey = learning
+  modelKey = circuit ? courseKey(i) : learning
     ? lessonKey(i)
     : sagaActive()
       ? sagaKey(i)
@@ -201,6 +201,7 @@ function storyStart(i) {
   try {
     book = JSON.parse(localStorage.getItem(modelKey)) || {};
   } catch {}
+  if (circuit && !book.featureIntro) beginCourse(i);
   if (featureActive() && encore && !Object.keys(book).length)
     book = secondAct(i);
   document.body.classList.remove("switching");
@@ -213,7 +214,7 @@ function tool(text, fn) {
   return a;
 }
 function bookTab(id) {
-  $("#branches").hidden = id !== "log" || learning || !featureActive();
+  $("#branches").hidden = id !== "log" || circuit || learning || !featureActive();
   if (!$("#branches").hidden) {
     showAlternate();
     showBookmarks();
@@ -222,7 +223,7 @@ function bookTab(id) {
   $("#manual").hidden = id !== "input";
   $("#session").hidden = id !== "time";
   $("#replay").hidden = id !== "log";
-  $("#fresh").hidden = id !== "log" || !!expedition || skyChapter;
+  $("#fresh").hidden = id !== "log" || circuit || !!expedition || skyChapter;
   for (let tab of ["log", "input", "time"])
     $("#" + tab + "Tab").setAttribute?.("aria-pressed", String(id === tab));
   $("#book").scrollTop = 0;

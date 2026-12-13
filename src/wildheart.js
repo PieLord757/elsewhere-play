@@ -18,11 +18,23 @@ function emberMigration(floor, spawn, arch, shifting) {
     trails[3][0],
     at(0, 223),
   ];
+  // A completed save from the original crossing opens directly at the fork.
+  // The night rescue has its own checkpoints and never overwrites the pact.
+  const night = (book.redAshNight ??= { route: [], songs: [], falls: 0 });
+  const flying = () => s.phase === 6;
+  const starting = at(0, 226);
+  const perches = [at(-27, 342, 25), at(25, 412, 16), at(29, 286, 34)];
+  const home = at(s.gift === "Village" ? -17 : 17, 214, 15);
+  const rest = () => perches[night.route.at(-1)] || starting;
   const checkpoint = () =>
-    s.index && s.phase < 3 ? trails[s.phase][s.index - 1] : base[s.phase];
+    flying()
+      ? rest()
+      : s.index && s.phase < 3
+        ? trails[s.phase][s.index - 1]
+        : base[s.phase];
   const dest = () => trails[s.phase]?.[s.index] || base[5];
   const distance = (q) => Math.hypot(p.x - q.x, p.z - q.z);
-  const species = () => [1, 5, 7, 7, 0, 0][s.phase];
+  const species = () => [1, 5, 7, 7, 0, 0, 6][s.phase];
   let id = 0,
     animal,
     scent = 0,
@@ -33,7 +45,7 @@ function emberMigration(floor, spawn, arch, shifting) {
     lock = 0,
     fireZ = 431,
     running = false;
-  const needs = () => s.phase < 5 && family(id) !== species();
+  const needs = () => s.phase !== 5 && family(id) !== species();
   const ready = () => !film && !shifting();
   const root = group();
   root.name = "Red Ash Pass";
@@ -174,6 +186,14 @@ function emberMigration(floor, spawn, arch, shifting) {
       batch(village, cone, roof);
     }
   }
+  let flight;
+  const openNight = tool("Night Watch", () => {
+    if (s.phase !== 5 || !ready()) return;
+    if (night.done) Object.assign(night, { route: [], songs: [], falls: 0 });
+    s.phase = 6;
+    save();
+    requestFrontier(true);
+  });
   const chooseVillage = tool("Save the village", () => finish("Village"));
   const chooseGrove = tool("Save the grove", () => finish("Grove"));
   const summon = tool("", call);
@@ -186,6 +206,7 @@ function emberMigration(floor, spawn, arch, shifting) {
   tool("Return to valley", () => requestFrontier(false));
   function call() {
     if (!ready()) return;
+    if (flight && !needs()) return flight.cycle();
     if (!needs()) {
       face();
       return;
@@ -201,14 +222,15 @@ function emberMigration(floor, spawn, arch, shifting) {
     }
   }
   function face() {
+    if (flight && (!needs() || !animal?.model)) return flight.face();
     const q = needs() && animal?.model ? animal.model.position : dest();
     yaw = trailBearing(q, floor);
-    pitch = -0.18;
+    pitch = flight ? 0.12 : -0.18;
     pendingX = pendingY = 0;
   }
   function reset() {
     p.copy(checkpoint());
-    life = 3;
+    life = night.done ? 4 : 3;
     reflected = beat = lock = howl = scent = 0;
     running = false;
     fireZ = s.phase < 2 ? 428 : checkpoint().z + 29;
@@ -216,7 +238,10 @@ function emberMigration(floor, spawn, arch, shifting) {
       f.position.copy(at(p.x + 360 + (i - 1) * 2, p.z + 4 + i)),
     );
     face();
-    if (needs() && species()) call();
+    if (needs() && species()) {
+      call();
+      if (flight) pitch = 0.1;
+    }
   }
   function lose() {
     s.losses++;
@@ -261,6 +286,7 @@ function emberMigration(floor, spawn, arch, shifting) {
       call();
       return false;
     }
+    if (flight) return flight.sing();
     const near = distance(dest());
     if (s.phase === 0) {
       scent = 12;
@@ -322,6 +348,24 @@ function emberMigration(floor, spawn, arch, shifting) {
     id = form;
     const t = elapsed;
     const active = ready() && !transfer && !needs();
+    openNight.hidden = s.phase !== 5;
+    openNight.textContent = night.done ? "Fly again" : "Night Watch";
+    if (flight) {
+      smoke(dt, fireZ, 5);
+      for (const { dam, pool } of dams) {
+        dam.visible = false;
+        pool.visible = true;
+      }
+      village.visible = s.gift === "Village";
+      grove.visible = !village.visible;
+      arch.visible = heart.visible = reflection.visible = pulse.visible = false;
+      chooseVillage.hidden = chooseGrove.hidden = replay.hidden = true;
+      summon.hidden = !needs();
+      summon.textContent = "Call Owl";
+      btn.hidden = needs();
+      flight.tick(dt, active);
+      return;
+    }
     const q = dest();
     const near = distance(q);
     const still = s.phase === 5;
@@ -462,7 +506,11 @@ function emberMigration(floor, spawn, arch, shifting) {
                 : "Reach the last sluice.";
     goal(
       still
-        ? "The " + s.gift.toLowerCase() + " survives. Return to the valley."
+        ? night.done
+          ? "The owls keep watch. Gain an extra heart in every future guardian fight."
+          : "The " +
+            s.gift.toLowerCase() +
+            " survives. Start Night Watch to rescue the owlets."
         : needs() && !species()
           ? "Press H to return to human form."
           : label,
@@ -488,16 +536,28 @@ function emberMigration(floor, spawn, arch, shifting) {
     "<h3>The Ember Migration</h3><p>Use F to face your next stop. Click an animal to shift. C calls the form you need. Use Space for scent, strength or a howl. Each howl keeps the calves moving for five seconds. Wait for them at each arch.</p><p>Crossings lost    " +
     s.losses +
     "</p>";
-  reset();
-  shot(
-    "The Ember Migration",
-    s.phase === 0
-      ? "The herd went north. Three small tracks turn back into the smoke. Borrow the fox and find them."
-      : "Smoke still hangs over Red Ash Pass. Your last crossing is marked.",
-    dest(),
-    6,
-    6,
-  );
+  if (flying()) {
+    flight = nightWatch();
+    reset();
+    shot(
+      "Night Watch",
+      "Three owlets are still aloft. Borrow an owl. Match their height, then sing to bring them home. Watch for the raven.",
+      flight.target(),
+      6,
+      8,
+    );
+  } else {
+    reset();
+    shot(
+      "The Ember Migration",
+      s.phase === 0
+        ? "The herd went north. Three small tracks turn back into the smoke. Borrow the fox and find them."
+        : "Smoke still hangs over Red Ash Pass. Your last crossing is marked.",
+      dest(),
+      6,
+      6,
+    );
+  }
   return {
     tick,
     face,
@@ -510,6 +570,291 @@ function emberMigration(floor, spawn, arch, shifting) {
       return s.phase === 3 ? distance(heart.position) : Infinity;
     },
   };
+  function nightWatch() {
+    tracks.forEach((o) => (o.visible = false));
+    herd.forEach((o, i) => o.position.copy(at(-2 + i * 2, 223)));
+    const names = ["Fern", "Pip", "Rue"];
+    const tint = [0xffc456, 0x65e3ff, 0xff8871];
+    const waiting = () =>
+      perches.map((_, i) => i).filter((i) => !night.route.includes(i));
+    const choosing = () => night.songs.length < night.route.length;
+    const feathers = () => night.songs.filter((q) => q === "feather").length;
+    const voice = () => night.songs.length - feathers();
+    const strength = () => 2 + feathers();
+    let selected = waiting()[0],
+      breath = strength(),
+      wind = 0,
+      cool = 0,
+      wave = 0,
+      repelled = 0;
+    const owls = perches.map((q, i) => {
+      const owl = creature(6);
+      root.add(owl);
+      owl.position.copy(q);
+      owl.scale.multiplyScalar(0.86);
+      mesh(owl, round, tint[i], 0, 0.18, 0, 0.35, 0.19, 0.34, true);
+      return owl;
+    });
+    const hunter = creature(10);
+    root.add(hunter);
+    hunter.scale.multiplyScalar(5);
+    for (const k of [-1, 1])
+      mesh(
+        hunter,
+        round,
+        0xff3a21,
+        k * 0.13,
+        0.38,
+        -0.75,
+        0.09,
+        0.075,
+        0.115,
+        true,
+      );
+    const target = () => owls[selected]?.position || home;
+    const face = () => {
+      const q = target(),
+        d = distance(q);
+      yaw = Math.atan2(p.x - q.x, p.z - q.z);
+      pitch = clamp(Math.atan2(q.y - p.y, max(1, d)) - 0.12, -0.95, 0.79);
+      pendingX = pendingY = 0;
+    };
+    const cycle = () => {
+      const open = waiting();
+      if (open.length)
+        selected = open[(open.indexOf(selected) + 1) % open.length];
+      face();
+    };
+    const next = tool("Next owlet", cycle);
+    const blessing = (song) => {
+      if (!ready() || !choosing()) return;
+      night.songs.push(song);
+      save();
+      wind = cool = 0;
+      breath = strength();
+      face();
+    };
+    const wing = tool("Extra heart", () => blessing("feather"));
+    const echo = tool("Faster song", () => blessing("song"));
+    const danger = () => wind >= 3.1;
+    const close = () => p.distanceTo(target()) <= 11;
+    function sing() {
+      if (choosing() || cool > 0) return false;
+      note(27);
+      wave = 0.9;
+      cool = 1.95 - 0.4 * voice();
+      if (danger()) {
+        wind = 0;
+        repelled = 0.7;
+        tell("The raven pulls away.");
+      }
+      if (!close()) return false;
+      if (selected === undefined) {
+        night.done = true;
+        s.phase = 5;
+        save();
+        requestFrontier(true);
+        shot(
+          "The fourth heartbeat",
+          "You recognise the last call. Your sister taught the owls to sing it. They will lend you an extra heart at the last gate.",
+          home,
+          6,
+          9,
+        );
+        return false;
+      }
+      const child = selected;
+      night.route.push(child);
+      selected = waiting()[0];
+      save();
+      wind = 0;
+      shot(
+        names[child],
+        [
+          "Fern kept circling the empty mill. A scrap of your sister’s scarf is caught around one claw.",
+          "Pip answers with three notes. Your sister used to whistle them to call you in before rain.",
+          "Rue carries a pear seed under her tongue. She drops it into your palm.",
+        ][child],
+        owls[child].position.clone(),
+        4,
+        5,
+      );
+      return false;
+    }
+    // The light curtains are one shared strip. Their lower edges follow different wind fields.
+    const geometry = new T.PlaneGeometry(840, 140, 112, 6);
+    const clock = { value: 0 };
+    const veil = new T.ShaderMaterial({
+      uniforms: { clock },
+      depthWrite: false,
+      transparent: true,
+      side: T.DoubleSide,
+      blending: T.AdditiveBlending,
+      vertexShader: `varying vec2 st;uniform float clock;
+      void main(){st=uv;vec3 q=position;
+        q.y+=18.*sin(st.x*17.+clock*.28)+7.*sin(st.x*38.-clock*.31);
+        q.z+=48.*sin(st.x*21.+clock*.13);
+        gl_Position=projectionMatrix*modelViewMatrix*vec4(q,1.);}`,
+      fragmentShader: `varying vec2 st;uniform float clock;
+      void main(){
+        float u=st.x+.014*sin(st.x*61.+clock*.4);
+        float folds=.6+.11*sin(u*90.)+.12*sin(u*730.+clock)+.14*sin(u*300.+clock);
+        float a=smoothstep(.0,.13,st.y)*pow(1.-st.y,2.)*folds;
+        gl_FragColor=vec4(mix(vec3(.05,.86,.69),vec3(.46,.19,.95),st.y*1.6),a);
+      }`,
+    });
+    for (const side of [-1, 1]) {
+      const curtain = mesh(root, geometry, veil, -360, 111, 320 + side * 285);
+      curtain.castShadow = curtain.receiveShadow = false;
+    }
+    const refuge = group(root);
+    refuge.position.copy(home);
+    const twigs = [];
+    for (let i = 0; i < 170; i++) {
+      const a = rand(tau),
+        r = 2.8 + rand(0.8);
+      twigs.push([
+        r * cos(a),
+        rand(1.4) - 1,
+        r * sin(a),
+        0.08,
+        2.5 + rand(1.2),
+        0.09,
+        i % 3 ? 0x82513c : 0xbc9067,
+        0,
+        -a,
+        1.34 + rand(0.5),
+      ]);
+    }
+    finishSurface(batch(refuge, rod, twigs), "wood", 1, 1);
+    mesh(refuge, rod, 0x664634, 0, -9, 0, 0.47, 16, 0.47);
+    solidTrunk([home.x, home.y - 9, home.z, 0.47, 16, 0.47]);
+    const lamp = new T.PointLight(0xffb856, 100, 15);
+    refuge.add(lamp);
+    lamp.position.y = 1;
+    mesh(refuge, round, 0xffbf64, 0, 0.12, 0, 0.64, 0.94, 0.64, true);
+    journal = () =>
+      "<h3>Night Watch</h3><p>F sets your course and climb. Hold W to fly. Press C to choose another owlet. Get within eleven metres and sing with Space. A song also drives off the raven when the ring turns red. Each faster song cuts the delay by 0.4 seconds.</p><p>Rescued    " +
+      (night.route.map((i) => names[i]).join(", ") || "None yet") +
+      "</p><p>Flights lost    " +
+      night.falls +
+      "</p>";
+    function tick(dt, active) {
+      const t = (clock.value = elapsed);
+      sky.material.uniforms.night.value = 0.96;
+      ambient.intensity = 1.1;
+      scene.fog.color.set(0x425779);
+      sky.material.uniforms.low.value.copy(scene.fog.color);
+      sun.color.set(0x8eaaff);
+      sun.intensity = 1.5;
+      const playing = active && !choosing();
+      if (playing) {
+        wind += dt * (1 + night.route.length * 0.09);
+        cool = max(0, cool - dt);
+        wave = max(0, wave - dt);
+        repelled = max(0, repelled - dt);
+        if (wind >= 4.65) {
+          wind = 0;
+          note(1);
+          if (--breath <= 0) {
+            night.falls++;
+            save();
+            breath = strength();
+            p.copy(rest());
+            face();
+            tell("The flock regroups. All rescued owls are safe.");
+          } else tell("The raven strikes. Sing when the red ring closes.");
+        }
+      }
+      owls.forEach((o, i) => {
+        const index = night.route.indexOf(i);
+        if (index < 0) {
+          const a = t * 0.53 + i;
+          o.position
+            .copy(perches[i])
+            .add(V(6 * sin(a), 2 * cos(2 * a), 6 * cos(a)));
+          o.rotation.y = a - PI / 2;
+        } else {
+          const x = (index % 2 ? -1 : 1) * (2 + index);
+          const q = p
+            .clone()
+            .add(
+              V(
+                x * cos(yaw) + 2 * sin(yaw),
+                0.8 + 0.32 * sin(i + t * 3),
+                2 * cos(yaw) - x * sin(yaw),
+              ),
+            );
+          o.position.lerp(q, 1 - exp(-dt * 4));
+          o.rotation.y = yaw;
+        }
+        o.tick(t + i, true);
+      });
+      hunter.visible = playing;
+      const range = repelled
+        ? 11 + (1 - repelled) * 31
+        : danger()
+          ? 1 + (4.65 - wind) * 11
+          : 22;
+      const a = yaw + 0.75 * cos(wind * 2);
+      hunter.position
+        .copy(p)
+        .add(V(-range * sin(a), range * 0.32, -range * cos(a)));
+      hunter.rotation.y = a + PI;
+      hunter.tick(t * 1.6, true);
+      pulse.visible = playing && danger();
+      pulse.position.copy(p).y += 0.3;
+      pulse.scale.setScalar(0.7 + max(0, 4.65 - wind) * 3);
+      reflection.visible = wave > 0 && playing;
+      reflection.position.copy(p);
+      reflection.scale.setScalar(1 + (1 - wave) * 12);
+      marker.visible = !needs() && !choosing();
+      marker.position.copy(target()).y += 1.95 + 0.23 * sin(3 * t);
+      marker.rotation.y = t;
+      wing.hidden = echo.hidden = !choosing();
+      next.hidden = needs() || choosing() || waiting().length < 2;
+      btn.hidden = needs() || choosing();
+      btn.textContent =
+        cool > 0
+          ? "Rest " + cool.toFixed(1)
+          : danger()
+            ? "Repel now"
+            : close()
+              ? "Sing now"
+              : "Sing";
+      const who = names[selected] || "the nest";
+      goal(
+        choosing()
+          ? "Choose a gift for the next flight."
+          : needs()
+            ? "Click an owl. Press C to call one."
+            : danger()
+              ? "Raven diving. Sing with Space."
+              : close()
+                ? "Sing with Space to reach " + who + "."
+                : "Fly to " + who + ". F sets your climb. Hold W to fly.",
+      );
+      meter(
+        wildlife[id] +
+          "    Owlets " +
+          night.route.length +
+          " of 3    Hearts " +
+          breath +
+          "    " +
+          Math.round(p.distanceTo(target())) +
+          " m away",
+      );
+      info(
+        headingTo(target()) +
+          "    " +
+          Math.round(abs(target().y - p.y)) +
+          " m " +
+          (target().y > p.y ? "above" : "below"),
+      );
+      $("#chapter").textContent = "Night Watch";
+    }
+    return { tick, sing, face, cycle, target };
+  }
 }
 function emberFront(root, floor, rand) {
   const line = group(root, -360, 15, 428);
