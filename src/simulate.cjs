@@ -34,6 +34,12 @@ let source = [
   "ambience",
   "woodland",
   "collection",
+  "feature",
+  "lineage",
+  "dilation",
+  "convoy",
+  "nested",
+  "seven",
   "controls",
 ]
   .map((x) => read(x + ".js"))
@@ -72,6 +78,15 @@ const result = require("esbuild").buildSync({
       read("undersea.test.js") +
       read("discovery.test.js") +
       read("graphics.test.js") +
+      read("feature.test.js") +
+      read("lineage.test.js") +
+      read("dilation.test.js") +
+      read("convoy.test.js") +
+      read("nested.test.js") +
+      read("seven.test.js") +
+      `for(let i=0;i<5;i++)if(records(i).length!==endings[i].length)throw Error("Missing ending "+i+JSON.stringify(records(i)));
+  console.log("14 endings saved across 5 chapters");` +
+      "\nfeatureRequested=false;\n" +
       (process.argv.includes("--full")
         ? read("stress.test.js")
         : read("expeditions.test.js")),

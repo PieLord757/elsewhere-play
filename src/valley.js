@@ -413,6 +413,8 @@ function paintFeather(c) {
   }));
 }
 function soul(runInfo = null) {
+  const raid = !runInfo && featureActive();
+  const alternate = runInfo || raid;
   setup(0x25629c, 0xffdbad, 0.0047);
   const quests = [
     [
@@ -523,7 +525,7 @@ function soul(runInfo = null) {
     "Lavender reach",
     "Saffron flats",
   ];
-  let stage = runInfo ? 0 : book.step || 0,
+  let stage = alternate ? 0 : book.step || 0,
     seen = new Set(book.animals || []),
     form = 0,
     body,
@@ -1075,7 +1077,7 @@ function soul(runInfo = null) {
     returnBtn.dataset.key = "H";
     detour.dataset.key = "T";
   }
-  const choir = runInfo
+  const choir = alternate
     ? null
     : townChoir(landmarks, routes, namesOfRegions, floor, () => {
         wandering = routes.size < 9;
@@ -1105,6 +1107,7 @@ function soul(runInfo = null) {
   function use() {
     if (choir?.active) return choir.listen();
     if (transfer) return;
+    if (raid && !convoy.skill(form)) return;
     pulse = 1;
     note(16);
     run = 3;
@@ -1115,7 +1118,7 @@ function soul(runInfo = null) {
     if (type === 6 || type === 8) lightTime = 18;
     if (type === 7 && roam.length < 1260)
       spawn(7, p.x + sin(-yaw) * 10, p.z - cos(yaw) * 10);
-    if (runInfo) return;
+    if (alternate) return;
     let q = quests[stage];
     if (!q) return;
     if (form === q[0] && Math.hypot(p.x - q[1], p.z - q[2]) < 16) {
@@ -1153,7 +1156,7 @@ function soul(runInfo = null) {
       return;
     }
     if (k === "KeyB") hunt?.attack();
-    if (k === "KeyT" && !runInfo) detour.onclick();
+    if (k === "KeyT" && !alternate) detour.onclick();
     if (k === "KeyC" && convoy) convoy.call();
     if (k === "KeyH") inhabit(null);
     if (k === "KeyF") align();
@@ -1189,10 +1192,14 @@ function soul(runInfo = null) {
   let soulLight = new T.PointLight(0xffcd78, 0, 14);
   scene.add(soulLight);
   const bridge = spiritBridge(floor);
-  const hunt = runInfo ? null : wardens(floor, spawn, namesOfRegions);
-  const den = runInfo ? null : lostCub(floor);
+  const hunt = alternate ? null : wardens(floor, spawn, namesOfRegions);
+  const den = alternate ? null : lostCub(floor);
   const pilgrimage = runInfo ? null : redleafPilgrimage(land);
-  if (runInfo) {
+  if (raid) {
+    detour.hidden = true;
+    lead.textContent = "Face target";
+    convoy = glassConvoy(floor, spawn, arch, flies, seen, () => transfer);
+  } else if (runInfo) {
     lead.hidden = detour.hidden = true;
     convoy = caravan(runInfo, floor, spawn, arch, flies, abilities);
   }
@@ -1203,7 +1210,7 @@ function soul(runInfo = null) {
     }
     $("h1").textContent = "Soulshift";
     let t = elapsed,
-      q = quests[stage],
+      q = raid ? null : quests[stage],
       v = inputs(),
       moving = v.length() > 0.05;
     if (t >= nextScan && !transfer) {
@@ -1259,7 +1266,7 @@ function soul(runInfo = null) {
       p.y = mix(p.y, floor(p.x, p.z) + alt, 1 - exp(-dt * 15));
     }
     scene.userData.airborne = alt > 0.25 || !!transfer;
-    pilgrimage?.tick(t, form, !!transfer);
+    pilgrimage?.tick(t, form, raid || !!transfer);
     den?.(dt, form, transfer);
     trialTick();
     sway();

@@ -588,10 +588,11 @@ function eons() {
   slider.value = 330;
   const market = quayDetails(city, ground);
   const festival = riverFestival(city, lake);
-  let chron = chronicle(ground, lake, city, grove, ages);
-  const canal = waterworks(ground, lake);
-  const roots = riverRoots(ground, lake, city);
-  const swifts = swiftHouse(ground, lake);
+  const special = featureActive();
+  let chron = (special ? lineage : chronicle)(ground, lake, city, grove, ages);
+  const canal = !special && waterworks(ground, lake);
+  const roots = !special && riverRoots(ground, lake, city);
+  const swifts = !special && swiftHouse(ground, lake);
   const updateBounce = prepareBounce(scene, ground);
   update = (dt) => {
     age = mix(age, +slider.value / 1000, 1 - exp(-4 * dt));
@@ -615,15 +616,17 @@ function eons() {
     // The dormant forest lies almost flat in the first city.
     grove.visible = forest > 0.14;
     dust.rotation.y = time * 0.012;
-    roots.before(v);
+    if (!special) roots.before(v);
     walk(dt, (x, z) => max(ground(x, z), lake.position.y - 0.54), 8, 35);
     district(v);
     festival(time);
     market(elapsed);
     chron(v, age);
-    canal(dt, v);
-    roots.after();
-    swifts(v);
+    if (!special) {
+      canal(dt, v);
+      roots.after();
+      swifts(v);
+    }
     updateBounce(v);
   };
 }
@@ -751,26 +754,32 @@ function gravity() {
   }
   p.set(0, 1.7, 20);
   pitch = 0.18;
-  let radio = broadcast(planets, loc, go);
-  const orbital = spacePort(planets, loc, go);
-  fieldNote(
-    "Lifeboat",
-    () =>
-      "Choose Pilot skiff on each planet. Steer with WASD. Brake with Space to collect a crew below 5 m per second. Dock below 4. Each crew can tune one transmitter for you. Spend two cells at the green dock with Q to improve thrust. " +
-      (book.fleet?.jobs.length || 0) +
-      " of 15 crews. Cells " +
-      (book.fleet?.cells || 0) +
-      ".",
-  );
-  const mine = hollowStory(planets);
-  const beam = lensRail(planets, loc);
-  const launch = tool("Pilot skiff", () => {
-    if (!flying && !outing) pilotSkiff(here, loc);
-  });
+  const special = featureActive();
+  let radio = (special ? dilation : broadcast)(planets, loc, go);
+  const orbital = !special && spacePort(planets, loc, go);
+  if (!special)
+    fieldNote(
+      "Lifeboat",
+      () =>
+        "Choose Pilot skiff on each planet. Steer with WASD. Brake with Space to collect a crew below 5 m per second. Dock below 4. Each crew can tune one transmitter for you. Spend two cells at the green dock with Q to improve thrust. " +
+        (book.fleet?.jobs.length || 0) +
+        " of 15 crews. Cells " +
+        (book.fleet?.cells || 0) +
+        ".",
+    );
+  const mine = !special && hollowStory(planets);
+  const beam = !special && lensRail(planets, loc);
+  const launch =
+    !special &&
+    tool("Pilot skiff", () => {
+      if (!flying && !outing) pilotSkiff(here, loc);
+    });
   update = (dt) => {
     if (outing) return outing.update(dt);
-    mine(here, flying);
-    launch.hidden = !!flying;
+    if (!special) {
+      mine(here, flying);
+      launch.hidden = !!flying;
+    }
     if (flying) {
       let a = flying;
       a.t = min(1, a.t + dt * 0.49);
@@ -834,9 +843,9 @@ function gravity() {
     }
     tags.slice(0, 5).forEach((a, i) => (a.enabled = i !== here && !flying));
     scene.userData.airborne = !!flying;
-    beam(dt, here, flying);
+    if (!special) beam(dt, here, flying);
     radio(dt, here, up, forward, flying);
-    orbital(dt, here, flying);
+    if (!special) orbital(dt, here, flying);
   };
 }
 function animal(type, parent) {
@@ -969,16 +978,12 @@ function miniature(parent, type) {
   ring(a, 0, -0.41, 0, 2.11).rotation.x = PI * 0.5;
   return a;
 }
-function worlds() {
+function glassStage() {
   setup(0x171435, 0x594168, 0.014);
   sky.material.uniforms.night.value = 1;
   let sparks = mote(2400),
     rooms = [],
-    portals = [],
-    path = [],
-    anim = null,
-    stage = 0,
-    unlocks = 0;
+    portals = [];
   let titles = [
     "Observatory",
     "Rain garden",
@@ -1058,6 +1063,15 @@ function worlds() {
       }
   }
   const districts = glassDistricts(rooms);
+  return { rooms, titles, hues, lows, sparks, portals, districts };
+}
+function worlds() {
+  const { rooms, titles, hues, lows, sparks, portals, districts } =
+    glassStage();
+  let path = [],
+    anim = null,
+    stage = 0,
+    unlocks = 0;
   let workshop = glassworks(rooms, titles);
   function enter(q) {
     if (anim || !workshop.allowed(q)) return;

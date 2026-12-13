@@ -1,5 +1,17 @@
 # Elsewhere
 
+[Choose one of the five new stories](https://sathwik.com/elsewhere-play/stories/). Each has a separate save. Open the journal with J. Choose **Branch from here** before a major decision. Switch timelines to try a different outcome from the saved checkpoint. Each chapter remembers both runs and all endings you find on this browser.
+
+* [The First Seed](https://sathwik.com/elsewhere-play/eons/?chapter=feature) Connect six settlements through time. Use Space to find Nara's watch. Try to evacuate all 329 residents.
+* [The Long Return](https://sathwik.com/elsewhere-play/falling-up/?chapter=feature) Rescue four people before their capsules expire. Press Q to plan a route and C to use stasis.
+* [The Glass Convoy](https://sathwik.com/elsewhere-play/soulshift/?chapter=feature) Press F to track a carriage. Click an animal or forge orders with Space. Press C near the cage.
+* [The Escape Artist](https://sathwik.com/elsewhere-play/worlds-within/?chapter=feature) Find the twins. Change the tide from outside their world. Press F to face the trail and Q to brake on ice.
+* [Seven Nights](https://sathwik.com/elsewhere-play/afterlife/?chapter=feature) Fly to an island and help a passenger reach the train. A memory costs one night. A seat costs two.
+
+Run `CHAPTERS=1 node render.test.cjs` from src to verify the five chapter pages after building. Run `node simulate.cjs` to check branching, endings and reloads. Simulations move the player between checkpoints.
+
+## Original stories
+
 Five short 3D campaigns in a WebGL 2 browser. Progress saves in local storage per browser and origin. The journal shows what you have learned. Retry reloads the last objective. Choose New story in the journal to start over.
 
 - [Soulshift](https://sathwik.com/elsewhere-play/soulshift/) Inhabit nearby wildlife by clicking the animal or its name. Follow the gold beacon, pass the jade trials and recover your sister’s voice. Seek the nine blue town embers off the main trail.

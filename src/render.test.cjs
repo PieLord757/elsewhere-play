@@ -5,6 +5,7 @@ const fs = require("node:fs"),
   os = require("node:os"),
   path = require("node:path"),
   { spawn } = require("node:child_process");
+const features = !!process.env.CHAPTERS;
 const offline = process.argv[2],
   routes = ["eons", "falling-up", "soulshift", "worlds-within", "afterlife"];
 const profile = fs.mkdtempSync(path.join(os.tmpdir(), "elsewhere-render-"));
@@ -49,6 +50,10 @@ function probe() {
     },
   });
   window.addEventListener("load", () => {
+    const chapter =
+      new URLSearchParams(location.search).get("chapter") === "feature";
+    if (chapter && !document.body.classList.contains("movie"))
+      return report("Missing chapter opening");
     document.querySelector("#skip").click();
     let frames = 0;
     function check() {
@@ -59,6 +64,13 @@ function probe() {
             new URLSearchParams(location.search).get("variant"),
         ) - 1
       ];
+      if (new URLSearchParams(location.search).get("chapter") === "feature") {
+        if (
+          document.querySelector("#feature").textContent !== "Original story" ||
+          !document.querySelector("#mission").textContent.trim()
+        )
+          return report("No chapter objective");
+      }
       if (models.size !== expected) {
         if (frames < 250) return requestAnimationFrame(check);
         return report(
@@ -84,6 +96,22 @@ function probe() {
         sheets.some((i) => !i.naturalWidth || !i.naturalHeight)
       )
         return report("Missing detail textures. Check hardware acceleration.");
+      if (chapter) {
+        document.querySelector("#journal").click();
+        if (
+          document.querySelector("#branches").hidden ||
+          !document
+            .querySelector("#entries")
+            .textContent.includes("Endings found")
+        )
+          return report("Incomplete journal");
+        document.querySelector("#fork").click();
+        if (
+          document.querySelector("#fork").textContent !==
+          "Switch to other timeline"
+        )
+          return report("Could not branch");
+      }
       report("ok");
     }
     requestAnimationFrame(check);
@@ -91,7 +119,13 @@ function probe() {
 }
 const timeout = setTimeout(() => finish(1), 150000);
 function target() {
-  return "/" + routes[index] + "/?variant=" + (index + 1);
+  return (
+    "/" +
+    routes[index] +
+    "/?variant=" +
+    (index + 1) +
+    (features ? "&chapter=feature" : "")
+  );
 }
 const server = http.createServer((req, res) => {
   const file = req.url.split("?")[0];

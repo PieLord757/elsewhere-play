@@ -1,0 +1,422 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Elsewhere | New stories</title>
+    <meta
+      name="description"
+      content="Explore five playable stories in Elsewhere, from a city caught between centuries to the last train across a drowned coast."
+    />
+    <link
+      rel="preload"
+      href="../Cinzel.ttf"
+      as="font"
+      type="font/ttf"
+      crossorigin
+    />
+    <style>
+      @font-face {
+        font-family: Cinzel;
+        src: url("../Cinzel.ttf");
+        font-display: swap;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      :root {
+        --gold: #ffe6aa;
+        --space: clamp(22px, 5.5vw, 120px);
+      }
+      body {
+        margin: 0;
+        color: #fffaf0;
+        background: #0c100f;
+        font:
+          16px system-ui,
+          sans-serif;
+      }
+      main {
+        min-height: 100vh;
+        min-height: 100svh;
+        padding: clamp(18px, 4.6vh, 58px) var(--space);
+        display: flex;
+        flex-direction: column;
+        isolation: isolate;
+      }
+      #landscapes,
+      #landscapes:after,
+      #landscapes img {
+        position: fixed;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+      }
+      #landscapes {
+        z-index: -1;
+        overflow: hidden;
+      }
+      #landscapes img {
+        object-fit: cover;
+        opacity: 0;
+        transition:
+          opacity 0.65s,
+          transform 1s;
+      }
+      #landscapes img.active {
+        opacity: 1;
+        transform: scale(1.055);
+        transition:
+          opacity 0.65s,
+          transform 24s ease-out;
+      }
+      #landscapes:after {
+        content: "";
+        background:
+          linear-gradient(
+            to top,
+            #080d0f 0%,
+            #090c0ed6 18%,
+            transparent 65%,
+            #0407079c
+          ),
+          linear-gradient(65deg, #060d10ee, transparent 64%);
+      }
+      header,
+      header span,
+      footer,
+      nav,
+      a,
+      button {
+        display: flex;
+        align-items: center;
+      }
+      header,
+      footer {
+        justify-content: space-between;
+      }
+      header span {
+        font:
+          600 clamp(18px, 2vw, 31px) Cinzel,
+          serif;
+        letter-spacing: 0.09em;
+        gap: 0.6em;
+      }
+      svg {
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 1.5;
+      }
+      header svg {
+        color: var(--gold);
+        width: 1.55em;
+      }
+      small,
+      h2 {
+        font-size: 11px;
+        font-weight: 650;
+        letter-spacing: 0.24em;
+        text-transform: uppercase;
+      }
+      article {
+        margin-top: auto;
+        padding: clamp(64px, 19svh, 250px) 0 clamp(36px, 7vh, 110px);
+        text-shadow: 0 2px 14px #0009;
+      }
+      h2 {
+        color: var(--gold);
+        margin: 0;
+        display: flex;
+        align-items: center;
+        gap: 1em;
+      }
+      h2:before {
+        content: "";
+        display: block;
+        width: 3em;
+        height: 1px;
+        background: currentColor;
+      }
+      h1 {
+        font:
+          500 clamp(54px, 7.6vw, 135px) / 1 Cinzel,
+          Georgia,
+          serif;
+        letter-spacing: -0.035em;
+        margin: 0.24em 0 0.13em;
+        text-wrap: balance;
+      }
+      p {
+        font-size: clamp(16px, 1.3vw, 21px);
+        max-width: 46ch;
+        line-height: 1.5;
+        margin: 0 0 1.55em;
+        text-wrap: pretty;
+      }
+      a {
+        width: max-content;
+        gap: 2em;
+        padding: 1em 1.55em;
+        text-decoration: none;
+        font-size: 15px;
+        font-weight: 650;
+        background: var(--gold);
+        color: #221b13;
+        text-shadow: none;
+        transition: background 0.2s;
+      }
+      a:hover {
+        background: #fff8e9;
+      }
+      a svg {
+        width: 24px;
+        transition: transform 0.2s;
+      }
+      a:hover svg {
+        transform: translateX(5px);
+      }
+      nav {
+        gap: clamp(6px, 1.5vw, 28px);
+      }
+      button {
+        cursor: pointer;
+        color: inherit;
+        background: transparent;
+        font: inherit;
+      }
+      nav button {
+        flex: 1;
+        min-width: 0;
+        border: 0;
+        flex-direction: column;
+        align-items: stretch;
+        text-align: left;
+        padding: 0;
+        gap: 0.65em;
+        color: #dadada;
+        font-size: clamp(13px, 1.1vw, 18px);
+        font-weight: 520;
+      }
+      nav img {
+        width: 100%;
+        height: clamp(66px, 11vh, 150px);
+        object-fit: cover;
+        opacity: 0.52;
+        transition: opacity 0.3s;
+      }
+      nav button:hover img,
+      nav button[aria-selected="true"] img {
+        opacity: 1;
+      }
+      nav button[aria-selected="true"] {
+        color: var(--gold);
+      }
+      nav button[aria-selected="true"] img {
+        outline: 2px solid;
+        outline-offset: 3px;
+      }
+      :focus-visible {
+        outline: 2px solid white;
+        outline-offset: 6px;
+      }
+      footer {
+        margin-top: 2em;
+        color: #d4d2ce;
+        font-size: 12px;
+      }
+      @media (max-width: 650px) {
+        main {
+          padding-block: 25px;
+        }
+        header small {
+          letter-spacing: 0.15em;
+          font-size: 9px;
+        }
+        h1 {
+          font-size: clamp(42px, 13vw, 72px);
+        }
+        article {
+          padding: 22svh 0 7svh;
+        }
+        nav {
+          gap: 10px;
+          align-items: flex-start;
+        }
+        nav button {
+          font-size: 11px;
+          text-align: center;
+        }
+        nav img {
+          height: 14vw;
+        }
+        footer {
+          justify-content: center;
+        }
+        footer span:first-child {
+          display: none;
+        }
+      }
+      @media (max-height: 550px) and (orientation: landscape) {
+        article {
+          padding: 20px 0;
+        }
+        h1 {
+          font-size: 40px;
+        }
+        p {
+          font-size: 14px;
+          max-width: 78ch;
+          margin-bottom: 10px;
+        }
+        a {
+          padding: 0.6em 1em;
+        }
+        nav img {
+          height: 46px;
+        }
+        footer {
+          display: none;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        * {
+          transition: none !important;
+          transform: none !important;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <div id="landscapes" aria-hidden="true"></div>
+      <header>
+        <span
+          ><svg viewBox="0 0 48 48" aria-hidden="true">
+            <circle cx="24" cy="24" r="16" />
+            <path d="M24 1l5 18 18 5-18 5-5 18-5-18-18-5 18-5Z" />
+            <path d="M24 16l4 8-4 8-4-8Z" fill="currentColor" /></svg
+          >Elsewhere</span
+        ><small>New stories</small>
+      </header>
+      <article id="preview" role="tabpanel" aria-live="polite">
+        <h2></h2>
+        <h1></h1>
+        <p></p>
+        <a id="play"
+          >Play story<svg viewBox="0 0 26 18" aria-hidden="true">
+            <path d="M0 9h24m-8-8 8 8-8 8" /></svg
+        ></a>
+      </article>
+      <nav aria-label="Choose a game" role="tablist"></nav>
+      <footer>
+        <span>Use the arrow keys to browse</span
+        ><span>Progress saves on this device</span>
+      </footer>
+    </main>
+    <script>
+      const titles = [
+        [
+          "eons",
+          "Eons",
+          "The First Seed",
+          "Plant orchards centuries ago, build a river fleet and save six towns before the flood.",
+        ],
+        [
+          "falling-up",
+          "Falling Up",
+          "The Long Return",
+          "Leap between planets to rescue a stranded crew. Every crossing costs you time back home.",
+        ],
+        [
+          "soulshift",
+          "Soulshift",
+          "The Glass Convoy",
+          "Slip into an animal’s body. Free three children from a moving convoy and lead them past the searchlights.",
+        ],
+        [
+          "worlds-within",
+          "Worlds Within",
+          "The Escape Artist",
+          "Tilt tiny worlds, skate through a frozen city and smuggle a family out of a glass prison.",
+        ],
+        [
+          "afterlife",
+          "Afterlife",
+          "Seven Nights",
+          "Chase a sky train across the drowned coast. Decide who gets a seat before your brother loses his.",
+        ],
+      ];
+      const find = (selector) => document.querySelector(selector);
+      let current;
+      const tabs = titles.map(([slug, name], i) => {
+        const image = new Image();
+        image.alt = "";
+        image.src = "../elsewhere-game-" + i + "-cover.jpg";
+        find("#landscapes").append(image);
+        const tab = document.createElement("button");
+        tab.id = slug;
+        tab.setAttribute("role", "tab");
+        tab.setAttribute("aria-controls", "preview");
+        tab.append(image.cloneNode(), name);
+        tab.onclick = () => select(i, true);
+        find("nav").append(tab);
+        return tab;
+      });
+      function select(i, focus) {
+        current = (i + tabs.length) % tabs.length;
+        const [slug, game, story, pitch] = titles[current];
+        tabs.forEach((tab, j) => {
+          tab.setAttribute("aria-selected", current === j);
+          tab.tabIndex = current === j ? 0 : -1;
+          find("#landscapes").children[j].classList.toggle(
+            "active",
+            current === j,
+          );
+        });
+        find("h1").textContent = game;
+        find("h2").textContent = story;
+        try {
+          const key = "elsewhere.special.1." + current;
+          const saved = localStorage.getItem(key);
+          const seen = JSON.parse(localStorage.getItem(key + ".endings")) || [];
+          find("#play").firstChild.nodeValue = saved
+            ? "Continue story"
+            : "Play story";
+          find("header small").textContent = seen.length
+            ? "Endings found   " +
+              seen.length +
+              " of " +
+              [3, 2, 2, 3, 4][current]
+            : "New stories";
+        } catch {}
+        find("p").textContent = pitch;
+        find("#play").href = "../" + slug + "/?chapter=feature";
+        find("#preview").setAttribute("aria-labelledby", slug);
+        if (focus) {
+          tabs[current].focus({ preventScroll: true });
+          history.replaceState(null, "", "#story-" + slug);
+        }
+      }
+      select(
+        Math.max(
+          0,
+          titles.findIndex(([slug]) => location.hash === "#story-" + slug),
+        ),
+      );
+      window.addEventListener("pageshow", () => select(current, false));
+      document.addEventListener("keydown", (e) => {
+        if (e.metaKey || e.altKey || e.ctrlKey) return;
+        if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
+          e.preventDefault();
+          select(current + (e.key === "ArrowRight" ? 1 : -1), true);
+        } else if (
+          e.key === "Enter" &&
+          document.activeElement !== find("#play")
+        ) {
+          e.preventDefault();
+          find("#play").click();
+        }
+      });
+    </script>
+  </body>
+</html>

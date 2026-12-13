@@ -1,0 +1,157 @@
+let featureRequested = false;
+function featureActive() {
+  return featureRequested && !skyChapter && !expedition && !chambersMode;
+}
+function featureKey(i) {
+  return "elsewhere.special.1." + i;
+}
+const features = [
+  [
+    "The First Seed",
+    "A seed fits in your palm. Its roots could change the fate of an entire city.",
+  ],
+  [
+    "The Long Return",
+    "I promised I’d bring them home. Each crossing costs us years.",
+  ],
+  [
+    "The Glass Convoy",
+    "Three children are trapped in the convoy. Find a way inside and lead them to safety.",
+  ],
+  [
+    "The Escape Artist",
+    "Grandfather said he saved these towns from a fire. Why did he lock every door from outside?",
+  ],
+  [
+    "Seven Nights",
+    "The last train leaves in seven nights. My brother is still out there.",
+  ],
+];
+function featureIntro() {
+  $("#book").hidden = true;
+  const firstLines = [
+    "They buried Nara with a watch that ran backwards.",
+    "Mira was seven when I left. She made me promise to be home for her birthday.",
+    "Three children sing inside a moving prison. One whistles my sister’s name.",
+    "I heard tapping from the rain garden. Three taps. A pause. Three more.",
+    "My brother gave me his ticket. I jumped off the ferry to bring him home.",
+  ];
+  const focus =
+    mode === 2
+      ? tags.find((t) => t.el.textContent === "Pip")?.obj.position.clone()
+      : null;
+  shot(features[mode][0], firstLines[mode], focus, 9, [3, 4, 9, 3, 5][mode]);
+  film.secondLine = features[mode][1];
+  direct(0);
+}
+$("#feature").onclick = () => {
+  featureRequested = !featureActive();
+  expedition = 0;
+  skyChapter = chambersMode = false;
+  start(mode);
+};
+
+// Each run gets one alternate timeline. Swap the two saves
+// and keep the alternate across "New story" resets.
+function alternateKey() {
+  return featureKey(mode) + ".alternate";
+}
+function alternate() {
+  try {
+    return JSON.parse(localStorage.getItem(alternateKey()));
+  } catch {
+    return null;
+  }
+}
+function showAlternate() {
+  const other = alternate();
+  $("#fork").textContent = other
+    ? "Switch to other timeline"
+    : "Branch from here";
+  $("#branchLabel").textContent = other
+    ? "Other timeline    " + other.objective
+    : "Try a different choice. Keep both timelines in this browser.";
+}
+$("#fork").onclick = () => {
+  if (!featureActive()) return;
+  const other = alternate();
+  try {
+    localStorage.setItem(
+      alternateKey(),
+      JSON.stringify({ book, objective: $("#mission").textContent }),
+    );
+    if (other) {
+      try {
+        localStorage.setItem(modelKey, JSON.stringify(other.book));
+      } catch (error) {
+        localStorage.setItem(alternateKey(), JSON.stringify(other));
+        throw error;
+      }
+      start(mode);
+    } else {
+      showAlternate();
+      $("#branchLabel").textContent =
+        "Progress copied. Switch timelines here to return to this point.";
+    }
+  } catch {
+    $("#branchLabel").textContent =
+      "Browser storage is full or unavailable. Your current game is still open.";
+  }
+};
+
+// Keep discoveries after the player starts again or changes timelines.
+const endings = [
+  ["The last bell keeper", "A name on the prow", "A city under sail"],
+  ["The empty chair", "Eight again"],
+  ["Under oath", "A quiet heart"],
+  ["Open sky", "The new keeper", "Two way passage"],
+  ["Two tickets", "The lighthouse", "A single seat", "The night shift"],
+];
+function records(i) {
+  try {
+    const found = JSON.parse(localStorage.getItem(featureKey(i) + ".endings"));
+    if (Array.isArray(found))
+      return endings[i].filter((name) => found.includes(name));
+  } catch {}
+  return [];
+}
+function recordEnding() {
+  const outcome = [
+    book.seed?.fate?.title,
+    book.returnTrip?.fate &&
+      (book.returnTrip.fate === "return" ? "The empty chair" : "Eight again"),
+    book.convoy?.done &&
+      (book.convoy.refuge === "wild" ? "A quiet heart" : "Under oath"),
+    book.escape?.ending,
+    {
+      home: "Two tickets",
+      stay: "The lighthouse",
+      alone: "A single seat",
+      relay: "The night shift",
+    }[book.fate],
+  ][mode];
+  if (!outcome || !endings[mode].includes(outcome)) return;
+  const all = records(mode);
+  if (!all.includes(outcome))
+    localStorage.setItem(
+      featureKey(mode) + ".endings",
+      JSON.stringify([...all, outcome]),
+    );
+}
+function endingShelf() {
+  const found = records(mode);
+  const count = endings.filter((_, i) => records(i).length).length;
+  return (
+    "<h3>Endings found    " +
+    found.length +
+    " of " +
+    endings[mode].length +
+    "</h3>" +
+    (found.length ? "<p>" + found.join("<br>") + "</p>" : "") +
+    (count === 5
+      ? "<h3>Lost property</h3><p>Five parcels arrived at the last station. A pear, a child’s photograph, a whistle, a glass hinge and a ticket punched twice.</p><p>Ivo knew the whistle. He blew three notes. Five platforms answered.</p>"
+      : "<p>Finish one story in each world to read Ivo’s final note. You have finished " +
+        count +
+        " of 5.</p>")
+  );
+}

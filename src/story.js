@@ -30,6 +30,7 @@ const intros = [
 function save() {
   try {
     localStorage.setItem(modelKey, JSON.stringify(book));
+    if (featureActive()) recordEnding();
   } catch {}
 }
 function shot(title, line, focus = null, duration = 5.6, wide = 0) {
@@ -98,6 +99,17 @@ function direct(dt) {
     q = smooth(0, 1, k),
     side = 1 - q;
   $("#elapsed").style.transform = "scaleX(" + k + ")";
+  if (f.secondLine) {
+    const beat = Number(k >= 0.5);
+    if (beat !== f.lastBeat) {
+      f.lastBeat = beat;
+      $("#subtitle").textContent = beat ? f.secondLine : f.line;
+      if (beat) {
+        note(12);
+        note(19);
+      }
+    }
+  }
   if (f.stage) {
     // Open on the actual world before cutting to the memory. Rotate and
     // dolly in camera space so even a replay on a curved planet stays upright.
@@ -162,9 +174,10 @@ function storyStart(i) {
   $("#status").textContent = "";
   $("#tools").replaceChildren();
   journal = extraKey = aim = null;
-  modelKey =
-    "elsewhere.story.2." +
-    (i === 4 && !chambersMode && !skyChapter && !expedition ? "coast" : i);
+  modelKey = featureActive()
+    ? featureKey(i)
+    : "elsewhere.story.2." +
+      (i === 4 && !chambersMode && !skyChapter && !expedition ? "coast" : i);
   book = {};
   try {
     book = JSON.parse(localStorage.getItem(modelKey)) || {};
@@ -179,6 +192,8 @@ function tool(text, fn) {
   return a;
 }
 function bookTab(id) {
+  $("#branches").hidden = id !== "log" || !featureActive();
+  if (!$("#branches").hidden) showAlternate();
   $("#entries").hidden = id !== "log";
   $("#manual").hidden = id !== "input";
   $("#session").hidden = id !== "time";
@@ -201,20 +216,24 @@ function showBook() {
   $("#tabs").hidden = false;
   bookTab("log");
   $("#session").innerHTML = localClock.report();
-  const label = skyChapter
-    ? crossings[mode].name
-    : expedition
-      ? stories[mode][0]
-      : onCoast()
-        ? "The drowned coast"
-        : intros[mode][0];
-  const lead = skyChapter
-    ? crossings[mode].start
-    : expedition
-      ? stories[mode][1]
-      : onCoast()
-        ? "Ivo traded his place on the last ferry for mine. I came back for him."
-        : intros[mode][1];
+  const label = featureActive()
+    ? features[mode][0]
+    : skyChapter
+      ? crossings[mode].name
+      : expedition
+        ? stories[mode][0]
+        : onCoast()
+          ? "The drowned coast"
+          : intros[mode][0];
+  const lead = featureActive()
+    ? features[mode][1]
+    : skyChapter
+      ? crossings[mode].start
+      : expedition
+        ? stories[mode][1]
+        : onCoast()
+          ? "Ivo traded his place on the last ferry for mine. I came back for him."
+          : intros[mode][1];
   $("#entries").innerHTML =
     "<small>" +
     names[mode] +
@@ -225,8 +244,10 @@ function showBook() {
     "</p><div id='objective'><small>Current task</small><p>" +
     $("#mission").textContent +
     "</p></div>" +
-    (journal?.() || "");
-  if (mode === 3 && !expedition && !skyChapter && !outing) courseList();
+    (journal?.() || "") +
+    (featureActive() ? endingShelf() : "");
+  if (mode === 3 && !expedition && !skyChapter && !outing && !featureActive())
+    courseList();
 }
 $("#journal").onclick = showBook;
 $("#close").onclick = showBook;
@@ -245,6 +266,7 @@ $("#fresh").onclick = () => {
 
 const visitedStories = new Set();
 function opening() {
+  if (featureActive()) return featureIntro();
   if (film) skip();
   $("#book").hidden = true;
   const before = seed;

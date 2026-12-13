@@ -32,6 +32,10 @@ function start(i) {
   if (i !== 4) chambersMode = false;
   $("#shore").hidden = i !== 4 || !!expedition || skyChapter;
   $("#shore").textContent = chambersMode ? "Open coast" : "Echo chambers";
+  if (skyChapter || chambersMode || expedition) featureRequested = false;
+  $("#feature").textContent = featureActive()
+    ? "Original story"
+    : features[i][0];
   storyStart(i);
   document.body.classList.toggle("board", !!expedition && i !== 2);
   document.body.classList.toggle("helm", !!expedition && i === 1);
@@ -67,7 +71,7 @@ function start(i) {
     .querySelectorAll("nav button")
     .forEach((b, j) => b.classList.toggle("on", j === i));
   $("h1").textContent = names[i];
-  $("#chapter").textContent = intros[i][0];
+  $("#chapter").textContent = featureActive() ? features[i][0] : intros[i][0];
   $("#keys").textContent = [
     "WASD to explore    Drag to look    Scroll to change time",
     "WASD to walk    Drag to look    Click to fall",
@@ -83,10 +87,16 @@ function start(i) {
     journey.runs ??= {};
     makeFlight(i);
   } else launchStory(i);
+  if (featureActive() && i === 2)
+    $("#keys").textContent +=
+      "    F   Face target    C   Release or interact    H   Human form    E   Inhabit    Shift   Sprint";
+  if (featureActive() && i === 0)
+    $("#keys").textContent += "    Space   Face next site or act nearby";
+
   $("#keys").textContent =
     $("#keys").textContent.replace(/ {3,}/g, "\n") +
     "\nV   Hide or restore the interface\nJ   Journal\nX   Expeditions";
-  if (i === 2 && !skyChapter)
+  if (i === 2 && !skyChapter && !featureActive())
     $("#keys").textContent +=
       "\nE   Inhabit the highlighted animal\nWheel   Zoom\nH   Return to human form\nF   Face the trail\nShift   Sprint" +
       (expedition ? "\nC   Call herd" : "\nT   Lost towns\nB   Strike a shade");
@@ -98,16 +108,24 @@ function start(i) {
     if (!flightState.leg || !visitedStories.has("sky" + i))
       shot(crossings[i].name, crossings[i].start, null, 8, 12);
     visitedStories.add("sky" + i);
+  } else if (featureActive()) {
+    if (!book.featureIntro) {
+      if (!film) featureIntro();
+      book.featureIntro = true;
+      save();
+    }
   } else missionIntro();
-  const query = skyChapter
-    ? "?chapter=sky"
-    : onCoast()
-      ? ""
-      : mode === 4 && chambersMode && !expedition
-        ? "?chapter=chambers"
-        : expedition
-          ? "?route=" + expedition
-          : "";
+  const query = featureActive()
+    ? "?chapter=feature"
+    : skyChapter
+      ? "?chapter=sky"
+      : onCoast()
+        ? ""
+        : mode === 4 && chambersMode && !expedition
+          ? "?chapter=chambers"
+          : expedition
+            ? "?route=" + expedition
+            : "";
   try {
     if (location.protocol === "file:")
       history.replaceState(
@@ -382,7 +400,10 @@ function frame(now) {
   drawScene();
   requestAnimationFrame(frame);
 }
+
 expedition = Number(new URLSearchParams(location.search).get("route"));
+featureRequested =
+  new URLSearchParams(location.search).get("chapter") === "feature";
 chambersMode =
   new URLSearchParams(location.search).get("chapter") === "chambers";
 skyChapter =

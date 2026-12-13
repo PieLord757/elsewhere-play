@@ -156,7 +156,13 @@ function launchStory(i) {
   $("#fresh").hidden = !!expedition;
   $("#replay").hidden = !!expedition;
   if (!expedition) {
-    [eons, gravity, soul, worlds, chambersMode ? echo : coast][i]();
+    [
+      eons,
+      gravity,
+      soul,
+      featureActive() ? nestedWorlds : worlds,
+      chambersMode ? echo : coast,
+    ][i]();
     return;
   }
   let id = expedition - 1,
@@ -295,7 +301,7 @@ function openAtlas() {
     return;
   }
   showBook();
-  $("#replay").hidden = $("#fresh").hidden = true;
+  $("#branches").hidden = $("#replay").hidden = $("#fresh").hidden = true;
   $("#manual").hidden = true;
   $("#tabs").hidden = true;
   let recent = journey.recent || 0;

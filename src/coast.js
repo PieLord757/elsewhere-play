@@ -349,7 +349,8 @@ function coast() {
   const target = pos(5);
   brother.position.copy(target);
   brother.rotation.y = PI;
-  const held = (book.rescues ??= []);
+  const seven = featureActive();
+  const held = seven ? [] : (book.rescues ??= []);
   let collected = new Set(book.caught || []),
     fly = false,
     wing = 0,
@@ -358,7 +359,7 @@ function coast() {
     point = collected.size;
   p.copy(pos(0));
   pitch = -0.065;
-  $("#chapter").textContent = "The drowned coast";
+  $("#chapter").textContent = seven ? "Seven Nights" : "The drowned coast";
   // A closed migration path doubles as a hands-free trip around the coast.
   const route = new T.CatmullRomCurve3(
     [
@@ -431,7 +432,7 @@ function coast() {
     ],
   ];
   // Flocks move through distinct habitats. A call starts pursuit, but never locks travel.
-  const homes = calls.map(([name, line, finish], i) => {
+  const homes = (seven ? [] : calls).map(([name, line, finish], i) => {
     const origin = pos(i + 1),
       host = ranger();
     host.position.copy(origin);
@@ -468,25 +469,27 @@ function coast() {
   });
   if (Number.isInteger(book.focus) && !held.includes(book.focus))
     focus = book.focus;
-  const talk = tag(
-    brother,
-    "Talk to Ivo",
-    () => {
-      if (film || p.distanceTo(target) > 18) return;
-      ending = true;
-      shot(
-        "Ivo",
-        held.length === 4
-          ? "Every light is back. We can leave the gate open for whoever comes next."
-          : "I stayed so the others could cross. Will you stay with me, or take me home?",
-        target.clone().add(V(0, 1.5, 0)),
-        5,
-        4,
+  const talk = seven
+    ? null
+    : tag(
+        brother,
+        "Talk to Ivo",
+        () => {
+          if (film || p.distanceTo(target) > 18) return;
+          ending = true;
+          shot(
+            "Ivo",
+            held.length === 4
+              ? "Every light is back. We can leave the gate open for whoever comes next."
+              : "I stayed so the others could cross. Will you stay with me, or take me home?",
+            target.clone().add(V(0, 1.5, 0)),
+            5,
+            4,
+          );
+        },
+        3,
+        26,
       );
-    },
-    3,
-    26,
-  );
   function end(choice) {
     if (!ending) return;
     ending = false;
@@ -512,12 +515,12 @@ function coast() {
       10,
     );
   }
-  const stay = tool("Keep the lighthouse", () => end("stay")),
-    home = tool("Sail together", () => end("sail"));
-  const leave = tool("Keep exploring", () => (ending = false));
+  const stay = seven ? null : tool("Keep the lighthouse", () => end("stay")),
+    home = seven ? null : tool("Sail together", () => end("sail"));
+  const leave = seven ? null : tool("Keep exploring", () => (ending = false));
   let objective = target;
   function face() {
-    assist = focus !== null;
+    assist = seven || focus !== null;
     if (riding) return;
     aimCall();
   }
@@ -566,14 +569,31 @@ function coast() {
   );
   const forward = V();
   const pier = memorialPier(solids),
-    bell = bellPassage();
-  const harbor = harborWatch();
-  const watch = nightWatch(pos);
+    bell = !seven && bellPassage();
+  const harbor = !seven && harborWatch();
+  const watch = !seven && nightWatch(pos);
+  const night =
+    seven &&
+    sevenNights(pos, brother, (v) => {
+      objective = v;
+      assist = false;
+      face();
+    });
+  function camera(floor) {
+    let distance = (riding ? 19 : fly ? 10 : 6) * zoom;
+    cam.position.copy(p).addScaledVector(forward, -distance * cos(pitch));
+    cam.position.y += 2.3 - distance * sin(pitch);
+    cam.position.y = max(
+      cam.position.y,
+      floor(cam.position.x, cam.position.z) + 1.12,
+    );
+    cam.lookAt(p.clone().add(V(0, 1.5, 0)));
+  }
   update = (dt) => {
     let t = elapsed;
     animate(t);
     pier(t);
-    if (harbor(dt, riding || ending)) {
+    if (!seven && harbor(dt, riding || ending)) {
       bell.tick(dt, true, false);
       scene.userData.airborne = true;
       watch(dt, true);
@@ -604,7 +624,7 @@ function coast() {
     ride.enabled = !riding && !ending && p.distanceTo(rayfish.position) < 46;
     if (
       assist &&
-      focus !== null &&
+      (seven || focus !== null) &&
       !drag &&
       abs(pendingX) + abs(pendingY) < 0.005
     )
@@ -615,7 +635,7 @@ function coast() {
       pitch = -0.24;
     }
 
-    let input = riding ? V() : inputs(),
+    let input = riding || (seven && night.choosing()) ? V() : inputs(),
       moving = input.lengthSq() > 0.01,
       fast = keys.ShiftLeft || keys.ShiftRight;
     if (ending && moving) ending = false;
@@ -705,6 +725,15 @@ function coast() {
     sun.target.position.copy(p);
     sun.target.updateMatrixWorld();
     sun.position.copy(p).add(V(45, 38, -65));
+    if (seven) {
+      camera(floor);
+      guide.hidden = riding || night.choosing();
+      const prev = objective;
+      objective = night.tick(dt, riding, fly, change);
+      if (prev !== objective || night.choosing() || p.distanceTo(objective) < 4)
+        assist = false;
+      return;
+    }
     sky.material.uniforms.night.value = 0.18 + 0.13 * sin(t * 0.017);
     if (book.fate === "stay") {
       sky.material.uniforms.night.value = 0.72;
@@ -830,14 +859,7 @@ function coast() {
       near ? near.fn : change,
     );
     watch(dt, ending || riding);
-    let distance = (riding ? 19 : fly ? 10 : 6) * zoom;
-    cam.position.copy(p).addScaledVector(forward, -distance * cos(pitch));
-    cam.position.y += 2.3 - distance * sin(pitch);
-    cam.position.y = max(
-      cam.position.y,
-      floor(cam.position.x, cam.position.z) + 1.12,
-    );
-    cam.lookAt(p.clone().add(V(0, 1.5, 0)));
+    camera(floor);
   };
 }
 
