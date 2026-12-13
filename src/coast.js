@@ -36,7 +36,7 @@ function coastGround(x, z) {
   );
 }
 function archipelago(solids) {
-  setup(0x183f74, 0xffc495, 0.0046);
+  setup(0x183f74, 0x9d9bc1, 0.0036);
   let land = terrain(
     coastGround,
     (x, z, y) =>
@@ -274,6 +274,7 @@ function archipelago(solids) {
       true,
     ).rotation.z = -a;
   }
+  if (!isSoftware) for (const r of ridge) r[4] *= 0.29;
   batch(scene, new T.CylinderGeometry(0.13, 1, 2, 7), ridge, false);
   const coastalForest = !isSoftware && typeof window !== "undefined";
   if (!coastalForest)
@@ -1516,6 +1517,49 @@ function pierGarden() {
         rand(0.45) - 0.225,
       ]);
     }
+  }
+  // Wind-blown ribbons of flowers follow the ground between the lanterns.
+  if (typeof window !== "undefined") {
+    const lawn = [],
+      clusters = [];
+    for (let j = 0; j < 10600; j++) {
+      const x = rand(21) - 10.5,
+        z = rand(22) - 17;
+      if (abs(x) < 1.88 + rand(0.37)) continue;
+      const y = coastGround(x, z),
+        wave = sin(x * 1.9 + sin(z * 1.2)) + sin(z * 1.7 + x * 0.6);
+      if (y < 1) continue;
+      const s = 0.19 + rand(0.36) + 0.065 * wave;
+      lawn.push([
+        x,
+        y + s * 0.32,
+        z,
+        s * 1.6,
+        s,
+        s * 1.6,
+        j % 3 ? 0x98a861 : 0xb69648,
+        0,
+        rand(tau),
+      ]);
+      if (wave > 0.72 && j % 2) {
+        const c = wave > 1.44 ? 0xffc18e : 0xd8d8ff;
+        clusters.push([
+          x,
+          y + s * 0.76,
+          z,
+          0.22,
+          0.26,
+          0.22,
+          c,
+          -0.62,
+          rand(tau),
+        ]);
+      }
+    }
+    groundCover(scene, new T.PlaneGeometry(), lawn, woodlandMat("grass"), 32);
+    const petal = woodlandMat("flower");
+    petal.emissive.set(0x754323);
+    groundCover(scene, new T.PlaneGeometry(), clusters, petal, 38);
   }
   patch(false);
   patch(true);

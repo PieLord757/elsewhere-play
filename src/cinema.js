@@ -40,9 +40,10 @@ function atmosphere() {
     }`;
   }
   installSky(u);
+  if (typeof window !== "undefined") mountainLight(u);
   // Keep atmospheric colors in shadow and direct light distinct.
-  ambient.groundColor.set(0xa48176);
-  ambient.color.set(0xc5e2ff);
+  ambient.groundColor.set(0x807383);
+  ambient.color.set(0xa7d2ff);
   sun.color.set(0xffdb97);
   sun.shadow.radius = 2;
   let loops = [],
@@ -98,6 +99,8 @@ function atmosphere() {
       return;
     matsSeen.add(m);
     if (m.userData.terrain) m.customProgramCacheKey = () => "bank-weather-v33";
+    if (m.userData.polished)
+      m.customProgramCacheKey = () => "archive-reflection";
     m.onBeforeCompile = (prog) => {
       prog.uniforms.sunClock = wind;
       prog.vertexShader =
@@ -138,6 +141,27 @@ function atmosphere() {
  outgoingLight+=vec3(.23,.126,.054)*grazing;
  #include <opaque_fragment>`,
           );
+      if (m.userData.polished) {
+        Object.assign(prog.uniforms, waterMirror.uniforms);
+        prog.fragmentShader =
+          "uniform sampler2D mirrorMap;uniform float mirrorEnabled;uniform mat4 mirrorMatrix;\n" +
+          prog.fragmentShader.replace(
+            "#include <opaque_fragment>",
+            `
+        if(mirrorEnabled>.5){
+         vec4 proj=mirrorMatrix*vec4(stonePos,1.);
+         vec2 uv=.5+.5*proj.xy/proj.w;
+         vec2 jitter=.002*normal.xy;
+         vec2 vertical=vec2(.0,.005);
+         vec3 reflected=texture2D(mirrorMap,uv+jitter).rgb*.4;
+         reflected+=texture2D(mirrorMap,uv+jitter+vertical).rgb*.3;
+         reflected+=texture2D(mirrorMap,uv+jitter-vertical).rgb*.3;
+         float sheen=.085+.35*pow(1.-abs(dot(normal,normalize(vViewPosition))),2.);
+         outgoingLight+=min(reflected,vec3(2.))*sheen*vec3(.83,.94,1.);
+        }
+        #include <opaque_fragment>`,
+          );
+      }
       if (m.userData.terrain) {
         prog.uniforms.landGrass = { value: surfacePair("grass")[0] };
         prog.uniforms.landRock = { value: surfacePair("rock")[0] };
@@ -234,9 +258,11 @@ function atmosphere() {
       lamps.push(wick);
     }
   }
+  const lightPath = scene.getObjectByName("Lantern walk")?.userData.lightPath;
   const orrery = scene.getObjectByName("orrery");
   artTick = () => {
     for (const light of lamps) light.visible = graphics.level < 2;
+    lightPath?.();
     if (orrery) orrery.rotation.z = time * 0.056;
     if (mode === 2) {
       ambient.intensity = base + 0.32 * (1 - u.night.value);
@@ -306,12 +332,23 @@ function filmPass() {
  rgb*=1.-.048*ao;
  rgb+=.018*haze+.24*texture2D(lightMap,uv).rgb;
  vec3 mistLight=mix(vec3(1.,.71,.38),vec3(.42,.64,1.),step(2.5,realm));
- rgb+=texture2D(beams,uv).r*beamGain*mistLight;
+ if(beamGain>0.){
+   vec3 veil=texture2D(beams,uv).rgb;
+   float depthFog=veil.g*(realm==3.?.34:.77)*smoothstep(2.,14.,z);
+   rgb*=1.-depthFog*.47;
+   rgb+=veil.r*beamGain*mistLight+depthFog*vec3(.134,.189,.264);
+   rgb+=veil.b*mistLight*beamGain*4.;
+ }
 
  rgb+=scatter*.017*flare.z*max(0.,1.-length(uv-flare.xy));
- rgb*=vec3(1.03,.984,1.015);
+ // Cool ambient occlusion with warm highlights. Preserve color in sunlit clouds.
+ float luminance=dot(rgb,vec3(.2126,.7152,.0722));
+ rgb*=mix(vec3(.87,1.01,1.16),vec3(1.06,1.02,.98),smoothstep(.025,.52,luminance));
+ rgb*=.93;
+ rgb+=vec3(.001,.004,.008);
  rgb=mix(vec3(.004,.012,.022),rgb,1.-.085*exp(-rgb.g*3.));
- rgb=(rgb*(2.02*rgb+.11))/(rgb*(1.88*rgb+.57)+.145);
+ rgb=(rgb*(2.14*rgb+.079))/(rgb*(2.05*rgb+.62)+.142);
+ rgb=mix(vec3(dot(rgb,vec3(.2126,.7152,.0722))),rgb,.93);
  rgb*=1.-.38*dot(uv-.5,uv-.5);
  gl_FragColor=vec4(rgb,1.);
  #include <colorspace_fragment>
@@ -339,7 +376,9 @@ function filmPass() {
     renderer.render(film?.establish ? scene : film?.stage?.set || scene, cam);
     const beams = shafts(ortho, w, h);
     u.beams.value = beams;
-    u.beamGain.value = beams ? 0.062 * min(1, sun.intensity / 3) : 0;
+    u.beamGain.value = beams
+      ? (mode === 2 ? 0.132 : 0.062) * min(1, sun.intensity / 3)
+      : 0;
     u.realm.value = mode;
     quad.material = soften;
     u.src.value = target.texture;
@@ -457,7 +496,46 @@ function featherTrees(parent, leaves) {
   );
   groundCover(parent, rod, twigs, new T.MeshLambertMaterial(), 45);
 }
-let cloudMap;
+let cloudMap, alpineMap;
+const dawnReady = { value: 0 };
+function mountainLight(u) {
+  if (isSoftware || expedition || skyChapter || mode === 1) return;
+  if (!alpineMap) {
+    alpineMap = new T.TextureLoader().load(
+      new URL("alpine.webp", sheetBase).href,
+      () => {
+        dawnReady.value = 1;
+      },
+    );
+    alpineMap.colorSpace = T.SRGBColorSpace;
+    alpineMap.wrapS = T.MirroredRepeatWrapping;
+  }
+  u.rangeMap = { value: alpineMap };
+  u.rangeReady = dawnReady;
+  sky.material.fragmentShader =
+    "uniform sampler2D rangeMap; uniform float rangeReady;\n" +
+    sky.material.fragmentShader.replace(
+      "gl_FragColor=vec4(c,1.);",
+      `
+ // Two mirrored hemispheres meet at the lateral meridians, fixed in world space.
+ float longitude=atan(v.x,-v.z)/3.14159265;
+ float latitude=asin(clamp(v.y,-1.,1.));
+ float bearing=realm==4.?-.11:realm==2.?.24:.085;
+ vec2 st=vec2(.5+longitude+bearing,.244+latitude*1.23);
+ vec3 peaks=texture2D(rangeMap,st).rgb;
+ float weight=smoothstep(-.03,.15,st.y)*(1.-smoothstep(.79,1.,st.y));
+ float twilight=max(night,realm==4.?.42:0.);
+ vec3 tint=mix(vec3(1.09,1.03,1.05),vec3(.34,.43,.94),twilight);
+ float glow=smoothstep(.42,.99,peaks.r);
+ vec3 rangeLight=peaks*tint*(1.12+glow*1.55);
+ rangeLight+=mix(vec3(.038,.047,.059),vec3(.019,.017,.044),twilight);
+ if(realm==4.)rangeLight+=vapor*vec3(.31,.21,.55);
+ if(realm==3.)rangeLight+=vapor*vec3(.86,.36,.67);
+ c=mix(c,rangeLight,rangeReady*weight*(realm==3.?.79:.96));
+ gl_FragColor=vec4(c,1.);`,
+    );
+}
+
 function installSky(u) {
   if (typeof window === "undefined") return;
   cloudMap ??= new T.TextureLoader().load(

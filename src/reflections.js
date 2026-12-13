@@ -7,13 +7,20 @@ function registerWaterMirror(material) {
     isSoftware ||
     skyChapter ||
     expedition ||
-    (mode !== 0 && !onCoast())
+    (mode !== 0 && !onCoast() && !material.userData.polished)
   )
     return material;
   const mirror = new T.PerspectiveCamera();
   mirror.layers.set(29);
   const state = {
     owner: scene,
+    uniforms: material.userData.polished
+      ? {
+          mirrorEnabled: { value: 0 },
+          mirrorMap: { value: null },
+          mirrorMatrix: { value: new T.Matrix4() },
+        }
+      : material.uniforms,
     material,
     mirror,
     surface: null,
@@ -70,7 +77,8 @@ function selectReflectedScenery(state) {
       (o.isMesh &&
         !o.material.transparent &&
         !leaves.has(o) &&
-        (o.isInstancedMesh ||
+        (state.material.userData.polished ||
+          o.isInstancedMesh ||
           o.geometry.type === "PlaneGeometry" ||
           Math.max(o.scale.x, o.scale.y, o.scale.z) >= 1.15))
     )
@@ -114,7 +122,7 @@ function setMirrorView(state, h) {
 function updateWaterMirror() {
   const state = waterMirror;
   if (!state || scene !== state.owner) return;
-  const u = state.material.uniforms;
+  const u = state.uniforms;
   if (
     !quality ||
     graphics.level >= 2 ||
@@ -129,6 +137,8 @@ function updateWaterMirror() {
   if (
     !surface ||
     !surface.visible ||
+    !surface.parent.visible ||
+    surface.parent.parent?.visible === false ||
     cam.position.y <= surface.position.y + 0.06
   ) {
     u.mirrorEnabled.value = 0;
@@ -139,7 +149,12 @@ function updateWaterMirror() {
   const low = graphics.level === 1;
   if (u.mirrorEnabled.value && time - state.last < (low ? 0.095 : 0.049))
     return;
-  if (!setMirrorView(state, surface.position.y)) {
+  if (
+    !setMirrorView(
+      state,
+      surface.position.y + (state.material.userData.polished ? 0.03 : 0),
+    )
+  ) {
     u.mirrorEnabled.value = 0;
     return;
   }

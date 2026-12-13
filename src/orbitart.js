@@ -35,8 +35,25 @@ function umbraSky() {
  vec3 golden=mix(vec3(1.4,.39,.09),vec3(.06,.88,1.15),power);
  vec3 rim=golden*(glow+exp(-e*32.)*2.)+vec3(2.7,2.2,1.7)*exp(-e*112.);
  rim+=vec3(1.7,.98,.48)*(.22/(.007+cusp*4.)+exp(-cusp*9.));
- vec3 dark=vec3(.003,.006,.019)+vec3(.014,.022,.035)*r*r;
+ float limb=pow(clamp(r/.78,0.,1.),6.);
+ vec2 crust=d*11.+vec2(.004*clock,0.);
+ float mineral=gas(crust)+.43*gas(3.1*crust)+.24*gas(9.7*crust);
+ vec3 dark=vec3(.002,.003,.013)+vec3(.012,.016,.029)*mineral*(.18+limb*2.3);
+ dark+=golden*.11*limb*gas(crust*4.);
+ // Rising arcs follow the curved photosphere. Thread several strands
+ // around the same pair of footpoints so each plume lifts as one.
  vec3 c=mix(rim,dark,edge);
+ for(int i=0;i<6;i++){
+   float k=float(i),a0=k*2.4+.16*sin(k+clock*.04);
+   vec2 tangent=vec2(cos(a0),sin(a0));
+   vec2 local=vec2(dot(d,vec2(-tangent.y,tangent.x)),dot(d,tangent)-.763);
+   float span=.078+.031*sin(k*3.31);
+   float altitude=.095+.056*cos(k+clock*.32);
+   float flux=length(local/vec2(span,altitude));
+   float threads=sin(flux*62.+clock*1.4+k)*.35+.65;
+   c+=golden*(1.-edge)*exp(-abs(flux-1.)*5.)*threads*1.85;
+ }
+
  float alpha=max(edge,1.-smoothstep(.04,1.19,arc));
  // A tilted equatorial dust belt, split into narrow gaps by shepherd moons.
  vec2 m=mat2(.973,-.23,.23,.973)*d;

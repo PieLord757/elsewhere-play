@@ -507,7 +507,7 @@ function gem(parent, x, y, z, c = 0xffea95) {
   return a;
 }
 function eons() {
-  setup(0x347fbe, 0xffdab3, 0.0095);
+  setup(0x347fbe, 0xffdab3, 0.0074);
   const ground = (x, z) =>
     0.45 * sin(0.18 * x + 0.1 * z) +
     0.34 * cos(0.34 * z) +
@@ -515,13 +515,51 @@ function eons() {
     0.023 * max(0, abs(x) - 10) ** 1.89 +
     max(0, z - 12) * 0.38 -
     2.4 * exp(-((x - 7 * sin(z * 0.13)) ** 2) / 17);
-  let land = terrain(ground, () => 0xffffff),
+  // Keep the trail, NPC anchors and waterworks intact. Beyond the walkable
+  // bank, break the old parabolic wall into a series of forested spurs.
+  const bankHeight = (x, z) => {
+    const t = smooth(36, 58, abs(x)),
+      d = abs(x) - 45;
+    const spine =
+      sin(0.113 * z + 0.07 * x) +
+      0.55 * cos(0.24 * x - 0.14 * z) +
+      0.26 * sin(0.83 * x + 0.23 * z);
+    return mix(
+      ground(x, z),
+      8 + 0.095 * d + spine * 4.8 + 1.1 * sin(z * 0.53 + x * 0.27),
+      t,
+    );
+  };
+  let land = terrain(bankHeight, (x, z, y) =>
+      C(0xffffff).lerp(C(0x749da4), smooth(25, 58, abs(x))),
+    ),
     lake = water(0x1e9caa, -1.3),
     grove = group(),
     city = group(),
     dust = mote(),
     pts = [];
   riverHorizon(ground, city);
+  if (!isSoftware && typeof window !== "undefined") {
+    const random = seeded(397),
+      pines = [];
+    for (let i = 0; i < 1900; i++) {
+      const x = (i % 2 ? 1 : -1) * (36 + random(40)),
+        z = random(124) - 80,
+        h = 2 + random(6);
+      pines.push([
+        x,
+        bankHeight(x, z) + h * 0.36,
+        z,
+        h * 0.73,
+        h,
+        h * 0.73,
+        [0x34564c, 0x526552, 0x65714f, 0x305555][i % 4],
+        0,
+        random(tau),
+      ]);
+    }
+    batch(scene, woodlandCross(1, 1), pines, false, woodlandMat("pine"));
+  }
   for (let i = 0; i < 230; i++) {
     let x = r(-44, 44),
       z = r(-39, 35);
@@ -544,7 +582,7 @@ function eons() {
     lows = [0xffcea0, 0xffddb0, 0xbdebd8, 0xffad94];
   let age = 0.33;
   p.set(0, 0, 34);
-  pitch = -0.156;
+  pitch = -0.063;
   slider.hidden = false;
   slider.value = 330;
   const market = quayDetails(city, ground);
@@ -566,7 +604,7 @@ function eons() {
     land.material.color.copy(col(colors));
     sky.material.uniforms.high.value.copy(col(tops));
     sky.material.uniforms.low.value.copy(col(lows));
-    scene.fog.color.copy(col(lows));
+    scene.fog.color.copy(col(lows)).lerp(C(0x90b4c4), 0.48);
     sun.position.set(42 * cos(age * 3.6), 13 + 16 * sin(age * PI), -45);
     lake.position.y = -3.5 + 2.64 * smooth(0, 0.89, v) + 6 * flood;
     city.scale.y =
@@ -673,7 +711,25 @@ function gravity() {
       a,
     ]);
   }
-  batch(scene, ball, debris, false);
+  if (isSoftware || typeof window === "undefined")
+    batch(scene, ball, debris, false);
+  else {
+    // Carve the rubble in sphere coordinates to keep texture seams closed.
+    const rock = new T.IcosahedronGeometry(1, 2),
+      vertices = rock.attributes.position;
+    for (let i = 0; i < vertices.count; i++) {
+      const x = vertices.getX(i),
+        y = vertices.getY(i),
+        z = vertices.getZ(i);
+      const k =
+        0.93 +
+        0.16 * sin(5 * x + 3 * y) * cos(7 * z - 2 * y) +
+        0.055 * sin(13 * x - 8 * z + 5 * y);
+      vertices.setXYZ(i, x * k, y * k, z * k);
+    }
+    rock.computeVertexNormals();
+    finishSurface(batch(scene, rock, debris, false), "rock", 2, 1);
+  }
   p.set(0, 1.7, 20);
   pitch = 0.18;
   let radio = broadcast(planets, loc, go);

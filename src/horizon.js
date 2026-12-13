@@ -58,6 +58,7 @@ function riverHorizon(ground, city) {
         side: T.DoubleSide,
       }),
     );
+    if (!isSoftware) cliffs.scale.y = 0.24;
     scene.add(cliffs);
   }
   const y = ground(0, 34);

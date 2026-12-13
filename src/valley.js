@@ -1812,7 +1812,34 @@ function redleafPilgrimage(land) {
       2,
     );
   const fire = batch(grove, cube, light, false, new T.MeshBasicMaterial());
-  fire.material.color.multiplyScalar(2.7);
+  fire.material.color.multiplyScalar(3.5);
+  if (limbs) {
+    // Reuse the two closest lamps. Keeping a fixed light count avoids
+    // recompiling all the materials when the traveller passes a gate.
+    const wicks = light.slice(0, 2).map(() => {
+      const point = new T.PointLight(0xff9139, 19, 7.6);
+      scene.add(point);
+      return point;
+    });
+    grove.userData.lightPath = () => {
+      for (let k = 0; k < wicks.length; k++) {
+        let nearest = Infinity;
+        for (let i = k; i < light.length; i += 2) {
+          const [x, y, z] = light[i],
+            d = (x - p.x) ** 2 + (z - p.z) ** 2;
+          if (d < nearest) {
+            nearest = d;
+            wicks[k].position.set(x, y, z);
+          }
+        }
+        wicks[k].intensity =
+          (29 + 2 * sin(time * 4 + k) + sin(time * 7)) *
+          (1 - smooth(180, 490, nearest));
+      }
+    };
+    grove.name = "Lantern walk";
+    grove.userData.lightPath();
+  }
   if (limbs) {
     for (const tuft of leaf) {
       tuft[3] *= 3.1;

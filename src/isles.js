@@ -966,6 +966,11 @@ function meridianWorkshop(rooms) {
     0,
   );
   paint(floor, "slate", 5, 5);
+  if (!isSoftware && typeof window !== "undefined") {
+    floor.material.userData.polished = true;
+    floor.material.bumpScale = 0.015;
+    registerWaterMirror(floor.material);
+  }
   const fittings = [],
     feet = [],
     papers = [],

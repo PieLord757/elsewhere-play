@@ -36,12 +36,16 @@ function probe() {
   window.addEventListener("unhandledrejection", (e) => report(e.reason));
   console.error = (...args) => report(args.join(" ").slice(0, 600));
   const images = [];
-  window.Image = class extends Image {
-    constructor(...args) {
-      super(...args);
+  // Three.js creates images with createElementNS. Material sheets use new Image.
+  const proto = HTMLImageElement.prototype,
+    source = Object.getOwnPropertyDescriptor(proto, "src");
+  Object.defineProperty(proto, "src", {
+    ...source,
+    set(url) {
       images.push(this);
-    }
-  };
+      source.set.call(this, url);
+    },
+  });
   window.addEventListener("load", () => {
     document.querySelector("#skip").click();
     let frames = 0;
@@ -60,8 +64,10 @@ function probe() {
         /\.webp$|^data:image\/webp/.test(i.src),
       );
       if (
-        !sheets.length ||
-        sheets.some((i) => !i.naturalWidth || i.width !== i.height)
+        !sheets.some((i) => i.naturalWidth === i.naturalHeight) ||
+        (location.pathname !== "/falling-up/" &&
+          !sheets.some((i) => i.naturalWidth === 3 * i.naturalHeight)) ||
+        sheets.some((i) => !i.naturalWidth || !i.naturalHeight)
       )
         return report("Missing detail textures. Check hardware acceleration.");
       report("ok");
@@ -107,6 +113,7 @@ const server = http.createServer((req, res) => {
     !offline &&
     [
       "/game.js",
+      "/alpine.webp",
       "/earth.webp",
       "/masonry.webp",
       "/Cinzel.ttf",
