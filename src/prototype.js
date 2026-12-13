@@ -397,7 +397,7 @@ function terrain(height, palette, size = 170, res = 156) {
   } else dress(m, 0, size / 6, size / 6, 0.12);
   return m;
 }
-function trees(parent, points, colors) {
+function trees(parent, points, colors, growingForest = false) {
   let trunks = [],
     leaves = [];
   for (let [x, y, z, s] of points) {
@@ -431,7 +431,7 @@ function trees(parent, points, colors) {
     }
   }
   if (!isSoftware && typeof window !== "undefined" && points.length)
-    return woodlandTrees(parent, points, leaves);
+    return woodlandTrees(parent, points, leaves, growingForest);
   batch(parent, rod, trunks);
   // A full forest draws these crowns in the sun, camera and water passes.
   // The detailed outer leaves hide the simpler core.
@@ -533,7 +533,7 @@ function eons() {
     pts.filter((q) => q[2] > 12),
     [0x69804a, 0x99a244, 0x748344],
   );
-  trees(grove, pts, [0x648236, 0xbcab43, 0xaab83e, 0x527e47]);
+  trees(grove, pts, [0x648236, 0xbcab43, 0xaab83e, 0x527e47], true);
   grass(grove, ground, (x, z) => ground(x, z) > -0.3);
   const district = clockDistrict(city, ground);
   // Preserve the legacy 125 house lots' random stream for later quests.

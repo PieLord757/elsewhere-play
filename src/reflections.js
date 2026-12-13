@@ -36,6 +36,30 @@ function registerWaterMirror(material) {
 function selectReflectedScenery(state) {
   const leaves = new Set(leafTiles.map((t) => t.mesh));
   scene.traverse((o) => {
+    // The river mirror is at most 640 pixels wide. Keep the original shore
+    // colors and normals, but sample every third vertex on its terrain grid.
+    if (
+      mode === 0 &&
+      o.material?.userData?.terrain &&
+      o.geometry.type === "PlaneGeometry"
+    ) {
+      const { widthSegments: w, heightSegments: h } = o.geometry.parameters;
+      if (w % 3 === 0 && h % 3 === 0) {
+        const g = o.geometry.clone(),
+          idx = [];
+        for (let row = 0; row < h; row += 3)
+          for (let col = 0; col < w; col += 3) {
+            const a = row * (w + 1) + col,
+              b = a + 3 * (w + 1);
+            idx.push(a, b, a + 3, b, b + 3, a + 3);
+          }
+        g.setIndex(idx);
+        state.riverbed = new T.Mesh(g, o.material);
+        state.riverbed.layers.set(29);
+        state.land = o;
+        return;
+      }
+    }
     if (o.material === state.material) {
       state.surface = o;
       return;
@@ -52,6 +76,7 @@ function selectReflectedScenery(state) {
     )
       o.layers.enable(29);
   });
+  if (state.riverbed) state.land.add(state.riverbed);
 }
 
 // Mirror the viewing basis across y = h. Make the water the near clip plane

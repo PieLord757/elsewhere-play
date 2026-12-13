@@ -154,7 +154,7 @@ function woodlandLimbs() {
     colors = [],
     indices = [],
     random = seeded(3901);
-  function grow(base, tip, radius, color) {
+  function grow(base, tip, radius, color, twig = false) {
     const d = tip.clone().sub(base),
       length = d.length();
     if (length < 0.001) return;
@@ -164,8 +164,8 @@ function woodlandLimbs() {
     right.cross(direction).normalize();
     const forward = direction.clone().cross(right),
       bark = C(color).multiplyScalar(1.87),
-      sides = radius > 0.55 ? 20 : radius > 0.2 ? 10 : 6,
-      steps = radius > 0.55 ? 9 : radius > 0.2 ? 5 : 3,
+      sides = twig ? 5 : radius > 0.55 ? 20 : radius > 0.2 ? 10 : 6,
+      steps = twig ? 1 : radius > 0.55 ? 9 : radius > 0.2 ? 5 : 3,
       phase = random(tau),
       repeats = max(1, Math.round((tau * radius) / 1.4)),
       bend = min(0.11 * length, radius * 0.68),
@@ -224,11 +224,17 @@ function woodlandLimbs() {
 
 // The core sprays stay visible at every distance. Drop the small twigs
 // independently using the existing camera and frame-time budgets.
-function woodlandCrowns(parent, crowns, edges = [], species = "maple") {
+function woodlandCrowns(
+  parent,
+  crowns,
+  edges = [],
+  species = "maple",
+  sprayCount = 7,
+) {
   const random = seeded(607),
     sprays = [];
   for (const [x, y, z, w, h, d, color] of crowns) {
-    for (let i = 0; i < 7; i++) {
+    for (let i = 0; i < sprayCount; i++) {
       const a = i * 2.4 + random(0.34);
       sprays.push([
         x + sin(a) * w * 0.44,
@@ -249,9 +255,15 @@ function woodlandCrowns(parent, crowns, edges = [], species = "maple") {
   batch(parent, plane, sprays, true, mat);
   groundCover(parent, plane, edges, mat, 39);
 }
-function woodlandTrees(parent, points, crowns) {
+function woodlandTrees(parent, points, crowns, forest) {
   const limbs = woodlandLimbs(),
     random = seeded(2043);
+  // The permanent trees on the upper bank survive every era. The growing
+  // forest shares their seed and must not draw a second trunk in the same spot.
+  if (forest) {
+    crowns = crowns.filter((_, i) => points[Math.floor(i / 9)][2] <= 12);
+    points = points.filter((row) => row[2] <= 12);
+  }
   let j = 0;
   for (const [x, y, z, s] of points) {
     const foot = V(x, y - 0.34 * s, z),
@@ -266,12 +278,12 @@ function woodlandTrees(parent, points, crowns) {
         tip = V(px, py, pz);
       const joint = fork.clone().lerp(tip, 0.56);
       joint.y -= s * random(0.43);
-      limbs.grow(fork, joint, s * 0.14, 0x4e352a);
-      limbs.grow(joint, tip, s * 0.084, 0x58392e);
+      limbs.grow(fork, joint, s * 0.14, 0x4e352a, forest);
+      limbs.grow(joint, tip, s * 0.084, 0x58392e, forest);
     }
   }
   limbs.plant(parent);
-  woodlandCrowns(parent, crowns, [], "broadleaf");
+  woodlandCrowns(parent, crowns, [], "broadleaf", forest ? 5 : 7);
 }
 
 function woodlandMeadow(start) {
