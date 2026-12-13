@@ -58,6 +58,11 @@ require("esbuild").buildSync({
       "packs.js",
       "citysaga.js",
       "tides.js",
+      "orchard.js",
+      "slingshot.js",
+      "wildheart.js",
+      "clockwork.js",
+      "lanternsea.js",
       "controls.js",
     ]
       .map(read)
@@ -123,6 +128,6 @@ for (let [i, n] of [
       "<style>",
       `<meta property="og:type" content="website"><meta property="og:title" content="${title}"><meta property="og:description" content="${desc}"><meta name="description" content="${desc}"><meta property="og:image" content="${image}"><meta property="og:url" content="${root + (n ? n + "/" : "")}"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:image" content="${image}"><meta name="twitter:title" content="${title}"><meta name="twitter:description" content="${desc}"><style>`,
     )
-    .replace('game.js"', 'game.js?v=45"');
+    .replace('game.js"', 'game.js?v=46"');
   fs.writeFileSync(path + "index.html", html);
 }

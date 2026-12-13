@@ -2,6 +2,7 @@
 // Population changes only when a player settles a dispute, never on a clock.
 function packSaga(floor, spawn, arch, flies, seen, shifting) {
   if (learning) return hollowBell(floor, spawn, arch, shifting);
+  if (frontierRequested) return emberMigration(floor, spawn, arch, shifting);
   const territories = [
     // Name, keeper, camp, itinerary, testimony, discovery, named shadow
     [
@@ -155,6 +156,8 @@ function packSaga(floor, spawn, arch, flies, seen, shifting) {
     Number.isInteger(book.huntIndex) &&
     book.huntIndex >= 0 &&
     book.huntIndex < 9;
+  if (!hunting) tool("The Ember Migration", () => requestFrontier(true));
+  const legacy = hunting ? null : book.migration?.gift;
   const origin = hunting ? "" : book.origin?.choice;
   const gift =
     origin === "bell"
@@ -245,7 +248,7 @@ function packSaga(floor, spawn, arch, flies, seen, shifting) {
   const ground = (x, z, dy = 0) => V(x, floor(x, z) + dy, z);
   const camp = (i) => ground(territories[i][2], territories[i][3]);
   const near = (v) => Math.hypot(v.x - p.x, v.z - p.z);
-  const health = () => 6 + 2 * s.hide;
+  const health = () => 6 + 2 * s.hide + (legacy === "Grove" ? 2 : 0);
   const settled = () => s.wilds.filter((v) => v.pledge).length;
   const color = [
     0xff6738, 0x53d6f4, 0xffbb48, 0xbbdbff, 0x76ffcb, 0xffda40, 0xbcaaff,
@@ -461,7 +464,7 @@ function packSaga(floor, spawn, arch, flies, seen, shifting) {
     guideAnimal,
     called = 0;
   const previous = new Map();
-  const power = () => 2 + s.power + (s.settlers >= 3 ? 1 : 0);
+  const power = () => 2 + s.power + (s.settlers >= 3 ? 1 : 0) + (legacy === "Village" ? 1 : 0);
   const nr = () => Math.min(7, 3 + Math.floor(s.place / 3) + s.winter);
 
   let beast = null,
@@ -1265,6 +1268,7 @@ function packSaga(floor, spawn, arch, flies, seen, shifting) {
     hint();
   }
   journal = () =>
+    (legacy ? "<h3>The Ember Migration</h3><p>" + (legacy === "Grove" ? "The grove adds two hearts." : "The village adds one damage per strike.") + "</p>" : "") +
     (gift ? "<h3>The Hollow Bell</h3><p>" + gift + "</p>" : "") +
     (hunting
       ? "<h3>Dream hunt</h3><p>Leave the hunt to resume your campaign. Hunts have their own relics. No amber or pledges cross over. The clock runs from engagement to the final blow. Defeat every rival without taking damage to earn all nine flawless crowns.</p>"

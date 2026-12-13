@@ -541,6 +541,7 @@ function soul(runInfo = null) {
   const region = (x, z) =>
     clamp(Math.floor((x + 900) / 600), 0, 2) +
     3 * clamp(Math.floor((z + 900) / 600), 0, 2);
+  const migration = frontierRequested && raid && sagaActive();
   function land(x, z) {
     let d = Math.hypot(x, z),
       b =
@@ -551,13 +552,16 @@ function soul(runInfo = null) {
     let hill =
       72 * exp(-((x + 480) ** 2 + (z - 156) ** 2) / 43000) +
       54 * exp(-((x - 192) ** 2 + (z + 320) ** 2) / 28000);
-    return (
+    const height = (
       5 +
       sin(0.14 * x) * 0.38 +
       cos(0.15 * z) * 0.37 +
       smooth(19, 180, d) * (b + hill + 6) +
       smooth(820, 1080, d) * 65
     );
+    if (!migration) return height;
+    const edge = max(abs(x+360)-60,abs(z-320)-106);
+    return mix(15 + 0.045*(z-320) + 0.45*sin(.14*x) + 0.52*cos(.13*z), height, smooth(0,68,edge));
   }
   const floor = (x, z) => max(0.18, land(x, z));
   let greens = [
@@ -594,6 +598,7 @@ function soul(runInfo = null) {
       s = r(2.3, 7.8),
       area = region(x, z);
     if (
+      (migration && abs(x+360)<49 && abs(z-320)<100) ||
       y < 0.8 ||
       (abs(x) < 6 && abs(z) < 32) ||
       quests.some((q) => Math.hypot(x - q[1], z - q[2]) < 15)

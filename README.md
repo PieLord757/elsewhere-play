@@ -1,5 +1,49 @@
 # Elsewhere
 
+## Five new chapters
+
+Each chapter has two endings. Your choice changes the main campaign on the same browser and device.
+
+### Afterlife
+
+[Play The Sea of Names](https://sathwik.com/elsewhere-play/afterlife/?chapter=frontier). Follow three lantern moths through the mountains. Shield the letters from waves. Decide which of your brother’s secrets to share.
+
+Press Space to spread your wings. Press F to follow a moth. Hold W to fly. Press C just before a wave hits.
+
+### Soulshift
+
+[Play The Ember Migration](https://sathwik.com/elsewhere-play/soulshift/?chapter=frontier). Track calves as a fox. Break locks as a bear. Lead the herd through fire as a wolf. Face the guardian and choose who receives your help.
+
+Click an animal to shift. Press C to call one nearby. Press Space to use its ability.
+
+### Worlds Within
+
+[Play The Clockwork Republic](https://sathwik.com/elsewhere-play/worlds-within/?chapter=frontier). Fly a mechanical moth between four moving towns. Evacuate families and intercept three stolen keys while an automaton hunts you.
+
+Press F to aim. Hold Shift to dash. Press Q to change size. Press Space to interact.
+
+### Falling Up
+
+[Play The Gravity Choir](https://sathwik.com/elsewhere-play/falling-up/?chapter=frontier). Intercept six stranded scientists. Match their speed and survive plasma surges. Choose between hull repairs and delivery income.
+
+Hold W to intercept. Press F for free flight. Use Q to shield the ship. Press Space to rescue.
+
+### Eons
+
+[Play The Glass Orchard](https://sathwik.com/elsewhere-play/eons/?chapter=frontier). Defend four trees across time. Your earlier movements and pulses replay alongside you. Choose between a wider pulse and a faster recovery.
+
+Press F to face the tree. Walk to it with W. Press Space to begin. Pulse with Space. Recall echoes with C.
+
+Run the chapter simulations from `src` with `for chapter in orchard wildheart slingshot clockwork lanternsea; do node simulate.cjs --$chapter || exit 1; done`. Run `node build.cjs` and then `CHAPTERS=frontier node render.test.cjs` for the Chrome checks.
+
+## Eons
+
+[Play The Glass Orchard](https://sathwik.com/elsewhere-play/eons/?chapter=frontier). Defend four trees across time. Your earlier movements and pulses replay alongside you. Choose between a wider pulse and a faster recovery.
+
+Press F to face the tree. Walk to it with W. Press Space to begin. Pulse with Space. Recall echoes with C.
+
+Run the chapter simulations from `src` with `for chapter in orchard wildheart slingshot clockwork lanternsea; do node simulate.cjs --$chapter || exit 1; done`. Run `node build.cjs` and then `CHAPTERS=frontier node render.test.cjs` for the Chrome checks.
+
 ## Eons
 
 [Play Floodline](https://sathwik.com/elsewhere-play/eons/?chapter=flood). Take a two-seat skiff into a flooded market. Each pilot brings a different skill. Land your crew at the red arch, then lock three flood wheels and choose which bank survives. Return to River Crown to visit the orchard or foundry. Finish the rescue to unlock the night crossing.

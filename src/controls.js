@@ -7,7 +7,16 @@ if (typeof window !== "undefined") {
     if (expedition) storeRun();
   });
 }
+let frontierRequested = false;
+function requestFrontier(open) {
+  if (film) skip();
+  frontierRequested = open;
+  bellRequested = floodRequested = bossRequested = lessonRequested = false;
+  start(mode);
+}
 function start(i) {
+  if (!sagaActive() || lessonRequested || bossRequested || bellRequested || floodRequested)
+    frontierRequested = false;
   resetClash();
   if (i !== 0 || !sagaActive() || lessonRequested || bossRequested) bellRequested = false;
   if (i !== 0 || !sagaActive() || lessonRequested || bossRequested || bellRequested) floodRequested = false;
@@ -141,7 +150,7 @@ function start(i) {
       save();
     }
   } else missionIntro();
-  const query = floodRequested ? "?chapter=flood" : bellRequested ? "?chapter=bell" : learning
+  const query = frontierRequested ? "?chapter=frontier" : floodRequested ? "?chapter=flood" : bellRequested ? "?chapter=bell" : learning
     ? "?chapter=learn"
     : duel
       ? "?chapter=boss"
@@ -449,7 +458,9 @@ lessonRequested =
   new URLSearchParams(location.search).get("chapter") === "learn";
 bellRequested = new URLSearchParams(location.search).get("chapter") === "bell";
 floodRequested = new URLSearchParams(location.search).get("chapter") === "flood";
+frontierRequested = new URLSearchParams(location.search).get("chapter") === "frontier";
 sagaRequested =
+  frontierRequested ||
   floodRequested ||
   bellRequested ||
   lessonRequested ||

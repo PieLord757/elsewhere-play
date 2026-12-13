@@ -193,7 +193,7 @@ function atmosphere() {
   if (
     !skyChapter &&
     !expedition &&
-    ((mode === 4 && chambersMode) || mode === 3)
+    ((mode === 4 && chambersMode) || (mode === 3 && !frontierRequested))
   ) {
     for (let side of [-1, 1])
       lamp(

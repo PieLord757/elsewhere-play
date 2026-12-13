@@ -19,6 +19,7 @@ function fleetSaga(planets, loc) {
   const lesson = learning;
   const rescue = book.origin?.choice === "Night watch";
   const post = book.origin?.choice === "Air mail";
+  if (frontierRequested && !lesson) return gravityChoir(s, planets);
   if (directBoss && !lesson) {
     if (!s.hunt || s.hunt.ending)
       s.hunt = { round: 0, choices: [], failures: 0, seen: 0 };
@@ -614,7 +615,7 @@ function fleetSaga(planets, loc) {
     const dividends = s.ships.reduce((n, i) => n + 4 + s.ports[i] * 2, 0);
     const clean = f.seconds < 10 * f.plan.length ? 18 : 0;
     const gold = f.cup && !f.faults && f.seconds <= f.par;
-    const bonus = clean + f.salvage + (gold ? 150 : 0);
+    const bonus = clean + f.salvage + (gold ? 150 : 0) + (s.choirGift === "Caravan" ? 12 : 0);
     const payment = wage + sale + dividends + bonus;
     if (f.cup) {
       const previous = s.cups[key];
@@ -636,7 +637,7 @@ function fleetSaga(planets, loc) {
     stalled = false;
     s.hull = min(
       100,
-      s.hull + 15 + (s.choice[1] === 1 ? 15 : 0) + s.ports[s.port] * 4,
+      s.hull + 15 + (s.choirGift === "Jade" ? 20 : 0) + (s.choice[1] === 1 ? 15 : 0) + s.ports[s.port] * 4,
     );
     if (f.story) {
       s.stage++;
@@ -753,6 +754,9 @@ function fleetSaga(planets, loc) {
   rings.forEach((m) => (m.material = tint));
   const school = lesson ? firstLight() : null;
   if (school) return school.tick;
+  const choir = tool("The Gravity Choir", () => {
+    if (!film && !s.flight && !s.council) requestFrontier(true);
+  });
   const hunt = tool(
     s.hunt?.ending
       ? "Hunt again"
@@ -815,6 +819,9 @@ function fleetSaga(planets, loc) {
       : post
         ? "<h3>Air mail</h3><p>Your father’s rack carries one extra crate.</p>"
         : "") +
+    (s.choirGift ? "<h3>The Gravity Choir</h3><p>" + (s.choirGift === "Jade"
+      ? "The orbital workshops restore 20 extra hull at each docking."
+      : "The refugee convoy adds 12 credits to each delivery.") + "</p>" : "") +
     (s.hunt
       ? "<h3>Song of the giants</h3><p>" +
         s.hunt.choices.length +
@@ -906,7 +913,7 @@ function fleetSaga(planets, loc) {
   function refresh() {
     const ground = !s.flight && !s.council;
     const job = selected();
-    hunt.hidden = !ground || shop;
+    hunt.hidden = choir.hidden = !ground || shop;
     shopToggle.hidden = !ground;
     label(shopToggle, shop ? "Contracts" : "Shipyard");
     contracts.hidden = !ground || shop;

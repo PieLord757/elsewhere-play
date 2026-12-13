@@ -805,6 +805,8 @@ function coast() {
     let distance = (riding ? 19 : fly ? 10 : 6) * zoom;
     cam.position.copy(p).addScaledVector(forward, -distance * cos(pitch));
     cam.position.y += 2.3 - distance * sin(pitch);
+    const procession = night?.procession && fly && !riding;
+    if (procession) cam.position.y += distance * 0.34 * cos(pitch);
     cam.position.y = max(
       cam.position.y,
       floor(cam.position.x, cam.position.z) + 1.12,
@@ -821,6 +823,8 @@ function coast() {
     reach = clear < reach ? clear : mix(reach, clear, 1 - exp(-6 * dt));
     sight.at(reach, cam.position);
     cam.lookAt(sight.origin);
+    // Lower the courier in frame so the wing tips leave the moth visible.
+    if (procession) cam.rotateX(0.21);
     cam.rotateZ(player.rotation.z * rush * 0.18);
     const wide = min(136, fov() + rush * 8);
     if (abs(cam.fov - wide) > 0.025) {

@@ -185,6 +185,7 @@
         padding: 0.55em 0;
         border-bottom: 1px solid #ffe6aa66;
       }
+      #stories #frontier {color:#a6f2e6;font-weight:650}
       #stories #boss {
         color: var(--gold);
         font-weight: 700;
@@ -378,6 +379,7 @@
             <path d="M0 9h24m-8-8 8 8-8 8" /></svg
         ></a>
         <div id="stories" role="group" aria-label="Standalone stories">
+          <a id="frontier"></a>
           <a id="alternate"></a>
           <a id="flood" hidden>Floodline</a>
           <a id="bell" hidden>The Ninth Bell</a>
@@ -492,6 +494,11 @@
           "chapter=feature",
           "chapter=boss",
         );
+        find("#frontier").textContent = [
+          "The Glass Orchard", "The Gravity Choir", "The Ember Migration",
+          "The Clockwork Republic", "The Sea of Names",
+        ][current];
+        find("#frontier").href = first.href.replace("chapter=feature", "chapter=frontier");
         for (const route of ["flood", "bell"]) {
           const link = find("#" + route);
           link.hidden = current !== 0;
@@ -578,6 +585,7 @@
           e.key === "Enter" &&
           document.activeElement !== find("#saga") &&
           document.activeElement !== find("#play") &&
+          document.activeElement !== find("#frontier") &&
           document.activeElement !== find("#alternate") &&
           document.activeElement !== find("#flood") &&
           document.activeElement !== find("#bell") &&

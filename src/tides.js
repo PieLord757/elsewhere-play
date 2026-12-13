@@ -3,6 +3,9 @@
 // G gold, D drift, S surge, B chime, F fragile, R rolling shutters.
 function tideSaga(pos, brother, face) {
   if (learning) return paperFleet(pos, brother, face);
+  if (frontierRequested) return seaOfNames(pos, brother, face);
+  const mailGift = book.letters?.bond;
+  const letters = tool("The Sea of Names", () => requestFrontier(true));
   const paperGift = book.origin?.choice;
 
   const cast = [
@@ -500,7 +503,7 @@ function tideSaga(pos, brother, face) {
       title,
       path: makePath(i, score, seed),
       leg: 0,
-      cover: paperGift === "Harbor watch" ? 1 : 0,
+      cover: Number(paperGift === "Harbor watch") + Number(mailGift === "Watch"),
       combo: 0,
       misses: 0,
       bonus: 0,
@@ -546,6 +549,7 @@ function tideSaga(pos, brother, face) {
     let reward =
       3 +
       (paperGift === "Sky post" ? 2 : 0) +
+      (mailGift === "Post" ? 2 : 0) +
       min(3, state.strait.embers) +
       run.bonus +
       state.buildings[1] +
@@ -778,6 +782,7 @@ function tideSaga(pos, brother, face) {
   journal = () => {
     let s =
       "<h3>The Lantern Union</h3><p>Choose a keeper. Press Space to open your wings, F to track, W to fly. Talk nearby with Space. Fly a clean line for two bonus amber. Skim a rim for two more. After three errors, recover the last light. Return to the keeper after each route.</p><p>Green needs Shift. Violet breaks under a surge. Catch blue lights on the move. Wait outside red shutters until they open. Hover by a bell and press C in the white pulse.</p><p>Choose a sanctuary trade and spend amber between flights. Your upgrades rise on the landing island. Four flights per keeper unlock a final decision. Revisit each for fresh scored routes. Your last choice opens a path to Ivo. Follow the bright ring first. A faint ring shows the turn after it.</p>";
+    if (mailGift) s += "<h3>The Sea of Names</h3><p>" + (mailGift === "Watch" ? "Ivo shields one mistake each flight." : "Ivo adds two amber per delivery.") + "</p>";
     if (paperGift === "Harbor watch")
       s +=
         "<h3>The Paper Fleet</h3><p>Mara guards the coast. Her boat absorbs the first mistake on each flight.</p>";
@@ -976,6 +981,7 @@ function tideSaga(pos, brother, face) {
   };
   let autoLaunch = directBoss && !strait.active();
   function tick(dt, ride, fly, changeWings) {
+    letters.hidden = !!flight() || strait.active() || !!choice;
     if (autoLaunch) {
       autoLaunch = false;
       if (!fly && !ride) {

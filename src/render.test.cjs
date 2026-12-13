@@ -178,7 +178,7 @@ function probe() {
           !document
             .querySelector("#entries")
             .textContent.includes(
-              ["saga", "boss", "bell", "flood"].includes(chapter)
+              ["saga", "boss", "bell", "flood", "frontier"].includes(chapter)
                 ? "Campaign record"
                 : "Endings found",
             )
@@ -203,7 +203,7 @@ function target() {
     routes[index] +
     "/?variant=" +
     (index + 1) +
-    (features === "flood"
+    (features === "frontier" ? "&chapter=frontier" : features === "flood"
       ? "&chapter=flood"
       : features === "bell"
         ? "&chapter=bell"

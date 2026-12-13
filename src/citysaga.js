@@ -2,6 +2,7 @@
 // the seal. Buildings belong to a street, not a particular quest.
 function citySaga() {
   if (learning) return firstLightAtNightPost();
+  if (frontierRequested) return clockworkRepublic();
   const { rooms, titles, hues, lows, sparks, portals, districts } =
     glassStage();
   const archive = meridianWorkshop(rooms);
@@ -688,6 +689,7 @@ function citySaga() {
     invulnerable =
       1.4 +
       (refuge ? 0.6 : 0) +
+      (book.watch?.legacy === "Common hour" ? 0.85 : 0) +
       (s.wyrm.wins >= 2 ? 0.64 : 0) +
       0.24 * s.kits[2];
     toolReady = 4;
@@ -717,6 +719,8 @@ function citySaga() {
       )
       .join("");
     return (
+      (book.watch?.legacy ? "<h3>The Clockwork Republic</h3><p>" +
+        (book.watch.legacy === "Common hour" ? "The shared bell adds 0.85 seconds to shelter." : "Four independent clocks extend your stamp reach by 42 cm.") + "</p>" : "") +
       (originNote ? "<h3>First light</h3><p>" + originNote + "</p>" : "") +
       encounter.log() +
       "<h3>" +
@@ -1225,6 +1229,7 @@ function citySaga() {
         dist(stamp.position) <
         1.18 +
           (millGift ? 0.35 : 0) +
+          (book.watch?.legacy === "Free towns" ? 0.42 : 0) +
           (s.wyrm.wins >= 1 ? 0.31 : 0) +
           0.19 * s.kits[0] +
           0.055 * tier(previous, false)
@@ -1235,12 +1240,14 @@ function citySaga() {
       }
     }
   }
+  const republic = tool("The Clockwork Republic", () => requestFrontier(true));
   const encounter = nightPostWyrm(s, rooms, settle);
   update = (dt) => {
     if (s.wyrm.active) {
       shield.visible = false;
       return encounter.tick(dt);
     }
+    republic.hidden = !!world || !!s.taken || !!transit;
     encounter.challenge.hidden = !!world || !!s.taken || !!transit;
     clock += dt;
     invulnerable = max(0, invulnerable - dt);

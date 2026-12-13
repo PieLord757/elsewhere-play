@@ -21,7 +21,7 @@ function riverMotor(ground, lake, support = () => -Infinity) {
 
   function move(dt) {
     // The ferry and dragon scenes own both pose and camera.
-    if ((!bellRequested && book.kingdom?.serpent?.active) || book.seed?.lock) {
+    if ((!bellRequested && !frontierRequested && book.kingdom?.serpent?.active) || book.seed?.lock) {
       initialized = false;
       buffer = 0;
       held = !!keys.KeyG;

@@ -120,10 +120,12 @@ function kingdom(ground, lake, city, grove, ages) {
     s.serpent.active = true;
     save();
   }
+  if (frontierRequested) return glassOrchard(s, ground, lake, ages);
   if (floodRequested) return floodline(s, lake);
   if (bellRequested) return bellTower(s, ages);
   if (directBoss) awaken();
   if (s.serpent?.active) return riverSerpent(s, lake, city, grove, ages);
+  tool("The Glass Orchard", () => requestFrontier(true));
   tool(s.flood?.ending ? "Revisit the harbor" : "Rescue the harbor", () => {
     if (film) return;
     floodRequested = true;
@@ -211,6 +213,7 @@ function kingdom(ground, lake, city, grove, ages) {
         v +
         Number(k === legacyTrade) +
         Number(s.bells?.gift === k) +
+        Number(s.orchard?.legacy === k) +
         Number(harborOutcome === "Foundry" && k === 1) +
         Number(harborOutcome === "Gardens" && k === 2) +
         (k === scarcity && b.caches.length === 3 ? 2 : 0) +
@@ -847,6 +850,8 @@ function kingdom(ground, lake, city, grove, ages) {
     return report;
   }
   journal = () =>
+    (s.orchard?.legacy != null ? "<h3>The Glass Orchard</h3><p>" +
+      (s.orchard.legacy === 0 ? "The harvest gives every province an extra grain." : "The living orchard gives every province an extra water.") + "</p>" : "") +
     "<h3>Floodline</h3><p>" + (harborOutcome
       ? harborOutcome === "Gardens" ? "The reed orchard supplies one water in each province." : "Ina’s foundry supplies one iron in each province."
       : "Rescue four pilots and decide which bank to protect.") + "</p>" +
