@@ -257,3 +257,136 @@
     "9 crown hunts, parries, persistent relics, replay, story isolation passed",
   );
 }
+{
+  const mission = () => $("#mission").textContent;
+  const assess = (ok, label) => {
+    if (!ok)
+      throw Error(
+        label +
+          " " +
+          mission() +
+          " " +
+          $("#practice").textContent +
+          " " +
+          $("#status").textContent +
+          " " +
+          p.toArray(),
+      );
+  };
+  const useTool = (name) => {
+    const item = tools().find(
+      (el) => !el.hidden && el.textContent.startsWith(name),
+    );
+    assess(item, "Missing " + name);
+    item.onclick();
+    tick(0.12);
+  };
+  const go = (d = 3) => {
+    for (let k = 0; k < 130; k++) {
+      if (parseInt($("#status").textContent.match(/(\d+) m/)?.[1]) <= d) return;
+      extraKey("KeyF");
+      keys.KeyW = true;
+      tick(0.07);
+      keys.KeyW = false;
+    }
+    assess(false, "Lost route");
+  };
+  const interact = () => {
+    extraKey("KeyC");
+    tick(0.12);
+  };
+  for (const path of ["bell", "den"]) {
+    startLesson(2, true);
+    assess(mission().startsWith("Reach"), "No opening");
+    interact();
+    assess(mission().startsWith("Reach"), "Remote listen");
+    go();
+    interact();
+    assess(mission().startsWith("Borrow"), "No fox");
+    tap("fox");
+    tick(1.6);
+    act();
+    tick(0.08);
+    for (let k = 1; k <= 3; k++) {
+      if (k === 2) {
+        startLesson(2);
+        tap("fox");
+        tick(1.65);
+      }
+      assess(mission().includes(k + " of 3"), "Bad print " + k);
+      go();
+      act();
+      tick(0.1);
+    }
+    assess(mission().startsWith("Free"), "No fawn");
+    extraKey("KeyH");
+    tick(1.65);
+    useTool(path === "bell" ? "Warn Redleaf" : "Hide the fawn");
+    go();
+    tick(0.8);
+    interact();
+    assess(/echo/.test(mission()), "No duel");
+    startLesson(2);
+    go(7);
+    for (let i = 0; i < 40 && !mission().startsWith("Escape"); i++) tick(0.08);
+    assess(mission().startsWith("Escape"), "Missing dodge");
+    tick(2.9);
+    assess(mission().includes("echo"), "Miss should be safe");
+    for (let i = 0; i < 40 && !mission().startsWith("Escape"); i++) tick(0.08);
+    keys.KeyA = true;
+    tick(0.75);
+    keys.KeyA = false;
+    tick(2.1);
+    assess(mission().startsWith("Turn"), "Missed dodge");
+    go(7);
+    interact();
+    assess(mission().startsWith("Turn"), "Early parry worked");
+    for (let i = 0; i < 45 && !mission().startsWith("Parry"); i++) tick(0.09);
+    assess(mission().startsWith("Parry"), "No gold");
+    interact();
+    go();
+    for (let i = 0; i < 2; i++) {
+      act();
+      tick(0.8);
+    }
+    assess(mission().startsWith("Take"), "Unbroken shell");
+    go();
+    interact();
+    assess(
+      !learning &&
+        book.origin?.choice === path &&
+        book.packs?.place === 0 &&
+        !book.bell,
+      "No origin",
+    );
+    startSaga(2);
+    assess(
+      book.origin?.choice === path && journal().includes("The Hollow Bell"),
+      "No gift on reload",
+    );
+    // Test the actual first strike against the same shade in both saves.
+    go();
+    interact();
+    tick(0.6);
+    tap("fox");
+    tick(1.65);
+    for (let k = 0; k < 2; k++) {
+      go();
+      interact();
+    }
+    go();
+    const redleaf = book.packs.wilds[0];
+    assess(
+      redleaf.reach === 2 && redleaf.beasts[0] === 4,
+      "Missing first shade",
+    );
+    act();
+    assess(
+      redleaf.beasts[0] === (path === "den" ? 0 : 2),
+      "Wrong fox strike after lesson",
+    );
+  }
+  console.log(
+    "The Hollow Bell passed both story routes, checkpoint reloads, safe mistakes and campaign handoff",
+  );
+}

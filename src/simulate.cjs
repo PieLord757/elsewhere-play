@@ -96,7 +96,7 @@ const result = require("esbuild").buildSync({
       (endurance !== -1
         ? enduranceSuite()
         : process.argv.includes("--boss")
-          ? read("clash.test.js")
+          ? read("clash.test.js") + read("lesson.test.js")
           : process.argv.includes("--night")
             ? read("citysaga.test.js")
             : process.argv.includes("--migration")
@@ -132,6 +132,7 @@ const result = require("esbuild").buildSync({
                     : "") +
                   read("saga.test.js") +
                   read("clash.test.js") +
+                  read("lesson.test.js") +
                   read("kingdom.test.js") +
                   read("fleet.test.js") +
                   read("packs.test.js") +

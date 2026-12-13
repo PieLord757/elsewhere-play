@@ -192,3 +192,69 @@
     "The drowned mother passed three phases, retry, rewind, two difficulties, replay and both civic gifts",
   );
 }
+{
+  for (const choice of ["Pear orchards", "Pilot school"]) {
+    startSaga(0, true);
+    startLesson(0, true);
+    for (let beat = 0; beat < 8; beat++) {
+      if (book.ferryLesson?.beat !== beat)
+        throw Error("Lost ferry stage " + beat);
+      if (beat === 2 || beat === 3) {
+        extraKey("KeyQ");
+        tick(0.9);
+      }
+      if (beat === 5) startLesson(0);
+      for (let j = 0; j < 65 && /^(Face |Visit )/.test(btn.textContent); j++) {
+        act();
+        tick(0.2);
+        keys.KeyW = true;
+        tick(0.095);
+        keys.KeyW = false;
+      }
+      if (/^(Face |Visit )/.test(btn.textContent))
+        throw Error("Ferry unreachable " + btn.textContent);
+      if (beat === 4 && choice === "Pilot school")
+        tools()
+          .find((t) => !t.hidden && t.textContent === choice)
+          .onclick();
+      else act();
+      tick();
+    }
+    if (
+      learning ||
+      book.origin?.choice !== choice ||
+      !journal().includes(choice)
+    )
+      throw Error("Ferry legacy " + choice);
+    startSaga(0);
+    if (book.origin?.choice !== choice) throw Error("Lost ferry legacy");
+    if (
+      !journal().includes(
+        choice === "Pear orchards" ? "Grain 1 of 5" : "Grain 0 of 5",
+      )
+    )
+      throw Error("Incorrect starting grain");
+    if (choice === "Pilot school") {
+      for (let step = 0; step < 10 && !book.kingdom.states[0].act; step++) {
+        for (
+          let j = 0;
+          j < 70 && /^(Face |Visit )/.test(btn.textContent);
+          j++
+        ) {
+          act();
+          tick(0.2);
+          keys.KeyW = true;
+          tick(0.095);
+          keys.KeyW = false;
+        }
+        act();
+        tick();
+      }
+      if (!journal().includes("Sails 1 of 5"))
+        throw Error("Missing inherited sail");
+    }
+  }
+  console.log(
+    "The Last Ferry passed both legacies, era changes, navigation, construction and reload.",
+  );
+}

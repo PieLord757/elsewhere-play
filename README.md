@@ -1,5 +1,19 @@
 # Elsewhere
 
+## Play the prologues
+
+[Choose a world](https://sathwik.com/elsewhere-play/stories/). A new player starts with a guided story. Returning players can choose Story tutorial from the menu. The prologue has a separate save. Skip it and resume later. Your first completed choice stays with this campaign. Replay to see the other outcome.
+
+* [Soulshift, The Hollow Bell](https://sathwik.com/elsewhere-play/soulshift/?chapter=learn). Follow Rill to the bell. Inhabit a fox to track your sister. Decide how to protect a fawn. Learn to dodge and parry.
+* [Eons, The Last Ferry](https://sathwik.com/elsewhere-play/eons/?chapter=learn). Track forty missing passengers across time. Help them plant an orchard or train pilots.
+* [Worlds Within, The Window in the Rain](https://sathwik.com/elsewhere-play/worlds-within/?chapter=learn). Take a letter into the rain garden. Free Lio’s sister and bring her back by raft.
+* [Falling Up, First Light](https://sathwik.com/elsewhere-play/falling-up/?chapter=learn). Recover cargo from a broken freighter. Learn to bank, brake and dock under Mara’s guidance.
+* [Afterlife, The Paper Fleet](https://sathwik.com/elsewhere-play/afterlife/?chapter=learn). Learn to fly with Ivo. Read the wind and answer a child’s bell.
+
+Press J to check your objective or review your choices. The time counter lists prologue minutes separately. On a touchscreen, hold the highlighted letters to move. Use the named action button for Space.
+
+Run `node simulate.cjs --routes` in src for both paths through each prologue and the campaign tests. Run `CHAPTERS=learn node render.test.cjs` to check the opening, coaching, journal and skip button.
+
 ## Boss fights
 
 Choose **Boss fight** in [the launcher](https://sathwik.com/elsewhere-play/stories/) for immediate entry. Use the campaign journal for detailed controls. Hold Z or the focus button to slow the encounter for up to three seconds. Release it to recharge. Enable sound from the menu for music that responds to danger.

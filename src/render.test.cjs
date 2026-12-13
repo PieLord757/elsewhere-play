@@ -108,7 +108,39 @@ function probe() {
         sheets.some((i) => !i.naturalWidth || !i.naturalHeight)
       )
         return report("Missing detail textures. Check hardware acceleration.");
-      if (chapter) {
+      if (chapter === "learn") {
+        for (const id of ["#speaker", "#speech", "#practice", "#bypass"]) {
+          const el = document.querySelector(id),
+            r = el.getBoundingClientRect();
+          if (
+            !el.textContent.trim() ||
+            !r.height ||
+            r.bottom > innerHeight + 1 ||
+            r.left < 0 ||
+            r.right > innerWidth + 1
+          )
+            return report(
+              "Missing tutorial cue " +
+                id +
+                JSON.stringify([
+                  el.textContent,
+                  r,
+                  document.body.className,
+                  document.querySelector("#mentorCue").hidden,
+                ]),
+            );
+        }
+        document.querySelector("#journal").click();
+        if (!document.querySelector("#branches").hidden)
+          return report("Campaign saves exposed");
+        document.querySelector("#close").click();
+        document.querySelector("#bypass").click();
+        if (
+          document.body.classList.contains("learning") ||
+          !document.querySelector("#bypass").hidden
+        )
+          return report("Skip failed");
+      } else if (chapter) {
         document.querySelector("#journal").click();
         if (
           document.querySelector("#branches").hidden ||
@@ -140,15 +172,17 @@ function target() {
     routes[index] +
     "/?variant=" +
     (index + 1) +
-    (features === "boss"
-      ? "&chapter=boss"
-      : features === "saga"
-        ? "&chapter=saga"
-        : features === "encore"
-          ? "&chapter=encore"
-          : features
-            ? "&chapter=feature"
-            : "")
+    (features === "learn"
+      ? "&chapter=learn"
+      : features === "boss"
+        ? "&chapter=boss"
+        : features === "saga"
+          ? "&chapter=saga"
+          : features === "encore"
+            ? "&chapter=encore"
+            : features
+              ? "&chapter=feature"
+              : "")
   );
 }
 const server = http.createServer((req, res) => {

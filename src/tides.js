@@ -2,6 +2,9 @@
 // Each flight has a score written in six motifs. Later verses combine them.
 // G gold, D drift, S surge, B chime, F fragile, R rolling shutters.
 function tideSaga(pos, brother, face) {
+  if (learning) return paperFleet(pos, brother, face);
+  const paperGift = book.origin?.choice;
+
   const cast = [
     [
       1,
@@ -497,6 +500,7 @@ function tideSaga(pos, brother, face) {
       title,
       path: makePath(i, score, seed),
       leg: 0,
+      cover: paperGift === "Harbor watch" ? 1 : 0,
       combo: 0,
       misses: 0,
       bonus: 0,
@@ -520,7 +524,7 @@ function tideSaga(pos, brother, face) {
         phase: 0,
       });
       run.target = score.length * 5 + 22 + polarities() * 2;
-      run.cover = complete() - polarities();
+      run.cover += complete() - polarities();
     }
     state.at = town()[0];
     save();
@@ -541,6 +545,7 @@ function tideSaga(pos, brother, face) {
       best = state.best[run.title];
     let reward =
       3 +
+      (paperGift === "Sky post" ? 2 : 0) +
       min(3, state.strait.embers) +
       run.bonus +
       state.buildings[1] +
@@ -691,6 +696,7 @@ function tideSaga(pos, brother, face) {
       run.cover--;
       repair = 0.6;
       tell("A keeper protected the cargo.");
+      save();
       return;
     }
     run.misses++;
@@ -772,6 +778,12 @@ function tideSaga(pos, brother, face) {
   journal = () => {
     let s =
       "<h3>The Lantern Union</h3><p>Choose a keeper. Press Space to open your wings, F to track, W to fly. Talk nearby with Space. Fly a clean line for two bonus amber. Skim a rim for two more. After three errors, recover the last light. Return to the keeper after each route.</p><p>Green needs Shift. Violet breaks under a surge. Catch blue lights on the move. Wait outside red shutters until they open. Hover by a bell and press C in the white pulse.</p><p>Choose a sanctuary trade and spend amber between flights. Your upgrades rise on the landing island. Four flights per keeper unlock a final decision. Revisit each for fresh scored routes. Your last choice opens a path to Ivo. Follow the bright ring first. A faint ring shows the turn after it.</p>";
+    if (paperGift === "Harbor watch")
+      s +=
+        "<h3>The Paper Fleet</h3><p>Mara guards the coast. Her boat absorbs the first mistake on each flight.</p>";
+    if (paperGift === "Sky post")
+      s +=
+        "<h3>The Paper Fleet</h3><p>Mara runs the sky post. Each delivery earns two extra amber.</p>";
     cast.forEach(([island, name, trade, , line, story], i) => {
       const n = state.chapters[i],
         side = state.choices[i];
@@ -1661,4 +1673,308 @@ function mourningStrait(state, face, restore) {
       record.wins +
       ". Shelter grants up to two extra spirit. Release grants up to three extra amber per delivery. Wins strengthen the next storm.</p>",
   };
+}
+
+// A child's folded note becomes a lamp, a lifeboat and eventually a fleet.
+function paperFleet(pos, brother, face) {
+  const state = (book.paperFleet ??= { step: 0 });
+  const pier = V(0, coastGround(0, -14), -14);
+  brother.position.copy(pier);
+  const child = ranger(true);
+  child.scale.multiplyScalar(0.72);
+  const receiver = ranger(true);
+  const rescue = V(32, 41, -155);
+  const points = [pier, V(0, 29, -58), V(-9, 50, -106), rescue, rescue];
+  const guard = "Harbor watch",
+    post = "Sky post";
+  function route(choice) {
+    const home = pos(choice === guard ? 1 : 2);
+    receiver.position.copy(home);
+    points[5] = choice === guard ? V(-24, 63, -173) : V(109, 66, -160);
+    points[6] = home;
+  }
+  route(state.choice);
+  const aimAt = V().copy(points[state.step]);
+  if (state.checkpoint) p.fromArray(state.checkpoint);
+  face(aimAt);
+  $("#chapter").textContent = "The Paper Fleet";
+  const white = 0xfff8dc,
+    gold = 0xffbc47,
+    jade = 0x65ffbf,
+    violet = 0xcf8fff;
+  const paper = new T.BufferGeometry();
+  const faces = [];
+  for (const s of [-1, 1]) {
+    const left = [-2.7, 0.95, s * 0.86],
+      right = [2.7, 0.95, s * 0.86],
+      a = [-1.5, 0, 0],
+      b = [1.5, 0, 0];
+    faces.push(
+      ...left,
+      ...right,
+      ...b,
+      ...left,
+      ...a,
+      ...b,
+      ...a,
+      ...b,
+      0,
+      2,
+      s * 0.1,
+    );
+  }
+  paper.setAttribute("position", new T.Float32BufferAttribute(faces, 3));
+  paper.computeVertexNormals();
+  const paperMat = new T.MeshStandardMaterial({
+    color: 0xffcb78,
+    emissive: 0x633612,
+    side: T.DoubleSide,
+  });
+  function boat(size) {
+    const root = group();
+    root.scale.setScalar(size);
+    mesh(root, paper, paperMat, 0, 0, 0, 1, 1, 1);
+    for (const side of [-1, 1]) {
+      mesh(root, cube, 0xf36235, 0, 0.96, side * 0.85, 5.4, 0.075, 0.08, true);
+      mesh(root, round, gold, 2.42 * side, 1.19, 0, 0.11, 0.25, 0.11, true);
+    }
+    return root;
+  }
+  const noteBoat = boat(0.22),
+    ark = boat(1.65);
+  const wake = seq(11, (i) => boat(0.18 + 0.055 * (i % 4)));
+  const arch = group(),
+    loop = ring(arch, 0, 0, 0, 7, gold);
+  loop.material = new T.MeshBasicMaterial({ color: gold });
+  const sparks = seq(22, (i) => {
+    const a = (i * tau) / 22;
+    return mesh(
+      arch,
+      round,
+      white,
+      7 * sin(a),
+      7 * cos(a),
+      0,
+      0.14,
+      0.14,
+      0.14,
+      true,
+    );
+  });
+  let t = 0,
+    ready = false,
+    airborne = false,
+    ended = false;
+  const waiting = () => state.step === 4 || ended;
+  const holding = () => keys.ShiftLeft || keys.ShiftRight;
+  const close = () =>
+    p.distanceTo(aimAt) < (state.step === 0 ? 4.5 : state.step === 6 ? 14 : 10);
+  function next() {
+    state.step++;
+    state.checkpoint = p.toArray();
+    aimAt.copy(points[state.step]);
+    face(aimAt);
+    save();
+    note(7 + state.step * 2);
+  }
+  function visit() {
+    if (film || !close()) return;
+    if (state.step === 0) {
+      next();
+      shot(
+        "A cry in the folds",
+        "Ivo turns the boat over. A small hand has written HELP inside the sail.",
+        pier.clone().add(V(0, 1.45, 0)),
+        6,
+        4,
+      );
+      film.rail = [V(-2, 14, -7), V(1, 11, -11), noteBoat.position];
+      film.secondLine =
+        "The boat points into the storm. Take my wings. Find whoever wrote this.";
+    } else if (state.step === 6 && !ended) {
+      ended = true;
+      finishLesson(
+        "The Paper Fleet",
+        state.choice === guard
+          ? "Mara anchors her fleet by the windmill. Her watch absorbs one mistake on every flight."
+          : "Mara opens a post office in the kiln. Her letters earn you two extra amber on every delivery.",
+        state.choice,
+      );
+    }
+  }
+  function answer() {
+    if (film || state.step !== 3 || !airborne || !close()) return;
+    if (!ready) return tell("Wait for the white light. You can try again.");
+    next();
+    shot(
+      "Mara",
+      "I wrote on every boat. I thought the ink had washed away.",
+      rescue.clone().add(V(0, 2, 0)),
+      7,
+      6,
+    );
+    film.rail = [V(19, 48, -141), V(32, 45, -148), child.position];
+    film.secondLine =
+      "I can watch for missing boats or carry letters to families. Where do we go?";
+  }
+  function decide(choice) {
+    if (film || state.step !== 4) return;
+    state.choice = choice;
+    route(choice);
+    next();
+  }
+  const watch = tool("Guard the harbor", () => decide(guard));
+  const mail = tool("Carry letters", () => decide(post));
+  const chime = tool("Chime", answer);
+  const old = extraKey;
+  extraKey = (k) => (k === "KeyC" ? answer() : old?.(k));
+  journal = () =>
+    "<h3>The Paper Fleet</h3><p>Walk to Ivo. Ask him about the boat. Open your wings with Space. Press F to track a target and hold W to fly. Hold Shift for green rings. Release Shift for violet rings. Hover near the lost child and press C when her signal turns white. Each crossing saves your progress.</p>";
+  function animate(dt) {
+    t += dt;
+    const n = state.step;
+    sky.material.uniforms.night.value =
+      0.26 + 0.25 * smooth(0, 3, n) - 0.29 * smooth(4, 6, n);
+    noteBoat.position.copy(pier);
+    noteBoat.position.y += 1.75 + 0.14 * sin(t * 2);
+    noteBoat.position.z += 1.25;
+    noteBoat.rotation.z = 0.13 * sin(t * 3);
+    brother.tick(t, false);
+    brother.wave(t, n === 0);
+    brother.rotation.y = Math.atan2(p.x - pier.x, p.z - pier.z);
+    receiver.visible = n >= 5;
+    receiver.tick(t, false);
+    receiver.wave(t, true);
+    receiver.rotation.y = Math.atan2(
+      p.x - receiver.position.x,
+      p.z - receiver.position.z,
+    );
+    if (n < 5) ark.position.copy(rescue);
+    else ark.position.lerp(V(p.x + 4, p.y + 1, p.z + 3), 1 - Math.exp(-dt * 3));
+    ark.position.y += 0.28 * sin(t * 1.8) * (n < 5 ? 1 : dt);
+    ark.rotation.z = 0.12 * sin(t * 1.8);
+    child.position.copy(ark.position).add(V(1.9, 1.23, 0));
+    child.rotation.y = Math.atan2(
+      p.x - child.position.x,
+      p.z - child.position.z,
+    );
+    child.tick(t, false);
+    child.wave(t, true);
+    wake.forEach((boat, i) => {
+      const a = i * 2.39 + t * 0.31,
+        r = 6 + i * 0.83;
+      boat.position
+        .copy(ark.position)
+        .add(V(r * cos(a), 2 + sin(a * 3) * 2 + i * 0.45, r * sin(a)));
+      boat.rotation.y = -a - PI / 2;
+      boat.rotation.z = 0.2 * sin(3 * a);
+    });
+    arch.visible = !waiting();
+    arch.position.copy(aimAt);
+    arch.lookAt(p);
+    arch.rotateZ(t * 0.5);
+    ready = sin(t * 2.95) > 0.04;
+    arch.scale.setScalar(
+      n === 0 ? 0.45 : n === 3 ? 0.8 + 0.11 * sin(t * 2.95) : 1,
+    );
+    loop.material.color.set(
+      n === 2
+        ? jade
+        : n === 5 && state.choice === post
+          ? violet
+          : n === 3 && ready
+            ? white
+            : gold,
+    );
+    sparks.forEach((s, i) =>
+      s.scale.setScalar(0.11 + 0.14 * (1 + sin(i * 0.86 - t * 5))),
+    );
+  }
+  let last = 0;
+  skyMotion = () => {
+    if (film) {
+      animate(clamp(film.t - last, 0, 0.08));
+      last = film.t;
+    }
+  };
+  function tick(dt, ride, fly, change) {
+    last = 0;
+    airborne = fly && !ride;
+    animate(dt);
+    if (airborne && close() && !film) {
+      if (
+        state.step === 1 ||
+        (state.step === 2 && holding()) ||
+        (state.step === 5 && (state.choice === guard || !holding()))
+      )
+        next();
+    }
+    const n = state.step,
+      near = close(),
+      nearPier = near && (n === 0 || n === 6) && !ride;
+    watch.hidden = mail.hidden = n !== 4;
+    chime.hidden = n !== 3 || !near || !airborne;
+    chime.textContent = ready ? "Chime now" : "Wait for white";
+    action(
+      waiting()
+        ? ""
+        : ride
+          ? "Jump off"
+          : nearPier
+            ? n === 0
+              ? "Ask Ivo"
+              : "Bring Mara ashore"
+            : fly
+              ? "Fold wings"
+              : "Spread wings",
+      waiting() ? null : nearPier ? visit : change,
+    );
+    const tasks = [
+      "Meet Ivo on the pier.",
+      "Cross the gold ring.",
+      "Surge through the green ring.",
+      "Answer the drifting boat.",
+      "Choose Mara’s future.",
+      state.choice === guard
+        ? "Follow the gold light."
+        : "Carry the letters through violet.",
+      state.choice === guard
+        ? "Bring Mara to the windmill."
+        : "Bring Mara to Cinder village.",
+    ];
+    const lines = [
+      "I folded a boat for every child on the last ferry. One came back.",
+      "The wind lifts you if you let it. Fly to the first light.",
+      "The current picks up here. Ride it through the green light.",
+      "I hear a bell. Can you ring yours when mine flashes white?",
+      "Guard the harbor to block one mistake per flight. Carry letters to earn two extra amber per delivery.",
+      state.choice === guard
+        ? "My first watch starts at the mill. I can see the harbor from there."
+        : "Easy now. A burst of wind will tear the envelopes.",
+      "There’s my mother. She kept the lamp lit.",
+    ];
+    const hint = waiting()
+      ? "Choose below"
+      : ride
+        ? "Space to jump off"
+        : nearPier
+          ? "Space to speak"
+          : !fly && n !== 0
+            ? "Space to spread wings"
+            : n === 3 && near
+              ? ready
+                ? "Press C now"
+                : "Release W and wait for white"
+              : n === 2
+                ? "Hold Shift and W. F to aim"
+                : n === 5 && state.choice === post
+                  ? "Release Shift. Press F and hold W"
+                  : "Press F and hold W";
+    goal(tasks[n]);
+    info(waiting() ? "" : headingTo(aimAt));
+    meter("");
+    mentor(n >= 3 ? "Mara" : "Ivo", lines[n], hint);
+    return aimAt;
+  }
+  return { tick, choosing: waiting };
 }

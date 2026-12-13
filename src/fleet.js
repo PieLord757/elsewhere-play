@@ -16,7 +16,10 @@ function fleetSaga(planets, loc) {
     best: {},
     selected: 0,
   });
-  if (directBoss) {
+  const lesson = learning;
+  const rescue = book.origin?.choice === "Night watch";
+  const post = book.origin?.choice === "Air mail";
+  if (directBoss && !lesson) {
     if (!s.hunt || s.hunt.ending)
       s.hunt = { round: 0, choices: [], failures: 0, seen: 0 };
     s.hunt.active = true;
@@ -66,7 +69,11 @@ function fleetSaga(planets, loc) {
   const arcs = [
     [
       "Red envelopes",
-      "Mara opens a letter from the children on Ember. They sent it before their parents left. It arrived twelve winters late.",
+      post
+        ? "An envelope slips from a seam in your father’s rack. It holds the class list. Someone circled Mara’s name in pencil."
+        : rescue
+          ? "The coil picks up a voice from Ember. A girl asks when the photographs will arrive. Mara recognises her own voice from twelve winters ago."
+          : "Mara opens a letter from the children on Ember. They sent it before their parents left. It arrived twelve winters late.",
       [
         [1, "Deliver the school photographs", "gg"],
         [6, "Find the missing postbags", "gpp"],
@@ -198,7 +205,8 @@ function fleetSaga(planets, loc) {
   }
 
   const aid = (i) => s.stage >= 4 * (i + 1);
-  const cap = () => 2 + s.rig[1] + Number(aid(1)) + Number(s.choice[1] === 0);
+  const cap = () =>
+    2 + Number(post) + s.rig[1] + Number(aid(1)) + Number(s.choice[1] === 0);
   const arc = () => arcs[min(arcs.length - 1, Math.floor(s.stage / 4))];
   const market = (port, good) =>
     good === port
@@ -400,18 +408,38 @@ function fleetSaga(planets, loc) {
     box(fin, 0xfc7946, 0.6 * k, 0.25, 0.72, 0.1, 0.49, 0.46).rotation.z =
       -0.46 * k;
   }
-  const crates = seq(8, (j) =>
+  const crates = seq(9, (j) =>
     box(
       hold,
       0xd58e38,
-      ((j % 4) - 1.5) * 0.25,
+      ((j % 5) - 2) * 0.25,
       0.34,
-      0.24 + 0.31 * Math.floor(j / 4),
+      0.24 + 0.31 * Math.floor(j / 5),
       0.22,
       0.23,
       0.29,
     ),
   );
+  // The first rescue remains visible on the hull throughout the campaign.
+  function addRack(parent) {
+    for (const k of [-1, 1]) {
+      box(parent, 0xd6a256, k * 0.63, 0.35, 0.42, 0.08, 0.34, 0.93);
+      box(parent, 0xf9db74, 0, 0.32, 0.42 + k * 0.42, 1.26, 0.14, 0.07, true);
+    }
+  }
+  function addCoil(parent) {
+    for (let j = 0; j < 3; j++)
+      ring(
+        parent,
+        0,
+        0,
+        -0.62 - 0.13 * j,
+        0.65 - j * 0.06,
+        j === 1 ? 0xffbd53 : 0x69efff,
+      );
+  }
+  if (post) addRack(ship);
+  if (rescue) addCoil(ship);
   const nav = group(),
     rings = seq(3, (j) => ring(nav, 0, 0, 0, 3 + j * 0.13));
   const spool = group(nav);
@@ -447,7 +475,7 @@ function fleetSaga(planets, loc) {
   const last = () => s.flight && s.flight.n === s.flight.plan.length;
   const task = () =>
     s.flight ? (last() ? "dock" : s.flight.plan[s.flight.n]) : "berth";
-  const collectRadius = () => (aid(4) ? 4.6 : 3.4);
+  const collectRadius = () => (aid(4) ? 4.6 : 3.4) + (rescue ? 1 : 0);
   const price = () =>
     26 + selected().plan.length * 8 + 5 * s.ports[selected().to];
   const cargoIncome = () =>
@@ -484,6 +512,7 @@ function fleetSaga(planets, loc) {
     save();
   }
   function damage(amt) {
+    if (lesson) return;
     if (invuln > 0) return;
     s.hull -= amt;
     invuln = 1.5;
@@ -661,6 +690,7 @@ function fleetSaga(planets, loc) {
     } else tell(names[s.port] + "    Earned " + payment + " credits");
   }
   function interact() {
+    if (lesson) return school.input();
     if (film || s.council) return;
     if (!s.flight) return launch();
     const d = pos.distanceTo(destination());
@@ -676,6 +706,7 @@ function fleetSaga(planets, loc) {
   }
   function progress() {
     const f = s.flight;
+    if (lesson && task() === "p") s.stock.push(0);
     if (task() === "p") f.salvage += s.choice[4] === 1 ? 28 : 11;
     f.n++;
     f.depart = pos.toArray();
@@ -718,6 +749,10 @@ function fleetSaga(planets, loc) {
     const level = s.rig[selectedRig];
     if (level < 4) purchase((level + 1) * 68, () => s.rig[selectedRig]++);
   }
+  const tint = new T.MeshBasicMaterial();
+  rings.forEach((m) => (m.material = tint));
+  const school = lesson ? firstLight() : null;
+  if (school) return school.tick;
   const hunt = tool(
     s.hunt?.ending
       ? "Hunt again"
@@ -775,6 +810,11 @@ function fleetSaga(planets, loc) {
   $("#keys").textContent =
     "Space   Launch or dock    W   Thrust    A D   Strafe    S   Brake    Shift   Boost    F   Toggle guidance    Q   Next contract    B   Buy cargo";
   journal = () =>
+    (rescue
+      ? "<h3>Night watch</h3><p>Mara’s field extends collection range by one metre.</p>"
+      : post
+        ? "<h3>Air mail</h3><p>Your father’s rack carries one extra crate.</p>"
+        : "") +
     (s.hunt
       ? "<h3>Song of the giants</h3><p>" +
         s.hunt.choices.length +
@@ -1030,7 +1070,13 @@ function fleetSaga(planets, loc) {
     const d = pos.distanceTo(target),
       slow = ["dock", "p", "c"].includes(task());
     const maxSpeed = (boost ? 28 : stalled ? 8 : 14) + s.rig[0] * 1.7;
-    const top = assist && slow ? min(maxSpeed, 2.5 + d * 1.7) : maxSpeed;
+    // Mara's tow cushions a learner against flying past the braking point.
+    const top =
+      lesson && slow
+        ? min(maxSpeed, max(0, (d - 1.9) * 4.9))
+        : assist && slow
+          ? min(maxSpeed, 2.5 + d * 1.7)
+          : maxSpeed;
     const bankTest = task() === "a" || task() === "d";
     const drift = dir
       .clone()
@@ -1087,6 +1133,10 @@ function fleetSaga(planets, loc) {
           f.run = (f.run || 0) + 1;
           if (f.run % 4 === 0) heat = 0;
         } else {
+          if (lesson) {
+            velocity.set(0, 0, 0);
+            return;
+          }
           f.run = 0;
           f.faults++;
           heat = min(100, heat + 34);
@@ -1227,10 +1277,349 @@ function fleetSaga(planets, loc) {
     cam.rotateZ(ship.rotation.z * 0.23);
     scene.userData.airborne = !!s.flight;
   }
-  // Each ring owns a material. Updating its color must never recolor
-  // windows, planet landmarks or the dock behind it.
-  const tint = new T.MeshBasicMaterial();
-  rings.forEach((m) => (m.material = tint));
+  // Share the actual ship, steering, target acquisition and instruments with
+  // the fleet. The flight plan stays in the independent practice save.
+  function firstLight() {
+    const origin = docks[0],
+      wreck = V(4, 39, -58);
+    const drifting = group();
+    drifting.position.copy(wreck);
+    const fragments = seq(3, (i) => {
+      const slab = group(drifting);
+      const ribs = [],
+        bulbs = [];
+      for (let j = 0; j < 16; j++) {
+        let a = (j * tau) / 16;
+        const y = 3.6 * sin(a),
+          x = 3.6 * cos(a);
+        ribs.push([x, y, 0, 1, 1.5, 5, j % 5 ? 0xa89e89 : 0x8f3336, 0, 0, a]);
+        bulbs.push([x * 1.15, y * 1.15, 0, 0.12, 1.2, 0.31, 0xffad48, 0, 0, a]);
+      }
+      finishSurface(batch(slab, cube, ribs, false), "metal");
+      batch(slab, cube, bulbs, false, new T.MeshBasicMaterial());
+      return slab;
+    });
+    const cloud = [];
+    const random = seeded(871);
+    for (let i = 0; i < 120; i++) {
+      let r = 0.03 + random(0.15);
+      cloud.push([
+        random(46) - 23,
+        random(24) - 12,
+        random(30) - 15,
+        r,
+        r,
+        3 * r,
+        i % 3 ? 0xf5c576 : 0xcbfaff,
+        random(4),
+        random(5),
+      ]);
+    }
+    const letters = batch(
+      drifting,
+      cube,
+      cloud,
+      false,
+      new T.MeshBasicMaterial(),
+    );
+    // Mara shadows the learner. Hold her to one side of the line of sight.
+    const escort = craft[0];
+    escort.position.copy(origin).add(V(-5, 0.5, -3));
+    const wing = V().copy(escort.position);
+    const coil = group(nav),
+      rack = group(nav);
+    addCoil(coil);
+    addRack(rack);
+    coil.scale.setScalar(1.9);
+    rack.scale.setScalar(2.1);
+    const attach = ring(ship, 0, 0, 0, 1, 0x75fdf4);
+    let latch = -1;
+    const choosing = () => s.flight?.n === 4 && !s.branch;
+    const fork = [
+      [
+        "Night watch",
+        "The rescue team needs a field coil. Fit it to collect from one metre farther away.",
+        "Mara wraps the coil around the nose of your ship. Every rescue will have one more metre of reach.",
+      ],
+      [
+        "Air mail",
+        "Recover the mail rack to carry one more crate on every delivery.",
+        "A carpenter screws the salvaged rack into place. You can carry one more crate on every trip.",
+      ],
+    ];
+    const select = (i) => {
+      if (!choosing() || film) return;
+      s.branch = fork[i][0];
+      const f = s.flight;
+      f.plan += i ? "agp" : "dcp";
+      const k = i ? -1 : 1;
+      f.path.push([k * 23, 50, -55], [k * 40, 56, -22], [k * 34, 43, 9]);
+      save();
+      point();
+      shot(s.branch, fork[i][1], wreck.clone(), 5, 8);
+      film.rail = [
+        pos.clone().add(V(-5 * k, 2, 4)),
+        pos.clone().add(V(2 * k, 1, 5)),
+        pos.clone(),
+      ];
+    };
+    const buttons = fork.map(([name], i) => tool(name, () => select(i)));
+    const resetBtn = tool("Last beacon", () => {
+      if (s.flight && !choosing() && !film)
+        recover("Back on course. Your cargo is safe.");
+    });
+    extraKey = (k) => {
+      if (k === "KeyQ") select(0);
+      if (k === "KeyF") select(1);
+    };
+    const input = () => {
+      if (film || choosing()) return;
+      if (!s.flight) {
+        s.flight = {
+          to: 0,
+          plan: "gadp",
+          n: 0,
+          cup: true,
+          seconds: 0,
+          salvage: 0,
+          depart: origin.toArray(),
+          path: [
+            [0, 19, -6],
+            [-18, 30, -23],
+            [3, 49, -36],
+            [4, 41, -48],
+          ],
+        };
+        point();
+        save();
+        note(14);
+        shot(
+          "A torn envelope",
+          "Mara catches a scrap of paper in the airlock. She knows the handwriting.",
+          wreck.clone(),
+          6,
+          12,
+        );
+        film.rail = [
+          wreck.clone().add(V(-20, 7, 23)),
+          wreck.clone().add(V(9, 2, 13)),
+          wreck.clone(),
+        ];
+        film.secondLine =
+          "“Your father flew this route before either of us could read.”";
+        return;
+      }
+      if (task() !== "p" && !last()) return;
+      if (
+        pos.distanceTo(destination()) > collectRadius() ||
+        velocity.length() > 5
+      )
+        return tell("Stop inside the ring first.");
+      if (last()) {
+        const item = fork.find((a) => a[0] === s.branch);
+        finishLesson(
+          "First Light",
+          item[2] +
+            " Your father’s letter holds one request. Deliver the school photographs to Ember.",
+          s.branch,
+        );
+        return;
+      }
+      progress();
+      velocity.set(0, 0, 0);
+      latch = elapsed;
+      if (choosing()) {
+        shot(
+          "The other half",
+          "Mara holds the letter to the light. A child has drawn a ship on the back.",
+          wreck.clone(),
+          6,
+          8,
+        );
+        film.rail = [
+          pos.clone().add(V(-3, 1, 2)),
+          pos.clone().add(V(1, 2, 5)),
+          pos.clone(),
+        ];
+        film.secondLine = "One cradle remains. Two more signals are fading.";
+      }
+    };
+    if (s.flight) pos.fromArray(s.flight.depart);
+    point();
+    $("#keys").textContent =
+      "W   Thrust    A D   Bank    S   Brake    Space   Launch, collect or dock    Q F   Choose";
+    journal = () =>
+      "<h3>First Light</h3><p>Guide the ship through the rings. Hold W and lean into a blue ring with A or a pink ring with D. Stop inside orange to recover cargo. Press Space to latch it. Stop inside cyan to dock.</p><p>" +
+      fork.map((a) => a[1]).join(" ") +
+      "</p>";
+    const chase = V();
+    const tick = (dt) => {
+      const t = elapsed;
+      letters.rotation.y = t * 0.08;
+      fragments.forEach((piece, i) => {
+        piece.position.set(
+          (i - 1) * 9,
+          1.5 * sin(0.62 * t + i),
+          cos(i * 2 + t * 0.2) * 2,
+        );
+        piece.rotation.set(
+          0.21 * sin(t * 0.24 + i),
+          PI * 0.5 + 0.32 * (i - 1),
+          i * 0.5 + t * 0.13,
+        );
+      });
+      target.copy(destination());
+      if (s.flight && !choosing() && !film) dynamics(dt);
+      target.copy(destination());
+      animate(t, dt);
+      const f = s.flight;
+      const pick = choosing();
+      buttons.forEach((el) => (el.hidden = !pick));
+      resetBtn.hidden = !f || pick;
+      const air = !!f && !pick;
+      // Arc behind the ship as Mara sets each new heading. Keep the camera
+      // outside the hull even when the homeward leg turns sharply.
+      if (air) {
+        const desired = cam.position.clone().sub(pos);
+        if (!chase.lengthSq()) chase.copy(desired);
+        chase.lerp(desired, 1 - exp(-dt * 8)).setLength(desired.length());
+        cam.position.copy(pos).add(chase);
+        cam.lookAt(
+          pos
+            .clone()
+            .addScaledVector(dir, 1.3)
+            .add(V(0, 0.9, 0)),
+        );
+        cam.rotateZ(ship.rotation.z * 0.23);
+      } else chase.set(0, 0, 0);
+      const age = t - latch;
+      attach.visible = age < 0.85;
+      attach.scale.setScalar(0.1 + 2.5 * (1 - clamp(age / 0.85)));
+      attach.rotation.x = PI / 2;
+      attach.position.y = 0.8 - age;
+      wing.lerp(
+        pos
+          .clone()
+          .addScaledVector(right, -4.9)
+          .addScaledVector(dir, 2.2)
+          .add(V(0, 0.9 + 0.4 * sin(1.2 * t), 0)),
+        1 - exp(-dt * 2.6),
+      );
+      escort.position.copy(wing);
+      escort.lookAt(target);
+      coil.visible = air && f.n === 6 && s.branch === "Night watch";
+      rack.visible = air && f.n === 6 && s.branch === "Air mail";
+      coil.rotation.y = 0.8 * sin(t);
+      rack.rotation.y = t * 0.6;
+      rack.position.y = -0.65 + 0.3 * sin(t);
+      if (coil.visible || rack.visible) {
+        pod.visible = false;
+        label(marker.el, coil.visible ? "Field coil" : "Mail rack");
+      }
+      const kind = task(),
+        d = target.distanceTo(pos),
+        near = d <= collectRadius();
+      if (pick || !f) {
+        marker.enabled = nav.visible = false;
+        velocity.set(0, 0, 0);
+        if (pick) {
+          cam.position.copy(pos).add(V(6, 3, 9));
+          cam.lookAt(wreck);
+        } else {
+          cam.position.copy(pos).add(V(4 * cos(t * 0.3), 2.5, 7));
+          cam.lookAt(pos.clone().add(V(0, 1, -3)));
+        }
+      }
+      const post = s.branch === "Air mail";
+      const line = !f
+        ? "The freighter carrying your father’s last letter just broke apart above Home."
+        : pick
+          ? "The coil extends your reach by one metre. The rack carries one extra crate. We have room for one."
+          : [
+              "I’ll steer. Give us thrust. My safety line will catch us if we drift.",
+              "Those blue shutters open toward your left wing. Lean into them.",
+              "Now right. See the writing on the hull? That was your father’s ship.",
+              "The orange case holds the last bag of mail. Brake before we pull it aboard.",
+              post
+                ? "Take the inside line under the broken hull."
+                : "Follow the distress signal to starboard.",
+              post
+                ? "I can see the rack spinning beside the last buoy."
+                : "The coil is cold. Hold still while I find its frequency.",
+              post
+                ? "One last pickup. Your father built that rack by hand."
+                : "Careful. That coil kept a whole convoy together in the dark.",
+              "Home has the porch light on. Bring us in slow.",
+            ][f.n];
+      const hint = !f
+        ? "Press Space to launch."
+        : pick
+          ? "Choose Q for Night watch or F for Air mail."
+          : kind === "a"
+            ? "Hold A and W to bank left."
+            : kind === "d"
+              ? "Hold D and W to bank right."
+              : kind === "g"
+                ? "Hold W through gold."
+                : !near
+                  ? "Hold W into the ring."
+                  : velocity.length() > 5
+                    ? "Hold S to brake."
+                    : kind === "c"
+                      ? "Hold S to scan."
+                      : last()
+                        ? "Press Space to dock."
+                        : "Press Space to collect.";
+      $("#chapter").textContent = "First Light";
+      goal(
+        !f
+          ? "Answer the freighter’s distress call."
+          : pick
+            ? "Choose what to carry home."
+            : [
+                "Follow Mara to the freighter.",
+                "Slip through the blue shutters.",
+                "Clear the second shutter.",
+                "Recover the last postbag.",
+                post ? "Chase the drifting rack." : "Track the weak signal.",
+                post ? "Reach the buoy." : "Scan the cold coil.",
+                post ? "Secure the mail rack." : "Secure the field coil.",
+                "Deliver the letter to Home.",
+              ][f.n],
+      );
+      meter(
+        "Cargo " +
+          s.stock.length +
+          " of 2" +
+          (s.branch ? "    " + s.branch : ""),
+      );
+      info(
+        air
+          ? Math.ceil(d) +
+              " m    " +
+              velocity.length().toFixed(1) +
+              " m per second"
+          : pick
+            ? "One empty cradle"
+            : "Home harbor",
+      );
+      mentor("Mara", line, hint);
+      action(
+        !f
+          ? "Launch"
+          : pick
+            ? ""
+            : last()
+              ? "Dock"
+              : kind === "p"
+                ? "Collect"
+                : "",
+        pick ? null : input,
+      );
+    };
+    return { input, tick };
+  }
+
   if (s.flight) pos.fromArray(s.flight.depart);
   point();
   return (dt) => {

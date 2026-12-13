@@ -100,6 +100,13 @@ const crownProvinces = [
 ];
 function kingdom(ground, lake, city, grove, ages) {
   book.basin = { drop: 0 };
+  if (learning) return lastFerryLesson(ground, lake, ages);
+  const legacyTrade =
+    book.origin?.choice === "Pear orchards"
+      ? 0
+      : book.origin?.choice === "Pilot school"
+        ? 3
+        : -1;
   const s = (book.kingdom ??= {
     year: 0,
     province: 0,
@@ -189,6 +196,7 @@ function kingdom(ground, lake, city, grove, ages) {
     ].map(
       (v, k) =>
         v +
+        Number(k === legacyTrade) +
         (k === scarcity && b.caches.length === 3 ? 2 : 0) +
         (s.serpent?.gifts.includes("Rain") && k === 2 ? 1 : 0),
     );
@@ -827,6 +835,13 @@ function kingdom(ground, lake, city, grove, ages) {
     return report;
   }
   journal = () =>
+    (legacyTrade < 0
+      ? ""
+      : "<h3>The last ferry</h3><p>" +
+        book.origin.choice +
+        " supplies one extra " +
+        crops[legacyTrade].toLowerCase() +
+        " in every province.</p>") +
     "<h3>The drowned mother</h3><p>Confront the river dragon to protect Hearth. Earn rain to supply one water in every province or scales to resist whirlpools.</p>" +
     (s.serpent?.wins
       ? "<p>Defenses won    " +
@@ -1718,6 +1733,328 @@ function riverSerpent(kingdomState, lake, city, grove, ages) {
                   ? "Align the gate"
                   : "Wait for gold",
       use,
+    );
+  };
+}
+
+// A single voyage through the time periods of the actual valley.
+// Store milestones only. The era, buildings and passengers follow from them.
+function lastFerryLesson(ground, lake, ages) {
+  const l = (book.ferryLesson ??= { beat: 0 });
+  const west = () => l.choice === "Pear orchards";
+  const home = () => (west() ? [-7, -8] : [7, -8]);
+  const docks = [
+    [0, 24],
+    [-4, 15],
+    [11, 8],
+    [2, 1],
+    [-2, -3],
+  ];
+  const site = (i = l.beat) => docks[i] ?? home();
+  const era = () => [1, 1, 2, 3, 3, 3, 1, 1][l.beat];
+  const place = () =>
+    ["Sia", "Smithy", "Spring", "Ferry", "Fork", l.choice, l.choice, l.choice][
+      l.beat
+    ];
+  const distance = () => Math.hypot(p.x - site()[0], p.z - site()[1]);
+  const height = (x, z) => max(ground(x, z), lake.position.y);
+  function beacon() {
+    const [x, z] = site();
+    return V(x, height(x, z) + 1.35, z);
+  }
+  function face() {
+    let q = beacon();
+    yaw = Math.atan2(p.x - q.x, p.z - q.z);
+    pitch = clamp(Math.atan2(q.y - p.y, distance()), -0.48, 0.12);
+  }
+  if (l.beat) [p.x, p.z] = site(l.beat - 1);
+  slider.value = 333 * era();
+  pitch = -0.33;
+  yaw = 0;
+  const gemLight = gem(scene, 0, 0, 0),
+    mark = tag(gemLight, "Sia", guide, 1, 85);
+  const lead = ranger(),
+    captain = ranger(true);
+  const forge = group(scene, -4, ground(-4, 15), 15);
+  const cistern = group(scene, 11, ground(11, 8), 8);
+  const mill = group(forge, 0, 1.55, 1.06);
+  const boat = group(),
+    lamp = group(boat, 0, 2.8, 0);
+  const school = group();
+  const roots = seq(5, (j) =>
+    group(school, 2.8 * cos((tau * j) / 5), 0, 2.8 * sin((tau * j) / 5)),
+  );
+  const sparks = seq(40, (i) =>
+    mesh(
+      scene,
+      round,
+      i % 2 ? 0xffdb74 : 0xa7fcff,
+      0,
+      0,
+      0,
+      0.065,
+      0.105,
+      0.065,
+      true,
+    ),
+  );
+  mesh(forge, rod, 0x914432, 0, 1.55, 0, 1.04, 3.1, 1.04);
+  mesh(forge, cone, 0x29526c, 0, 3.6, 0, 1.42, 1.65, 1.42);
+  for (let i = 0; i < 6; i++) {
+    const arm = group(mill);
+    arm.rotation.z = (i * PI) / 3;
+    box(arm, 0xffda82, 0, 0.78, 0, 0.23, 1.47, 0.12);
+  }
+  mesh(cistern, rod, 0x63efe8, 0, 1, 0, 1.4, 0.2, 1.4, true);
+  for (let i = 0; i < 16; i++) {
+    const a = (i * tau) / 16;
+    box(
+      cistern,
+      0xb76d48,
+      1.55 * sin(a),
+      0.55,
+      1.55 * cos(a),
+      0.58,
+      1.1,
+      0.38,
+    ).rotation.y = a;
+    if (i % 4 === 0)
+      mesh(
+        cistern,
+        rod,
+        0x735535,
+        1.55 * sin(a),
+        2,
+        1.55 * cos(a),
+        0.1,
+        2.3,
+        0.1,
+      );
+  }
+  mesh(cistern, cone, 0x235a50, 0, 3.6, 0, 2.15, 1.2, 2.15);
+  mesh(boat, round, 0x66382b, 0, 0, 0, 1.15, 0.52, 2.82);
+  box(boat, 0xc68a4c, 0, 0.34, 0, 1.74, 0.18, 3.82);
+  box(boat, 0x674630, 0, 1.74, 0, 0.084, 3.28, 0.084);
+  for (const d of [-1, 1]) {
+    box(boat, 0x723e25, 0.93 * d, 0.6, 0, 0.14, 0.54, 3.84);
+    box(boat, 0xf3aa58, 0.93 * d, 0.89, 0, 0.18, 0.068, 3.92);
+    mesh(boat, round, 0xffbf51, 0.84 * d, 0.98, 1.7, 0.13, 0.21, 0.13, true);
+  }
+  mesh(lamp, round, 0xffdb68, 0, 0, 0, 0.35, 0.45, 0.35, true);
+  ring(lamp, 0, 0, 0, 0.63, 0xfcb846);
+  boat.add(captain);
+  captain.position.set(0, 0.42, 1.14);
+  captain.rotation.y = PI;
+  let grown = false,
+    changed = -9,
+    actual = 1;
+  function plant() {
+    if (grown) return;
+    grown = true;
+    const [x, z] = home();
+    school.position.set(x, ground(x, z), z);
+    roots.forEach((tree, j) => {
+      mesh(tree, rod, 0x654425, 0, 1.4, 0, 0.165, 2.84, 0.165);
+      if (west()) {
+        mesh(tree, round, 0x819540, 0, 3, 0, 1.58, 1.86, 1.58);
+        for (let k = 0; k < 6; k++)
+          mesh(
+            tree,
+            round,
+            0xffbb38,
+            1.38 * sin(k),
+            2.69 + 0.32 * cos(k * 3),
+            1.38 * cos(k),
+            0.18,
+            0.22,
+            0.18,
+          );
+      } else {
+        box(tree, 0xac432c, 0.7, 2, 0, 1.44, 1.37, 0.06);
+        tree.rotation.y = (-tau * j) / 5;
+      }
+    });
+    if (!west()) {
+      mesh(school, cone, 0x2e5d73, 0, 3.8, 0, 4, 2.16, 4);
+      mesh(school, rod, 0xd4996a, 0, 0.16, 0, 3.44, 0.38, 3.44);
+    }
+  }
+  function guide() {
+    slider.value = 333 * era();
+    face();
+  }
+  function next(choice) {
+    if (film) return;
+    if (distance() > 3.75 || era() !== actual) {
+      guide();
+      return;
+    }
+    if (l.beat === 7) {
+      finishLesson(
+        "The Last Ferry",
+        west()
+          ? "The forty plant a pear grove. The first charter grants one grain per province."
+          : "The forty teach the crossing. The first charter grants one sail per province.",
+        l.choice,
+      );
+      return;
+    }
+    if (l.beat === 4) l.choice = choice;
+    l.beat++;
+    changed = elapsed;
+    save();
+    note(12 + l.beat);
+    face();
+    if (l.beat === 1) {
+      const q = lead.position.clone().add(V(0, 1.38, 0));
+      shot(
+        "The passenger list",
+        "My brother signed last. I know because he still writes his name backwards.",
+        q,
+        7,
+        3,
+      );
+      film.rail = [q.clone().add(V(4, 2, 6)), q.clone().add(V(1, 0.4, 3)), q];
+      film.secondLine =
+        "The ferry lost its bell. Cast another while the smithy still stands.";
+    }
+    if (l.beat === 4) {
+      const q = boat.position.clone().add(V(0, 1.4, 0));
+      shot(
+        "Forty lights",
+        "They were sailing through the years. Every light here belongs to a pilot.",
+        q,
+        7,
+        4,
+      );
+      film.rail = [q.clone().add(V(6, 4, 7)), q.clone().add(V(3, 1, 4)), q];
+      film.secondLine =
+        "Give them a place to land. Their children will remember the shore you choose.";
+    }
+    if (l.beat === 7) {
+      // The film pauses updates. Stage the destination before the camera cut.
+      plant();
+      changed = elapsed - 2;
+      school.scale.y = 1;
+      shot(
+        l.choice,
+        west()
+          ? "My brother carved his name backwards in the bark. His children planted a tree for every pilot."
+          : "There is my brother, teaching the children. He draws his maps backwards too.",
+        school.position.clone().add(V(0, 1.6, 0)),
+        6,
+        6,
+      );
+    }
+  }
+  const other = tool("Pilot school", () => next("Pilot school"));
+  const cycle = tool("Next era", () => {
+    slider.value = 333 * ((actual + 1) % 4);
+  });
+  extraKey = (k) => {
+    if (k === "KeyQ") cycle.onclick();
+    if (k === "KeyF") guide();
+    if (k === "KeyC" && !other.hidden) other.onclick();
+  };
+  const lines = [
+    "I put forty people on that boat. Only their names came back.",
+    "A forge gives iron in the Sun dynasty. Today we need just enough for a bell.",
+    "The bell needs cold spring water. Build a cistern in Wildwood.",
+    "Do you hear it? Follow that sound into the Inland sea.",
+    "West, they plant orchards. East, they teach sailing. Only your first voyage sets the charter.",
+    "Take the bell ashore. Give the pilots a sound to steer by.",
+    "Turn back to the Sun dynasty. Find out if they made it.",
+    "My brother has been here all along. Will you carry his charter to Pear Reach?",
+  ];
+  const labels = [
+    "Speak to Sia",
+    "Build Forge",
+    "Build Cistern",
+    "Board ferry",
+    "Pear orchards",
+    "Ring the bell",
+    "Meet the pilots",
+    "Enter Pear Reach",
+  ];
+  journal = () =>
+    "<h3>The Last Ferry</h3><p>" +
+    lines.slice(0, l.beat + 1).join("</p><p>") +
+    "</p><p>Space sets the age and faces your destination. Hold W to walk. Use Q to visit the next era. Every era has its own project.</p>";
+  return (v) => {
+    actual = Math.round(v);
+    const k = l.beat,
+      q = beacon(),
+      near = distance() <= 3.75,
+      right = era() === actual;
+    const growth = smooth(0, 1.3, elapsed - changed);
+    forge.visible = k >= 2;
+    forge.scale.y = k === 2 ? growth : 1;
+    mill.rotation.z = time;
+    cistern.visible = k >= 3;
+    cistern.scale.y = k === 3 ? growth : 1;
+    if (k >= 7) plant();
+    school.scale.y = growth;
+    const [hx, hz] = home();
+    const u = k >= 6 ? 1 : k === 5 ? growth : 0;
+    boat.visible = v > 2.5;
+    boat.position.set(
+      mix(2, hx * 0.72, u),
+      lake.position.y + 0.12 + 0.11 * sin(time * 2),
+      mix(1, hz + 2, u),
+    );
+    boat.rotation.z = 0.053 * sin(time * 1.42);
+    lamp.rotation.y = time;
+    captain.tick(time, false);
+    captain.wave(time, true);
+    const [x, z] = k < 5 ? docks[0] : home();
+    lead.position.set(x + 1.45, height(x + 1.45, z), z);
+    lead.rotation.y = Math.atan2(x + 1.45 - p.x, z - p.z);
+    lead.tick(time, false);
+    lead.wave(time, !near);
+    sparks.forEach((m, i) => {
+      m.visible = k >= 3;
+      if (!m.visible) return;
+      const a = i * 2.4 + time * 0.42,
+        r = 2 + 0.92 * cos(i + time);
+      m.position.set(
+        boat.position.x + r * cos(a),
+        boat.position.y + 1.45 + 0.86 * sin(time * 2 + i) + i * 0.042,
+        boat.position.z + 1.7 * r * sin(a),
+      );
+    });
+    gemLight.position.copy(q);
+    gemLight.rotation.y = time;
+    mark.enabled = gemLight.visible = !near;
+    mark.el.textContent = place();
+    other.hidden = k !== 4 || !near || !right;
+    $("#chapter").textContent = "The Last Ferry";
+    meter(k + 1 + " of 8");
+    info(ages[actual] + "    " + headingTo(q));
+    const verb = !right
+      ? "Visit " + ages[era()]
+      : !near
+        ? "Face " + place()
+        : labels[k];
+    action(verb, () => next("Pear orchards"));
+    goal(
+      !right
+        ? "Travel to " + ages[era()] + "."
+        : !near
+          ? "Reach " + place() + "."
+          : k === 4
+            ? "Choose a future for the pilots."
+            : labels[k],
+    );
+    mentor(
+      "Sia",
+      lines[k],
+      !right
+        ? "Use Q to change eras or Space to set the clock."
+        : !near
+          ? "Press Space to face the light. Hold W to walk."
+          : k === 4
+            ? "Space for one extra grain. C for one extra sail."
+            : "Press Space to continue.",
     );
   };
 }

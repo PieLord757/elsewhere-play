@@ -40,3 +40,16 @@ function reportRoute(label) {
   );
   simulatedFrames = 0;
 }
+function startLesson(i, fresh = false) {
+  expedition = 0;
+  skyChapter = chambersMode = encore = bossRequested = false;
+  lessonRequested = sagaRequested = featureRequested = true;
+  if (fresh) {
+    delete store[lessonKey(i)];
+    delete store[sagaKey(i)];
+  }
+  start(i);
+  tick();
+  if (!learning || modelKey !== lessonKey(i))
+    throw Error("Lesson save collision " + i);
+}

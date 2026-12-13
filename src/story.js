@@ -187,12 +187,16 @@ function storyStart(i) {
   $("#status").textContent = "";
   $("#tools").replaceChildren();
   journal = extraKey = aim = null;
-  modelKey = sagaActive()
-    ? sagaKey(i)
-    : featureActive()
-      ? featureKey(i) + (encore ? ".preview" : "")
-      : "elsewhere.story.2." +
-        (i === 4 && !chambersMode && !skyChapter && !expedition ? "coast" : i);
+  modelKey = learning
+    ? lessonKey(i)
+    : sagaActive()
+      ? sagaKey(i)
+      : featureActive()
+        ? featureKey(i) + (encore ? ".preview" : "")
+        : "elsewhere.story.2." +
+          (i === 4 && !chambersMode && !skyChapter && !expedition
+            ? "coast"
+            : i);
   book = {};
   try {
     book = JSON.parse(localStorage.getItem(modelKey)) || {};
@@ -209,7 +213,7 @@ function tool(text, fn) {
   return a;
 }
 function bookTab(id) {
-  $("#branches").hidden = id !== "log" || !featureActive();
+  $("#branches").hidden = id !== "log" || learning || !featureActive();
   if (!$("#branches").hidden) {
     showAlternate();
     showBookmarks();
@@ -280,6 +284,7 @@ $("#fresh").onclick = () => {
   ) {
     book = {};
     save();
+    lessonRequested = learning;
     start(mode);
   }
 };

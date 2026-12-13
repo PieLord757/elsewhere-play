@@ -209,3 +209,68 @@
     "Four giants, two routes, checkpoint, retry, both endings and harbor cargo passed",
   );
 }
+{
+  for (const option of ["Night watch", "Air mail"]) {
+    startLesson(1, true);
+    const clear = () => (keys.KeyA = keys.KeyD = keys.KeyW = keys.KeyS = false);
+    const press = (title) => {
+      const button = tools().find((x) => !x.hidden && x.textContent === title);
+      if (!button) throw Error("Missing practice tool " + title);
+      button.onclick();
+      tick();
+    };
+    if (btn.textContent !== "Launch") throw Error("Missing launch control");
+    act();
+    tick();
+    keys.KeyW = true;
+    tick(6);
+    clear();
+    if (
+      !$("#practice").textContent.includes("Hold A") ||
+      book.fleetSaga.hull !== 100
+    )
+      throw Error("Missed bank not safe");
+    press("Last beacon");
+    let resumed = false;
+    for (let n = 0; learning && n < 1500; n++) {
+      const line = $("#practice").textContent;
+      clear();
+      if (!resumed && line.includes("Choose")) {
+        startLesson(1);
+        resumed = true;
+        if (book.fleetSaga.stock.length !== 1) throw Error("Lost first case");
+        if (option === "Air mail") {
+          extraKey("KeyF");
+          tick();
+        } else press(option);
+        continue;
+      }
+      keys.KeyW = line.includes(" W");
+      keys.KeyA = line.includes("Hold A");
+      keys.KeyD = line.includes("Hold D");
+      keys.KeyS = line.includes("Hold S");
+      if (line.includes("Press Space")) act();
+      tick();
+    }
+    clear();
+    if (learning || !resumed || book.origin?.choice !== option)
+      throw Error(
+        "Flight lesson failed " +
+          $("#practice").textContent +
+          " " +
+          JSON.stringify(book),
+      );
+    startSaga(1);
+    if (book.fleetSaga.stock.length || book.fleetSaga.stage)
+      throw Error("Training changed dispatch");
+    if (
+      option === "Air mail"
+        ? !$("#meter").textContent.includes("0 of 3")
+        : !journal().includes("4.4 m")
+    )
+      throw Error("Fleet inheritance missing");
+  }
+  console.log(
+    "First Light passed both branches, bank recovery, cargo save and inherited kit",
+  );
+}

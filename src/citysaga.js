@@ -1,6 +1,7 @@
 // The Night Post. The postmarks stay on a letter until its recipient breaks
 // the seal. Buildings belong to a street, not a particular quest.
 function citySaga() {
+  if (learning) return firstLightAtNightPost();
   const { rooms, titles, hues, lows, sparks, portals, districts } =
     glassStage();
   const archive = meridianWorkshop(rooms);
@@ -19,6 +20,19 @@ function citySaga() {
     rush: false,
     falls: 0,
   });
+  const keepsake = book.origin?.choice;
+  const refuge = keepsake === "Orchard refuge";
+  const millGift = keepsake === "Harbor mill";
+  // A replay may change the keepsake, but it must never erase a developed street.
+  if ((refuge || millGift) && !s.elinBuilt) {
+    s.homes[refuge ? 1 : 2] ||= refuge ? 1 : -1;
+    s.elinBuilt = true;
+  }
+  const originNote = refuge
+    ? "Elin keeps the Orchard refuge open. Shelter lasts 0.6 seconds longer."
+    : millGift
+      ? "Elin runs the Harbor mill. Catch seals from 0.35 metres farther away."
+      : "";
   const roads = ["Ferry", "Orchard", "Harbor", "Market", "Chapel"];
   const mayors = ["Lio", "Sal", "Fen", "Juno", "Tim"];
   const colors = [0xfcd781, 0x5ad59e, 0x88dfff, 0xff9d50, 0xeb9aff];
@@ -671,7 +685,11 @@ function citySaga() {
   const upgrades = kitNames.map((n, i) => tool(n, () => buy(i)));
   function jump() {
     if (film || transit || !world || toolReady > 0) return;
-    invulnerable = 1.4 + (s.wyrm.wins >= 2 ? 0.64 : 0) + 0.24 * s.kits[2];
+    invulnerable =
+      1.4 +
+      (refuge ? 0.6 : 0) +
+      (s.wyrm.wins >= 2 ? 0.64 : 0) +
+      0.24 * s.kits[2];
     toolReady = 4;
     note(12);
   }
@@ -699,6 +717,7 @@ function citySaga() {
       )
       .join("");
     return (
+      (originNote ? "<h3>First light</h3><p>" + originNote + "</p>" : "") +
       encounter.log() +
       "<h3>" +
       arcs[Math.floor(phase() / 4)] +
@@ -1203,6 +1222,7 @@ function citySaga() {
       if (
         dist(stamp.position) <
         1.18 +
+          (millGift ? 0.35 : 0) +
           (s.wyrm.wins >= 1 ? 0.31 : 0) +
           0.19 * s.kits[0] +
           0.055 * tier(previous, false)
@@ -1256,6 +1276,10 @@ function citySaga() {
     shield.position.y = 0.37;
     if (world) playWorld(dt);
     postTag.enabled = !world && !s.taken;
+    postman.rotation.y = Math.atan2(
+      postman.position.x - p.x,
+      postman.position.z - p.z,
+    );
     postman.tick(clock, false);
     postman.wave(clock, !s.taken);
     parcel.visible = !s.taken;
@@ -2066,12 +2090,15 @@ function nightPostWyrm(s, rooms, settle) {
     }
     cam.position.y = 4.8 + 0.38 * p.y;
     // Leave a clear sightline when the serpent passes behind the courier.
-    const view = new T.Line3(cam.position,p.clone().add(V(0,1.1,0)));
+    const view = new T.Line3(cam.position, p.clone().add(V(0, 1.1, 0)));
     const nearest = V();
     for (const { body } of gears) {
-      view.closestPointToPoint(body.position,true,nearest);
-      const behind = (body.position.x-p.x)*forward.x + (body.position.z-p.z)*forward.z < -0.5;
-      body.visible = !(behind && body.position.distanceToSquared(nearest)<15);
+      view.closestPointToPoint(body.position, true, nearest);
+      const behind =
+        (body.position.x - p.x) * forward.x +
+          (body.position.z - p.z) * forward.z <
+        -0.5;
+      body.visible = !(behind && body.position.distanceToSquared(nearest) < 15);
     }
     cam.lookAt(
       p
@@ -2117,4 +2144,519 @@ function nightPostWyrm(s, rooms, settle) {
   if (b.active) begin(false);
   else if (typeof directBoss !== "undefined" && directBoss) begin(true);
   return { challenge, key, tick, log };
+}
+
+// First Light at the Night Post. Story checkpoints are separate from dispatches.
+function firstLightAtNightPost() {
+  const { rooms, hues, lows, portals, districts, sparks } = glassStage();
+  const archive = meridianWorkshop(rooms);
+  const l = (book.firstLight ??= { step: 0, choice: "" });
+  const gate = portals.find((a) => !a.from && a.to === 1).a;
+  const root = rooms[1],
+    lio = ranger(true),
+    elin = ranger(false);
+  rooms[0].add(lio);
+  root.add(elin);
+  lio.position.set(0, 0, 1.6);
+  elin.scale.setScalar(0.82);
+  const gold = 0xffd476,
+    teal = 0x88f5ee;
+  const letter = group(rooms[0], 0.34, 1.32, 1.99);
+  box(letter, 0xffecca, 0, 0, 0, 0.7, 0.42, 0.09);
+  mesh(letter, round, 0xcb3614, 0, 0, 0.055, 0.09, 0.09, 0.02);
+  const seal = group(root),
+    jewel = gem(seal, 0, 0, 0);
+  ring(seal, 0, 0, 0, 0.91, gold);
+  const clock = group(root, 0, 0.18, 0);
+  for (let a of [0, PI]) {
+    const hand = group(clock);
+    hand.rotation.y = a;
+    box(hand, teal, 0, 0, 4.6, 0.24, 0.12, 9.1, true);
+  }
+  const flood = mesh(
+    root,
+    new T.CircleGeometry(15.8, 64),
+    new T.MeshStandardMaterial({
+      color: 0x368592,
+      transparent: true,
+      opacity: 0.62,
+      roughness: 0.17,
+      side: T.DoubleSide,
+    }),
+    0,
+    0.15,
+    0,
+  );
+  flood.rotation.x = -PI / 2;
+  const storm = group(root),
+    rain = [];
+  for (let i = 0; i < 530; i++) {
+    rain.push([
+      r(-13, 13),
+      r(0, 13),
+      r(-12, 12),
+      0.009,
+      r(0.16, 0.65),
+      0.009,
+      0xa5e5ec,
+      0,
+      0,
+      0.15,
+    ]);
+  }
+  for (let j = 0; j < 2; j++) {
+    const sheet = batch(
+      storm,
+      cube,
+      rain,
+      false,
+      new T.MeshBasicMaterial({ transparent: true, opacity: 0.55 }),
+    );
+    sheet.position.y = j * 13;
+  }
+  const frame = group(root, 0, 0, -8.9);
+  for (const side of [-1, 1]) {
+    box(frame, 0x53392a, 1.24 * side, 1.62, 0, 0.22, 3.24, 0.25);
+    box(frame, gold, 1.24 * side, 1.62, 0.15, 0.048, 3.24, 0.05, true);
+    const roof = box(frame, 0x314357, side * 0.76, 3.39, 0, 1.88, 0.22, 1.74);
+    roof.rotation.z = -side * 0.49;
+  }
+  box(frame, 0xb78a56, 0, 0.34, 0, 2.8, 0.52, 1.46);
+  const shutter = group(frame);
+  for (let i = -2; i < 3; i++)
+    box(shutter, 0x945e34, i * 0.44, 1.45, 0.65, 0.079, 2.2, 0.08);
+  const towLine = mesh(root, rod, gold, 0, 0, 0, 0.026, 1, 0.026, true);
+  const up = V(0, 1, 0);
+  const raft = group(root);
+  for (let i = -3; i <= 3; i++)
+    box(
+      raft,
+      i % 2 ? 0xb66f35 : 0xe1ac62,
+      i * 0.24,
+      0,
+      0,
+      0.23,
+      0.13,
+      1.78 - 0.04 * i * i,
+    );
+  const dock = group(root, 0, 0.32, 4.9);
+  mesh(dock, rod, 0x7a593d, 0, 0, 0, 1.85, 0.42, 1.85);
+  ring(dock, 0, 0.29, 0, 1.67, gold).rotation.x = PI / 2;
+  const bubble = ring(root, 0, 0.45, 0, 1.17, teal);
+  bubble.rotation.x = PI / 2;
+  const streets = ["Orchard refuge", "Harbor mill"].map((name, i) => {
+    const a = ((1.5 + i) * tau) / 5,
+      site = group(root, sin(a) * 11.4, 0, -cos(a) * 11.4);
+    site.rotation.y = -a;
+    const pad = V(sin(a) * 8.5, 0, -cos(a) * 8.5);
+    const lot = group(site);
+    for (let j = -1; j <= 1; j++) {
+      const h = j ? 2.41 : 3.6;
+      box(lot, i ? 0xab7355 : 0xf8e4aa, j * 1.42, h / 2, 0, 1.41, h, 2.2);
+      for (let side of [-1, 1]) {
+        box(
+          lot,
+          0x1d3547,
+          j * 1.42 + side * 0.38,
+          h + 0.23,
+          0,
+          1,
+          0.17,
+          2.6,
+        ).rotation.z = -side * 0.73;
+        for (let y = 0.98; y < h - 0.1; y += 1.02)
+          box(
+            lot,
+            gold,
+            j * 1.42 + side * 0.32,
+            y,
+            1.11,
+            0.38,
+            0.61,
+            0.08,
+            true,
+          );
+      }
+    }
+    const rotor = group(lot, 0, 2.7, 1.49);
+    if (i) {
+      for (let n = 0; n < 5; n++) {
+        let arm = group(rotor);
+        arm.rotation.z = (n * tau) / 5;
+        box(arm, 0x573123, 0, 0.85, 0, 0.09, 1.68, 0.12);
+        box(arm, 0xffdcb7, 0.19, 1.1, 0, 0.32, 0.95, 0.08);
+      }
+    } else {
+      for (const x of [-2.4, 2.4]) {
+        mesh(lot, rod, 0x754634, x, 1.14, 1, 0.16, 2.28, 0.16);
+        for (let j = 0; j < 9; j++)
+          mesh(
+            lot,
+            round,
+            j % 2 ? 0x83af42 : 0xe4996a,
+            x + 0.51 * sin(2.4 * j),
+            1.91 + j * 0.18,
+            1 + 0.51 * cos(2.4 * j),
+            0.61,
+          );
+      }
+    }
+    return { lot, pad, rotor, name };
+  });
+  const signal = group(),
+    beacon = tag(signal, "Lio", () => use(), 0.76);
+  ring(signal, 0, 0, 0, 0.39, gold);
+  const lantern = gem(signal, 0, 0, 0);
+  lantern.scale.setScalar(0.25);
+  const inGarden = () => l.step >= 2,
+    chosen = () => streets[Number(l.choice === streets[1].name)];
+  let t = 0,
+    transit = null,
+    grace = 0,
+    cool = 0,
+    build = 0,
+    failed = false;
+  const distance = (v) => Math.hypot(v.x - p.x, v.z - p.z);
+  const target = () =>
+    [
+      lio.position,
+      gate.position,
+      seal.position,
+      frame.position,
+      dock.position,
+      dock.position,
+      chosen().pad,
+      chosen().pad,
+    ][l.step];
+  function face() {
+    if (film || transit) return;
+    const v = target();
+    yaw = Math.atan2(p.x - v.x, p.z - v.z);
+    pitch = l.step === 1 ? 0.02 : -0.13;
+  }
+  function checkpoint(step) {
+    l.step = step;
+    save();
+    note(15 + step);
+  }
+  function settle() {
+    const w = Number(inGarden());
+    rooms.forEach((o, i) => (o.visible = i === w));
+    p.set(0, 2.35, [7, 1, 6.8, -2, -6, 4.9, 4.9, 4.9][l.step]);
+    if (l.step === 7) {
+      p.copy(chosen().pad).multiplyScalar(0.74);
+      p.y = 2.35;
+      build = 1;
+    }
+    elin.position.set(0, 0.6, l.step < 4 ? -8.77 : l.step === 4 ? -7 : 4.9);
+    face();
+    look(p);
+  }
+  function shelter() {
+    if (film || transit || l.step !== 2 || cool > 0) return;
+    grace = 1.4;
+    cool = 4;
+    note(13);
+  }
+  const power = tool("Shelter", shelter);
+  const choices = streets.map((site) =>
+    tool(site.name, () => {
+      if (film || l.step !== 5) return;
+      l.choice = site.name;
+      checkpoint(6);
+      face();
+    }),
+  );
+  function use() {
+    if (film || transit) return;
+    if (l.step === 7) {
+      if (build < 1) return;
+      return finishLesson(
+        "The first delivery",
+        l.choice === streets[0].name
+          ? "Elin opens the Orchard refuge. Your shelter now lasts 0.6 seconds longer."
+          : "Elin restarts the Harbor mill. The wind draws seals to you from 0.35 metres farther away.",
+        l.choice,
+      );
+    }
+    if (l.step === 5 || distance(target()) > 2.35) return face();
+    if (!l.step) {
+      checkpoint(1);
+      face();
+      shot(
+        "The letter that floats",
+        "Lio flattens a wet envelope. “Elin drew the plan for a house that floats. The last fold is missing.”",
+        gate.position.clone(),
+        6,
+        2.5,
+      );
+      film.rail = [V(1.5, 1.3, 3.1), V(0.62, 1.56, 2.91), V(0, 1.45, 1.6)];
+    } else if (l.step === 1) {
+      transit = { start: cam.position.clone(), time: 0 };
+      note(17);
+    } else if (l.step === 3) {
+      checkpoint(4);
+      face();
+      shutter.position.y = 3;
+      raft.visible = true;
+      seal.visible = false;
+      shot(
+        "A second passenger",
+        "“I kept the last fold for a boat.” Elin turns the envelope inside out. A raft unfolds beneath her.",
+        elin.position.clone().add(V(0, 0.9, 0)),
+        5,
+        2,
+      );
+      film.rail = [V(-2.4, 1.4, -6), V(0.3, 1.27, -6.5), V(0, 1.69, -8.7)];
+    } else if (l.step === 6) {
+      checkpoint(7);
+      face();
+    } else face();
+  }
+  extraKey = (k) => {
+    if (k === "KeyF") face();
+    if (k === "KeyQ") shelter();
+  };
+  $("#keys").textContent =
+    "WASD moves    Shift sprints    F faces your route    Q shelters    Space interacts";
+  $("#chapter").textContent = "The Window in the Rain";
+  journal = () =>
+    "<h3>The last fold</h3><p>Take Lio’s letter through the globe. Press Q before crossing the blue current. Walk through the gold seal to unlock Elin’s window. Lead her raft to the dock.</p><p>Orchard builds a home and extends shelter. Harbor builds a workshop and draws seals closer. Deliver the plans to the street you choose.</p>";
+  settle();
+  const current = group(root, 0, 0, 1.8);
+  for (let j = 0; j < 4; j++)
+    box(current, teal, 0, 0.25 + j * 0.13, 0, 22, 0.045, 0.12, true);
+  update = (dt) => {
+    t += dt;
+    cool = max(0, cool - dt);
+    grace = max(0, grace - dt);
+    const w = Number(inGarden());
+    sky.material.uniforms.high.value.set(hues[w]);
+    sky.material.uniforms.low.value.set(lows[w]);
+    sky.material.uniforms.night.value = w ? 0.47 * (1 - build) : 0.95;
+    scene.fog.color.set(lows[w]);
+    sparks.rotation.y = t * 0.05;
+    districts(t);
+    archive(dt, w, true);
+    gate.rotation.y = 0.42 * sin(t * 0.57);
+    letter.visible = !l.step;
+    letter.position.y = 1.32 + 0.06 * sin(t * 3);
+    if (l.step === 1)
+      lio.position.lerp(V(-1.23, 0, -3.12), 1 - exp(-dt * 1.25));
+    const walking = l.step === 1 && lio.position.z > -3;
+    lio.rotation.y = walking
+      ? 0.25
+      : Math.atan2(lio.position.x - p.x, lio.position.z - p.z);
+    lio.tick(t, walking);
+    lio.wave(t, !l.step);
+    seal.position.set(1.25 * sin(t), 1.37 + 0.15 * sin(2 * t), -2.4);
+    seal.visible = clock.visible = current.visible = l.step === 2;
+    current.position.y = 0.07 * sin(t * 6);
+    jewel.rotation.y = t * 2;
+    clock.rotation.y = 0.46 * t;
+    if (transit) {
+      const f = transit;
+      f.time += dt;
+      cam.position.lerpVectors(f.start, gate.position, smooth(0, 1, f.time));
+      cam.lookAt(gate.position);
+      if (f.time > 0.96) {
+        transit = null;
+        veil = 1;
+        checkpoint(2);
+        settle();
+      }
+    } else if (l.step !== 5 && l.step !== 7) {
+      p.addScaledVector(inputs(), dt * (keys.ShiftLeft ? 9 : 5.7));
+      if (l.step === 2) {
+        if (grace === 0 && p.z < 2.05 && p.z > 1.22) {
+          p.z = 2.07;
+          failed = true;
+        }
+        if (!grace && p.z > 2.1) p.x += dt * sin(t * 1.5) * 0.98;
+        if (distance(seal.position) < 1.34) {
+          checkpoint(3);
+          face();
+        }
+      }
+      const d = Math.hypot(p.x, p.z);
+      if (d > 9.66) {
+        p.x *= 9.66 / d;
+        p.z *= 9.66 / d;
+      }
+      p.y = mix(p.y, grace > 0 ? 3.12 : 2.35, 1 - exp(-dt * 8));
+      look(p);
+    }
+    bubble.visible = grace > 0;
+    bubble.position.copy(p);
+    bubble.position.y = 0.52;
+    if (l.step === 7) {
+      build = min(1, build + dt * 0.45);
+      const v = chosen().pad;
+      cam.position.copy(v).multiplyScalar(0.48);
+      cam.position.y = 2.4 + 1.1 * sin(build * PI);
+      cam.lookAt(v.clone().multiplyScalar(1.35).setY(1.57));
+    }
+    for (const s of streets) {
+      s.lot.scale.y =
+        0.14 + 0.86 * (s.name === l.choice ? smooth(0, 1, build) : 0);
+      s.rotor.rotation.z = t;
+    }
+    storm.position.y = -((t * 12) % 13);
+    storm.visible = build < 0.65;
+    flood.position.y = 0.27 + 0.048 * sin(t * 3) - 0.4 * build;
+    shutter.position.y = mix(
+      shutter.position.y,
+      l.step >= 4 ? 3 : 0,
+      1 - exp(-dt * 4),
+    );
+    if (l.step === 4) {
+      const near = distance(dock.position) < 2;
+      const dest = near ? dock.position.clone() : p.clone();
+      const gap = distance(elin.position);
+      if (near || gap > 1.8) {
+        dest.y = 0.52;
+        elin.position.lerp(dest, 1 - exp(-dt * 2.2));
+      }
+      if (near && elin.position.distanceTo(dock.position) < 1.26) {
+        checkpoint(5);
+        yaw = Math.atan2(p.x - elin.position.x, p.z - elin.position.z);
+        pitch = -0.22;
+        look(p);
+        shot(
+          "A single sheet",
+          "“We can fold a refuge out of this letter, or a mill. One holds people above the water. The other powers the post.”",
+          elin.position.clone().add(V(0, 0.83, 0)),
+          6,
+          2,
+        );
+        const gaze = elin.position.clone().add(V(0, 1.1, 0));
+        film.rail = [
+          gaze.clone().add(V(-3, 1, -4)),
+          gaze.clone().add(V(0.6, 0.47, -2.4)),
+          gaze,
+        ];
+      }
+    }
+    raft.visible = l.step === 4;
+    raft.position.copy(elin.position);
+    raft.position.y = 0.42 + 0.055 * sin(t * 4);
+    raft.rotation.z = 0.07 * sin(t * 3);
+    towLine.visible = raft.visible;
+    if (towLine.visible) {
+      const end = p.clone().setY(1.15);
+      const pull = end.clone().sub(raft.position);
+      towLine.position.lerpVectors(raft.position, end, 0.5);
+      towLine.scale.y = pull.length();
+      towLine.quaternion.setFromUnitVectors(up, pull.normalize());
+    }
+    elin.rotation.y = Math.atan2(elin.position.x - p.x, elin.position.z - p.z);
+    elin.tick(t, false);
+    elin.wave(t, l.step === 3 || l.step === 5);
+    const v = target(),
+      close = distance(v) < 2.35;
+    const lines = [
+      [
+        "Lio",
+        "That little window in the rain? My sister is in there. Run with me.",
+        close ? "Space takes the letter." : "Hold W to walk. F faces Lio.",
+        "Take Lio’s letter.",
+        "Take letter",
+        "Lio",
+      ],
+      [
+        "Lio",
+        "All that water fits in the little green globe.",
+        close
+          ? "Space enters the Rain garden."
+          : "Press F. Hold W to approach the globe.",
+        "Enter the Rain garden.",
+        "Enter Rain garden",
+        "Rain garden",
+      ],
+      [
+        "Elin",
+        failed
+          ? "Let the kite lift you over the blue line."
+          : "The current tore my seal off the letter. Catch it!",
+        grace > 0
+          ? "Hold W to pass through the seal."
+          : p.z < 1.3
+            ? "F faces the moving seal. Walk through it."
+            : "Press Q for shelter. Run forward with W.",
+        "Cross the current and catch the seal.",
+        "Face seal",
+        "Catch seal",
+      ],
+      [
+        "Elin",
+        "Press the seal to my window. I can get us out.",
+        close ? "Space lifts the bars." : "Press F. Walk to the window.",
+        "Free Elin.",
+        "Open window",
+        "Elin",
+      ],
+      [
+        "Elin",
+        "Keep pulling! The paper will hold.",
+        "Press F. Lead the raft to the gold ring. Wait there.",
+        "Bring Elin to the dock.",
+        "Face dock",
+        "Safe dock",
+      ],
+      [
+        "Elin",
+        "A refuge extends shelter. A mill draws distant seals closer.",
+        "Choose the street that receives the plans.",
+        "Choose a future for the garden.",
+        "",
+        "",
+      ],
+      [
+        "Elin",
+        "Put the folded plans in the street sign.",
+        close ? "Space delivers the plans." : "Press F. Walk to the street.",
+        "Deliver the plans.",
+        "Deliver plans",
+        l.choice,
+      ],
+      [
+        "Elin",
+        l.choice === streets[0].name
+          ? "Now everyone has a high window. Shelter lasts longer."
+          : "The mill is turning. Your bag draws seals closer.",
+        build === 1
+          ? "Press Space to join the Night Post."
+          : "Watch the street rise.",
+        "First delivery complete.",
+        build === 1 ? "Join Night Post" : "",
+        "",
+      ],
+    ];
+    const [speaker, line, hint, task, verb, label] = lines[l.step];
+    signal.position.copy(v);
+    signal.position.y = l.step === 1 ? 4.35 : 2.47 + 0.1 * sin(4 * t);
+    lantern.rotation.y = t * 2;
+    signal.visible = beacon.enabled = !!label && !transit;
+    beacon.el.textContent = label;
+    power.hidden = l.step !== 2;
+    power.textContent = cool > 0 ? "Shelter in " + Math.ceil(cool) : "Shelter";
+    for (const b of choices) b.hidden = l.step !== 5;
+    mentor(speaker, line, hint);
+    goal(task);
+    info(
+      label
+        ? headingTo(v) + "    " + label
+        : l.step === 5
+          ? "Elin is safe"
+          : l.choice,
+    );
+    action(
+      transit
+        ? ""
+        : !close && [0, 1, 3, 6].includes(l.step)
+          ? "Face route"
+          : verb,
+      use,
+    );
+  };
 }

@@ -378,6 +378,7 @@
             <path d="M0 9h24m-8-8 8 8-8 8" /></svg
         ></a>
         <div id="stories" role="group" aria-label="Standalone stories">
+          <a id="alternate"></a>
           <a id="boss">Boss fight</a>
           <a id="play"></a>
           <a id="encore"></a>
@@ -492,10 +493,14 @@
         first.textContent = "Act I\u2003" + firstTitle;
         second.textContent = "Act II\u2003" + secondTitle;
         second.title = "Start from a preset ending with a separate save";
+        let lesson;
         let saved = false,
           seconds = 0,
           found = 0;
         try {
+          lesson = JSON.parse(
+            localStorage.getItem("elsewhere.lesson.1." + current),
+          );
           saved = !!localStorage.getItem("elsewhere.saga.1." + current);
           seconds =
             Number(
@@ -506,9 +511,37 @@
           );
           if (Array.isArray(seen)) found = seen.length;
         } catch {}
-        saga.firstChild.nodeValue = saved
-          ? "Continue campaign"
-          : "Play campaign";
+        const learnLink = first.href.replace(
+          "chapter=feature",
+          "chapter=learn",
+        );
+        const alternate = find("#alternate");
+        const active = lesson && !lesson.lessonComplete;
+        const title = [
+          "The Last Ferry",
+          "First Light",
+          "The Hollow Bell",
+          "The Window in the Rain",
+          "The Paper Fleet",
+        ][current];
+        if (saved) {
+          saga.firstChild.nodeValue = "Continue campaign";
+          alternate.href = learnLink;
+          alternate.textContent = active
+            ? "Resume tutorial"
+            : lesson
+              ? "Replay tutorial"
+              : "Story tutorial";
+        } else {
+          alternate.href = saga.href;
+          alternate.textContent = "Skip tutorial";
+          saga.href = learnLink;
+          saga.firstChild.nodeValue = active
+            ? "Resume prologue"
+            : "Start with the story tutorial";
+          find("h2").textContent = title;
+        }
+        alternate.title = title;
         find("header small").textContent = saved
           ? playtime(seconds)
           : "Five campaigns";
@@ -538,6 +571,7 @@
           e.key === "Enter" &&
           document.activeElement !== find("#saga") &&
           document.activeElement !== find("#play") &&
+          document.activeElement !== find("#alternate") &&
           document.activeElement !== find("#boss") &&
           document.activeElement !== find("#encore")
         ) {

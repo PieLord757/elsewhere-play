@@ -221,3 +221,72 @@
     "Night Post beast passed three battles, six rescues, failure, phase resume and direct entry with mail",
   );
 }
+{
+  const verify = (value, msg) => {
+    if (!value)
+      throw Error(
+        "First light " +
+          msg +
+          " " +
+          $("#mission").textContent +
+          " " +
+          btn.textContent +
+          " " +
+          p.toArray(),
+      );
+  };
+  for (const [name, address, bonus] of [
+    ["Orchard refuge", 1, "0.6 seconds"],
+    ["Harbor mill", 2, "0.35 metres"],
+  ]) {
+    startLesson(3, true);
+    function walkUntil(label) {
+      for (let j = 0; j < 80 && btn.textContent !== label; j++) {
+        extraKey("KeyF");
+        keys.KeyW = true;
+        tick(0.066);
+        keys.KeyW = false;
+      }
+      verify(btn.textContent === label, label);
+    }
+    walkUntil("Take letter");
+    act();
+    tick();
+    walkUntil("Enter Rain garden");
+    act();
+    tick(1.2);
+    keys.KeyW = true;
+    tick(1.4);
+    keys.KeyW = false;
+    verify(p.z >= 1.8 && btn.textContent === "Face seal", "blocked by flood");
+    extraKey("KeyQ");
+    walkUntil("Open window");
+    act();
+    tick();
+    startLesson(3);
+    verify(btn.textContent === "Face dock", "saved passenger");
+    walkUntil("");
+    tick();
+    const choose = tools().find((b) => !b.hidden && b.textContent === name);
+    verify(choose, "choose street");
+    choose.onclick();
+    tick();
+    startLesson(3);
+    walkUntil("Deliver plans");
+    act();
+    tick(2.5);
+    verify(btn.textContent === "Join Night Post", "construction");
+    act();
+    tick();
+    verify(!learning && book.origin.choice === name, "campaign");
+    startSaga(3);
+    verify(
+      book.citySaga.homes[address] === (address === 1 ? 1 : -1) &&
+        journal().includes(bonus),
+      "origin",
+    );
+  }
+  console.log(
+    "Window in the Rain passed both choices, flood, rescue, two checkpoint reloads and permanent benefits",
+  );
+}

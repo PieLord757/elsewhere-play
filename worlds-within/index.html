@@ -166,6 +166,26 @@ header{width:92vw}h1,.board h1{font-size:17px;letter-spacing:0;max-width:48vw}
 @media(pointer:coarse){.rolling #pad{bottom:12%}}
 .vista:not(.conversation):not(.listening) :is(header,aside,#dashboard,#tags,#sight,#toast,#pad,#encounter){visibility:hidden!important}
 </style>
+<style>
+#lessonPad,.learning #hint{display:none}
+@media(pointer:coarse){
+.learning #pad{display:none}
+.learning #lessonPad{display:flex;gap:3px;pointer-events:auto;margin-bottom:5px}
+#lessonPad button{padding:10px 13px;min-width:42px;min-height:44px;touch-action:none;font:bold 14px system-ui;letter-spacing:0;border-radius:0;border:0;border-bottom:2px solid #edca82;background:#0e1e2da8}
+.learning #action:before{display:inline}.learning #action{min-height:38px}#lessonPad .suggested{background:#193747e8;box-shadow:0 0 0 1px #ffdb89 inset;color:#ffe2a1}#lessonPad button:active{background:#ffe3a7;color:#071622;text-shadow:none}
+}
+@media(max-height:510px){.learning h1,.learning #meter{display:none}.learning #dashboard{padding-top:2px}.learning #speech{font-size:13px}}
+#mentorCue{display:flex;flex-direction:column;gap:4px;text-align:center;pointer-events:none;margin:0 auto 12px;max-width:min(94vw,670px);grid-column:1/-1;grid-row:1;text-shadow:0 1px 5px #020910,0 0 14px #091721}
+#speaker{font:700 11px system-ui;letter-spacing:2.5px;color:#ffe4a1;text-transform:uppercase}
+#speech{font:500 clamp(17px,1.5vw,24px)/1.23 Georgia,serif;text-wrap:balance}
+#practice{font:600 14px/1.5 system-ui;color:#fff0c2;text-wrap:balance}
+.learning #dashboard{display:flex;flex-direction:column;align-items:center;background:linear-gradient(transparent,#071322bb 54%,#06121dd9);padding:24px 3% 3vh;bottom:0;gap:0}
+.learning #tools,.learning #action,.learning #meter,.learning #hint{margin:0 auto;text-align:center;justify-self:center;max-width:94vw}
+.learning #keys,.learning .tag:after{display:none}
+.learning #manual #keys{display:block}
+#bypass,#lesson{font:500 14px system-ui;letter-spacing:0;text-transform:none;color:#ffe5af}
+@media(max-width:720px),(max-height:540px){#mentorCue{margin-bottom:4px;gap:2px}#speech{font-size:16px}#speaker{font-size:9px}#practice,#bypass{font-size:12px}.learning #dashboard{padding-bottom:1vh}.learning #pad{bottom:37%}.learning #mission{max-width:56vw}}
+</style>
 <body data-start="4"><canvas></canvas><style>
 #encounter{position:fixed;pointer-events:none;top:4%;left:50%;transform:translateX(-50%);width:min(34vw,440px);text-align:center;color:#fff5d9;text-shadow:0 2px 4px #070b14,0 0 14px #080811;font:600 clamp(14px,1.3vw,21px) Display,serif;letter-spacing:1px}
 #encounter .line{position:relative;height:5px;margin:8px auto 4px;background:#24191cd9;box-shadow:0 0 0 1px #f5d49a8c,0 1px 10px #120a07}
@@ -183,8 +203,8 @@ body:has(#encounter.focus:not([hidden])) #film:after{content:"";position:fixed;i
 @media(max-height:520px){#encounter{bottom:auto;top:5%;width:31vw;font-size:11px}}
 </style>
 <div id="encounter" hidden><span id="enemy"></span><div class="line"><i id="remaining"></i></div><i id="threat"></i><button id="focusTime" aria-label="Hold to slow time">Hold Z to focus</button><i id="focusLine"></i></div>
-<div id="film"></div><header><small id="chapter"></small><h1></h1><div id="mission"></div><div id="status"></div></header><div id="tags"></div><div id="sight" hidden></div><aside><button id="trips">Expeditions</button><button id="menu" aria-expanded="false">Menu</button><section id="options" hidden><button id="opening">Watch opening</button><button id="shore" hidden>Echo chambers</button><button id="saga">Campaign</button><button id="feature">New story</button><button id="flight">Sky story</button><button id="guide">Controls</button><button id="quality">FX auto</button><button id="choose">Games</button><button id="journal">Journal</button><button id="sound">Sound off</button><button id="reset">↻ Retry</button></section></aside><div id="toast"></div><div id="pad"></div>
-<div id="rollHUD" hidden><div id="rollStats"></div><div id="rollButtons"><button id="resizeGlass">Grow</button><button id="leapGlass">Talk</button></div><button id="quitGlass">Return</button></div><div id="dashboard"><div id="tuner" hidden><div id="band"></div><div id="needle"></div></div><div id="meter"></div><div id="hint"></div><input type="range" min="0" max="1000" value="330" aria-label="Time"><button id="action"></button><div id="tools"></div></div><nav></nav><div id="veil"></div>
+<div id="film"></div><header><small id="chapter"></small><h1></h1><div id="mission"></div><div id="status"></div></header><div id="tags"></div><div id="sight" hidden></div><aside><button id="bypass" hidden>Skip prologue</button><button id="trips">Expeditions</button><button id="menu" aria-expanded="false">Menu</button><section id="options" hidden><button id="lesson">Story tutorial</button><button id="opening">Watch opening</button><button id="shore" hidden>Echo chambers</button><button id="saga">Campaign</button><button id="feature">New story</button><button id="flight">Sky story</button><button id="guide">Controls</button><button id="quality">FX auto</button><button id="choose">Games</button><button id="journal">Journal</button><button id="sound">Sound off</button><button id="reset">↻ Retry</button></section></aside><div id="toast"></div><div id="pad"></div>
+<div id="rollHUD" hidden><div id="rollStats"></div><div id="rollButtons"><button id="resizeGlass">Grow</button><button id="leapGlass">Talk</button></div><button id="quitGlass">Return</button></div><div id="dashboard"><div id="lessonPad"></div><div id="mentorCue" hidden><span id="speaker"></span><span id="speech"></span><span id="practice"></span></div><div id="tuner" hidden><div id="band"></div><div id="needle"></div></div><div id="meter"></div><div id="hint"></div><input type="range" min="0" max="1000" value="330" aria-label="Time"><button id="action"></button><div id="tools"></div></div><nav></nav><div id="veil"></div>
 <section id="movie"><div id="transport"><button id="filmSound">Sound off</button><button id="rewatch">Restart</button><button id="hold">Pause</button><button id="skip">Skip</button></div><div id="elapsed"></div><section><div id="sceneName"></div><div id="subtitle"></div></section></section>
 <section id="book" hidden><article><div id="bookTop"><div id="tabs"><button id="logTab">Journal</button><button id="inputTab">Controls</button><button id="timeTab">Play time</button></div><button class="utility" id="close">Resume</button></div><section id="session" hidden></section><div id="entries"></div><section id="manual" hidden><h3>Controls</h3><p id="keys"></p><div id="cameraSettings"><p>Drag to look around. Press L for free look. Press Escape to release the mouse. Aim at a target and press E or click.</p><label>Mouse sensitivity <input id="sensitivity" type="range" min="25" max="200" value="100"></label></div></section><div id="branches" hidden><details id="bookmarks" hidden><summary>Campaign checkpoints</summary><p id="bookmarkStatus"></p><button id="bookmarkSave">Keep this checkpoint</button><div id="bookmarkList"></div></details><p id="branchLabel"></p><button id="fork"></button></div><button id="replay">Replay opening</button> <button id="fresh">New story</button></article></section>
-<script src="../game.js?v=41.1"></script></html>
+<script src="../game.js?v=42"></script></html>

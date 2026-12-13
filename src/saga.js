@@ -26,7 +26,9 @@ const sagas = [
   ],
 ];
 function chapterInfo(i) {
-  return (sagaActive() ? sagas : encore ? encoreLines : features)[i];
+  return (
+    learning ? lessons : sagaActive() ? sagas : encore ? encoreLines : features
+  )[i];
 }
 $("#saga").onclick = () => {
   const open = !sagaActive();
@@ -52,6 +54,7 @@ function sagaLog() {
       .replaceAll("<", "&lt;")
       .replaceAll(">", "&gt;");
   return (
+    lessonNotes() +
     "<h3>Campaign record</h3>" +
     (entries.length
       ? entries
@@ -175,7 +178,13 @@ function openSaga() {
       "Six keepers heard him too. Each remembers a different verse.",
     ],
   ][mode];
-  shot(sagas[mode][0], words[0], null, 10, [1.4, 2.4, 1.3, 1.4, 2][mode]);
+  shot(
+    sagas[mode][0],
+    book.origin?.story || words[0],
+    null,
+    10,
+    [1.4, 2.4, 1.3, 1.4, 2][mode],
+  );
   film.secondLine = words[1];
   film.push = 0.45;
   const rail = [
@@ -335,4 +344,187 @@ function clashFrame(dt) {
     (clash.focus ? 105 : 60) /
       (2 *
         ([92, 115, 104, 112, 94][mode] + (final ? 18 : 0) + clash.danger * 10));
+}
+
+// A prologue can be revisited without rewinding either campaign timeline.
+let learning = false,
+  lessonRequested = false,
+  pendingOrigin = null,
+  activeCue = null;
+const lessonKey = (i) => "elsewhere.lesson.1." + i;
+const lessons = [
+  [
+    "The Last Ferry",
+    "The river brought a passenger list to my doorstep. The ink was still wet.",
+  ],
+  [
+    "First Light",
+    "Dad promised one letter for every year away. Today the last one fell out of orbit.",
+  ],
+  [
+    "The Hollow Bell",
+    "A fox is ringing the chapel bell. Your sister taught it that sound meant run.",
+  ],
+  [
+    "The Window in the Rain",
+    "Lio found a letter in a puddle. From inside the envelope, a girl was knocking.",
+  ],
+  [
+    "The Paper Fleet",
+    "On the night my brother vanished, a little paper boat washed up at the pier.",
+  ],
+];
+function mentor(speaker, line, instruction) {
+  if (!learning) return;
+  if (
+    activeCue &&
+    activeCue.speaker === speaker &&
+    activeCue.line === line &&
+    activeCue.instruction === instruction
+  )
+    return;
+  activeCue = { speaker, line, instruction };
+  const words = new Set(instruction.split(/[^a-zA-Z]+/));
+  for (const button of $("#lessonPad").children) {
+    button.classList.toggle("suggested", words.has(button.textContent));
+  }
+  const el = $("#mentorCue");
+  el.hidden = false;
+  for (const [field, value] of [
+    ["#speaker", speaker],
+    ["#speech", line],
+    ["#practice", instruction],
+  ]) {
+    const node = $(field);
+    if (node.textContent !== value) node.textContent = value;
+  }
+}
+function enterLesson() {
+  skyChapter = encore = chambersMode = bossRequested = false;
+  expedition = 0;
+  lessonRequested = featureRequested = sagaRequested = true;
+  start(mode);
+}
+function leaveLesson() {
+  if (!learning) return;
+  save();
+  lessonRequested = false;
+  start(mode);
+}
+function finishLesson(title, story, choice) {
+  if (!learning) return;
+  book.lessonComplete = true;
+  pendingOrigin = { title, story, choice };
+  leaveLesson();
+}
+function lessonOpening() {
+  shot(
+    lessons[mode][0],
+    priorOrigin(mode)
+      ? "Replay the story to try another choice. Your first decision stays in the campaign."
+      : lessons[mode][1],
+    null,
+    5.4,
+    [2, 4, 1.3, 1.5, 2][mode],
+  );
+  film.push = 0.25;
+  direct(0);
+}
+$("#lesson").onclick = enterLesson;
+$("#bypass").onclick = leaveLesson;
+function lessonSetup(i) {
+  activeCue = null;
+  learning = lessonRequested && sagaActive() && !bossRequested;
+  lessonRequested = false;
+  document.body.classList.toggle("learning", learning);
+  teachingPad(i);
+  $("#lesson").hidden = learning;
+  $("#bypass").hidden = !learning;
+  $("#mentorCue").hidden = true;
+  $("#trips").hidden = learning;
+}
+function applyOrigin(i) {
+  if (learning) {
+    if (book.lessonComplete) book = {};
+    return;
+  }
+  if (!pendingOrigin || !sagaActive()) return;
+  const { title, story } = pendingOrigin;
+  const repeat = !!book.origin;
+  if (!repeat) book.origin = pendingOrigin;
+  pendingOrigin = null;
+  rememberScene(repeat ? "Another path    " + title : title, story);
+  save();
+}
+
+// Keep the touch buttons stable during a hold. A change of lesson step can
+// otherwise swallow the matching pointerup and leave thrust on.
+const lessonPointers = new Map();
+function releaseLessonInput() {
+  for (const code of lessonPointers.values()) keys[code] = false;
+  lessonPointers.clear();
+}
+function teachingPad(i) {
+  releaseLessonInput();
+  const row = $("#lessonPad");
+  row.replaceChildren();
+  if (!learning) return;
+  const controls = [
+    ["W", "Q"],
+    ["A", "W", "D", "S"],
+    ["A", "W", "D", "F", "C", "H"],
+    ["W", "F", "Q"],
+    ["W", "F", "Shift", "C"],
+  ][i];
+  for (const name of controls) {
+    const code = name === "Shift" ? "ShiftLeft" : "Key" + name;
+    const button = document.createElement("button");
+    button.textContent = name;
+    button.onpointerdown = (e) => {
+      if (!learning || film || !$("#book").hidden || !$("#options").hidden)
+        return;
+      e.preventDefault();
+      button.setPointerCapture(e.pointerId);
+      lessonPointers.set(e.pointerId, code);
+      keys[code] = true;
+      extraKey?.(code);
+    };
+    button.onpointerup =
+      button.onpointercancel =
+      button.onlostpointercapture =
+        (e) => {
+          if (!lessonPointers.delete(e.pointerId)) return;
+          if (!Array.from(lessonPointers.values()).includes(code))
+            keys[code] = false;
+        };
+    row.append(button);
+  }
+}
+function priorOrigin(i) {
+  try {
+    return JSON.parse(localStorage.getItem(sagaKey(i)))?.origin;
+  } catch {
+    return null;
+  }
+}
+function lessonNotes() {
+  const escape = (text) =>
+    String(text)
+      .replaceAll("&", "&amp;")
+      .replaceAll("<", "&lt;")
+      .replaceAll(">", "&gt;");
+  const origin = learning ? priorOrigin(mode) : book.origin;
+  const saved = origin
+    ? "<h3>What you changed</h3><p>" + escape(origin.story) + "</p>"
+    : "";
+  return (
+    saved +
+    (learning
+      ? "<p>" +
+        (origin
+          ? "You can explore another outcome here. Your first decision stays in the campaign."
+          : "Your first decision carries into this campaign. You can skip now and return later from the menu.") +
+        "</p>"
+      : "")
+  );
 }

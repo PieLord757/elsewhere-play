@@ -195,3 +195,73 @@
     throw Error("Coast restore");
   console.log("Direct sky serpent launch passed");
 }
+{
+  for (const [label, choice] of [
+    ["Guard the harbor", "Harbor watch"],
+    ["Carry letters", "Sky post"],
+  ]) {
+    startLesson(4, true);
+    let resumed = false,
+      sawChime = false;
+    for (let i = 0; i < 1200 && learning; i++) {
+      const step = book.paperFleet.step;
+      if (step === 3 && !resumed) {
+        startLesson(4);
+        if (book.paperFleet.step !== 3) throw Error("Lost paper boat");
+        resumed = true;
+      }
+      const option = (name) =>
+        tools().find((b) => !b.hidden && b.textContent === name);
+      keys.KeyW = false;
+      keys.ShiftLeft = false;
+      if (step === 4) option(label).onclick();
+      else if (
+        btn.textContent === "Ask Ivo" ||
+        btn.textContent === "Bring Mara ashore" ||
+        (step > 0 && btn.textContent === "Spread wings")
+      )
+        act();
+      else if (option("Chime now")) {
+        extraKey("KeyC");
+        sawChime = true;
+      } else if (!option("Wait for white")) {
+        extraKey("KeyF");
+        keys.KeyW = true;
+        keys.ShiftLeft = step === 2;
+      }
+      tick(0.033);
+    }
+    keys.KeyW = keys.ShiftLeft = false;
+    if (learning || !sawChime || book.origin?.choice !== choice)
+      throw Error(
+        "Paper fleet stalled " +
+          JSON.stringify(book.paperFleet) +
+          " " +
+          p.toArray() +
+          " " +
+          $("#practice").textContent,
+      );
+    startSaga(4);
+    if (book.origin?.choice !== choice || !journal().includes("Mara"))
+      throw Error("Lost Mara");
+    let checkedCover = false;
+    for (let i = 0; i < 1250 && !book.tides.flights; i++) {
+      if (book.tides.run && !checkedCover) {
+        if (book.tides.run.cover !== Number(choice === "Harbor watch"))
+          throw Error("Wrong fleet protection");
+        checkedCover = true;
+      }
+      keys.KeyW = false;
+      if (btn.textContent === "Fold wings") {
+        extraKey("KeyF");
+        keys.KeyW = true;
+      } else act();
+      tick(0.033);
+    }
+    keys.KeyW = false;
+    const pay = 5 + 2 * book.tides.close + (choice === "Sky post" ? 2 : 0);
+    if (!checkedCover || book.tides.amber !== pay)
+      throw Error("Lost fleet reward " + book.tides.amber + " of " + pay);
+    console.log("The Paper Fleet passed", choice);
+  }
+}

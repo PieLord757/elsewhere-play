@@ -1,6 +1,7 @@
 // The Wild Accord. Each territory remembers its own expedition and pact.
 // Population changes only when a player settles a dispute, never on a clock.
 function packSaga(floor, spawn, arch, flies, seen, shifting) {
+  if (learning) return hollowBell(floor, spawn, arch, shifting);
   const territories = [
     // Name, keeper, camp, itinerary, testimony, discovery, named shadow
     [
@@ -154,6 +155,13 @@ function packSaga(floor, spawn, arch, flies, seen, shifting) {
     Number.isInteger(book.huntIndex) &&
     book.huntIndex >= 0 &&
     book.huntIndex < 9;
+  const origin = hunting ? "" : book.origin?.choice;
+  const gift =
+    origin === "bell"
+      ? "The bell gives you an extra moment to parry."
+      : origin === "den"
+        ? "The fox adds three damage to your first hit after switching bodies."
+        : "";
   const s = hunting
     ? {
         place: book.huntIndex,
@@ -702,6 +710,7 @@ function packSaga(floor, spawn, arch, flies, seen, shifting) {
         (kind === 5 ? 3 : kind === 7 ? 1 : kind === 11 ? 2 : 0) +
         (mark > 0 ? 2 : 0);
       if (wearing(5) && newForm) dmg *= 2;
+      if (origin === "den" && newForm) dmg += 3;
       newForm = false;
       if (beast && i === 0) dmg = beast.hit(dmg);
       q.beasts[i] = max(0, q.beasts[i] - dmg);
@@ -1252,6 +1261,7 @@ function packSaga(floor, spawn, arch, flies, seen, shifting) {
     hint();
   }
   journal = () =>
+    (gift ? "<h3>The Hollow Bell</h3><p>" + gift + "</p>" : "") +
     (hunting
       ? "<h3>Dream hunt</h3><p>Leave the hunt to resume your campaign. Hunts have their own relics. No amber or pledges cross over. The clock runs from engagement to the final blow. Defeat every rival without taking damage to earn all nine flawless crowns.</p>"
       : "") +
@@ -1312,7 +1322,9 @@ function packSaga(floor, spawn, arch, flies, seen, shifting) {
     call,
     skill,
     get rivalRange() {
-      return beast && current().beasts[0]>0 ? near(rivals[0].shell.position) : Infinity;
+      return beast && current().beasts[0] > 0
+        ? near(rivals[0].shell.position)
+        : Infinity;
     },
     get species() {
       return formFor[duty];
@@ -1398,7 +1410,9 @@ function packSaga(floor, spawn, arch, flies, seen, shifting) {
       impact = null;
     const phase = () =>
       q.beasts[0] > q.peak * 0.58 ? 1 : q.beasts[0] > q.peak * 0.25 ? 2 : 3;
-    const windowOpen = () => left > 0 && left <= (wearing(3) ? 0.55 : 0.36);
+    const windowOpen = () =>
+      left > 0 &&
+      left <= (wearing(3) ? 0.55 : 0.36) + (origin === "bell" ? 0.16 : 0);
     const clear = () => (warning.visible = false);
     const zones = [];
     function arm() {
@@ -1611,4 +1625,619 @@ function packSaga(floor, spawn, arch, flies, seen, shifting) {
                 : "Space to strike. Press C when the rings turn gold.",
     };
   }
+}
+
+// A fixed route through Redleaf. Only checkpoints persist. Animals are world
+// objects consumed by a transfer, so restore a nearby fox after a reload.
+function hollowBell(floor, spawn, arch, shifting) {
+  const run = (book.bell ??= { step: 0, path: "", scars: 0 });
+  const at = (x, z, h = 0) => V(x, floor(x, z) + h, z);
+  const distance = (v) => Math.hypot(v.x - p.x, v.z - p.z);
+  const chapel = at(2, -14),
+    den = at(39, -33),
+    steps = [at(12, -24), at(27, -29), at(22, -47)];
+  const hollow = steps[2];
+  const ringing = () => run.path === "bell";
+  const refuge = () => (ringing() ? chapel : den);
+  const arena = () => (ringing() ? at(-4, -23) : at(48, -38));
+  const restart =
+    run.step === 0
+      ? at(0, 4)
+      : run.step < 3
+        ? chapel
+        : run.step <= 5
+          ? steps[run.step - 3]
+          : run.step <= 7
+            ? hollow
+            : refuge();
+  p.copy(at(restart.x, restart.z + (run.step === 0 ? 0 : 3)));
+  arch.visible = false;
+  let t = 0,
+    body = 0,
+    fox,
+    charge = 0,
+    hold = 0,
+    relief = 0,
+    delay = 0.65,
+    stroke = 0;
+  const inFight = () => run.step >= 8 && run.step <= 10;
+  const tracks = () => run.step >= 1 && run.step <= 4;
+  const needFox = () => tracks() && body !== 1;
+  const belfry = group();
+  belfry.position.copy(chapel);
+  const bronze = 0xaa5d29,
+    oak = 0x4e2a20;
+  for (const side of [-1, 1]) {
+    mesh(belfry, cube, oak, side * 2.2, 2.3, 0, 0.43, 5, 0.52);
+    mesh(belfry, cube, 0x806c56, side * 2.2, 0.4, 0, 1, 1.4, 1);
+    mesh(belfry, cube, oak, side * 1.69, 3.85, 0, 0.18, 1.78, 0.23).rotation.z =
+      side * 0.72;
+    mesh(
+      belfry,
+      cube,
+      0x293e42,
+      side * 1.43,
+      5.67,
+      0,
+      3.56,
+      0.19,
+      2.8,
+    ).rotation.z = -side * 0.47;
+    mesh(belfry, cube, 0xc74631, side * 2.2, 3.5, 0.38, 0.34, 1.6, 0.06);
+  }
+  mesh(belfry, cube, oak, 0, 4.8, 0, 5.9, 0.34, 0.57);
+  const bell = group(belfry, 0, 4.6, 0);
+  mesh(bell, rod, bronze, 0, -0.4, 0, 0.14, 0.87, 0.14);
+  mesh(bell, new T.CylinderGeometry(0.46, 0.83, 1.19, 24), bronze, 0, -1.27, 0);
+  for (const y of [-0.86, -1.78, -1.95])
+    mesh(
+      bell,
+      rod,
+      0xf4b354,
+      0,
+      y,
+      0,
+      y > -1 ? 0.63 : 0.94,
+      0.09,
+      y > -1 ? 0.63 : 0.94,
+    );
+  mesh(bell, round, 0x452625, 0, -2, 0, 0.21, 0.36, 0.21);
+  mesh(bell, rod, 0xb77745, 0, -3, 0, 0.045, 1.77, 0.045);
+  // The opening fox lives in the normal roaming pool. The cord follows its
+  // actual position until the player takes the rope at the chapel.
+  if (run.step === 0) fox = spawn(1, chapel.x, chapel.z + 1);
+  const tether = mesh(scene, rod, 0xc03125, 0, 0, 0, 0.037, 1, 0.037);
+  const up = V(0, 1, 0);
+  const cover = group();
+  cover.position.copy(den);
+  for (let i = 0; i < 11; i++) {
+    const a = (i * PI) / 10;
+    const x = 2.7 * cos(a),
+      y = 3.1 * sin(a),
+      z = -1.35;
+    const bank = mesh(
+      cover,
+      round,
+      i % 2 ? 0x695f56 : 0x545650,
+      x,
+      y,
+      z,
+      0.86,
+      0.95,
+      1.5,
+    );
+    bank.rotation.z = a;
+    mesh(
+      cover,
+      round,
+      i % 2 ? 0x6c802d : 0x3f6429,
+      x,
+      y + 0.63,
+      z,
+      0.91,
+      0.44,
+      1.3,
+    ).rotation.z = a * 0.12;
+    if (i % 2 === 0)
+      mesh(
+        cover,
+        rod,
+        0x434329,
+        x * 0.91,
+        y - 0.25,
+        z + 1.2,
+        0.05,
+        0.8 + i * 0.05,
+        0.05,
+      );
+  }
+  mesh(cover, round, 0x332b28, 0, 1, -2.1, 2.5, 1.8, 0.55);
+  const clapper = group();
+  mesh(clapper, rod, bronze, 0, 0.28, 0, 0.07, 0.64, 0.07);
+  mesh(clapper, round, 0xffca65, 0, -0.13, 0, 0.26, 0.28, 0.26, true);
+  ring(clapper, 0, 0, 0, 0.65, 0xffcb4f);
+  const fawn = creature(2);
+  fawn.scale.multiplyScalar(0.58);
+  const knot = group(fawn, 0.29, 0.62, -0.56);
+  mesh(knot, rod, 0xd93027, 0, 0, 0, 0.17, 0.19, 0.17);
+  mesh(knot, cube, 0xe42c24, 0.17, -0.12, 0.06, 0.34, 0.1, 0.07).rotation.z =
+    -0.49;
+  fawn.position.copy(run.step >= 8 ? refuge() : hollow).add(V(1, 0, 1));
+  const rill = ranger(true);
+  rill.position.copy(at(-1.6, -12));
+  const guide = group();
+  const fire = gem(guide, 0, 1.55, 0, 0xffda75);
+  const targetTag = tag(guide, "Bell", () => face(), 3, 90);
+  const sign = steps.map((v, i) => {
+    const pole = group();
+    pole.position.copy(v);
+    for (let j = 0; j < 4; j++) {
+      const twig = mesh(
+        pole,
+        cube,
+        oak,
+        j * 0.21 - 0.32,
+        0.59,
+        0,
+        0.11,
+        1.4 + j * 0.11,
+        0.09,
+      );
+      twig.rotation.z = (1.6 - j) * 0.14;
+    }
+    mesh(pole, cube, 0xca3a2c, 0, 1, 0, 1.26, 0.31, 0.15);
+    const streamer = mesh(
+      pole,
+      cube,
+      0xeb503d,
+      -0.44,
+      0.65,
+      0.13,
+      0.19,
+      0.89,
+      0.05,
+    );
+    return streamer;
+  });
+  const prints = seq(16, () =>
+    mesh(scene, round, 0xffcc55, 0, 0, 0, 0.13, 0.07, 0.25, true),
+  );
+  const crown = group();
+  crown.position.copy(arena());
+  const spirit = crownBeast(crown, 0);
+  const flood = ring(scene, 0, 0, 0, 3.6);
+  flood.rotation.x = PI / 2;
+  flood.material = new T.MeshBasicMaterial({ color: 0xff5134 });
+  const inner = ring(scene, 0, 0, 0, 3.6);
+  inner.rotation.x = PI / 2;
+  inner.material = flood.material;
+  const opening = () =>
+    run.step === 9 && charge > 0 && charge <= (ringing() ? 0.9 : 0.74);
+  function placeFox() {
+    fox = spawn(1, p.x - 5, p.z - 6);
+    face();
+  }
+  function aimAt() {
+    if (needFox()) return fox?.model?.position || at(fox.x, fox.z);
+    if (run.step === 0) return chapel;
+    if (tracks()) return steps[max(0, run.step - 2)];
+    if (run.step <= 6) return hollow;
+    if (run.step === 7) return refuge();
+    if (inFight()) return crown.position;
+    return fawn.position;
+  }
+  function face() {
+    const v = aimAt();
+    yaw = Math.atan2(p.x - v.x, p.z - v.z);
+    pitch = inFight() ? 0.04 : -0.15;
+  }
+  function beat(step) {
+    run.step = step;
+    save();
+    note(14 + step);
+    if (needFox() && !fox) placeFox();
+    face();
+  }
+  function sceneBeat(title, line, reply, focus) {
+    const center = focus.clone().add(V(0, 1.55, 0));
+    shot(title, line, center, 6.7, 6);
+    film.secondLine = reply;
+    film.rail = [
+      center.clone().add(V(-5, 3, 9)),
+      center.clone().add(V(3, 1, 6)),
+      center,
+    ];
+  }
+  const ringAlarm = tool("Warn Redleaf", () => choose("bell"));
+  const quiet = tool("Hide the fawn", () => choose("den"));
+  const recall = tool("Call fox", () => {
+    if (needFox() && !shifting() && !film) {
+      if (!fox) placeFox();
+      else if (!fox.model || distance(fox.model.position) > 8) {
+        fox.x = p.x - 5;
+        fox.z = p.z - 6;
+        face();
+      } else face();
+    }
+  });
+  const use = tool("", () => call());
+  if (use.dataset) use.dataset.key = "C";
+  function choose(path) {
+    if (run.step !== 6 || film || shifting()) return;
+    run.path = path;
+    crown.position.copy(arena());
+    beat(7);
+    sceneBeat(
+      ringing() ? "The last warning" : "The silent road",
+      ringing()
+        ? "A hundred families will hear the bell. So will the thing that took her voice."
+        : "The fawn tucks its muzzle under my hand. Its breath smells of apples.",
+      ringing()
+        ? "Nima takes the fawn. I take the rope."
+        : "Nima will lead the families out. I must get this one to the den.",
+      hollow,
+    );
+  }
+  function call() {
+    if (shifting() || film) return;
+    if (run.step === 0 && distance(chapel) < 5) {
+      beat(1);
+      stroke = 3;
+      sceneBeat(
+        "The third note",
+        "Two quick pulls meant run. My sister and I invented a third.",
+        "Come and find me. Only she knew that one. How did she teach a fox?",
+        chapel,
+      );
+    } else if (
+      run.step === 7 &&
+      distance(refuge()) <= 5 &&
+      (ringing() || distance(fawn.position) < 6)
+    ) {
+      beat(8);
+      stroke = ringing() ? 4 : 0;
+      crown.visible = true;
+      crown.rotation.y = Math.atan2(
+        p.x - crown.position.x,
+        p.z - crown.position.z,
+      );
+      spirit.tick(t, 0.3, 0);
+      sceneBeat(
+        "A borrowed voice",
+        "From the throat of the beast comes my sister’s laugh.",
+        "It gets one thing wrong. She always snorted at the end.",
+        crown.position,
+      );
+    } else if (run.step === 9) {
+      if (!opening()) return tell("Wait until the circle turns gold.");
+      charge = 0;
+      relief = 1.1;
+      beat(10);
+    } else if (run.step === 11 && distance(fawn.position) < 5) {
+      finishLesson(
+        "The broken clapper",
+        ringing()
+          ? "Redleaf wakes in time. The bell’s echo gives you more time to parry in every valley."
+          : "The fawn finds its herd. Your first strike after changing bodies deals three more damage in every valley.",
+        run.path,
+      );
+    } else face();
+  }
+  function skill() {
+    if (shifting() || film) return false;
+    if (tracks() && body === 1) {
+      if (run.step === 1) {
+        beat(2);
+        return true;
+      }
+      if (distance(aimAt()) >= 5) {
+        face();
+        return false;
+      }
+      if (run.step < 4) {
+        beat(run.step + 1);
+        return true;
+      }
+      beat(5);
+      sceneBeat(
+        "A cut ribbon",
+        "Here is the other half of her scarf. Someone tied it around a fawn’s leg.",
+        "The knot is loose enough for it to grow. She had time to be kind.",
+        hollow,
+      );
+      return true;
+    }
+    if (run.step === 10 && distance(crown.position) < 6 && hold <= 0) {
+      run.scars++;
+      save();
+      hold = 0.68;
+      relief = 0.55;
+      note(14);
+      if (run.scars >= 2) {
+        beat(11);
+        crown.visible = false;
+        sceneBeat(
+          "The cry underneath",
+          "The shell splits. Something small tumbles out. A bronze clapper, wet with sap.",
+          "Nine names are scratched into the metal. The first is Nima. She is waiting at Redleaf.",
+          fawn.position,
+        );
+      }
+      return false;
+    }
+    face();
+    return false;
+  }
+  function coach() {
+    const close = distance(aimAt()) < 5;
+    if (needFox())
+      return [
+        "Borrow a fox",
+        "Your sister fed this one by hand. Look for the red tail.",
+        "Click Fox to enter its body. Use Call fox if it wanders.",
+      ];
+    switch (run.step) {
+      case 0:
+        return close
+          ? [
+              "Listen at the bell",
+              "A third note. Did you hear it too?",
+              "Press C to catch the rope.",
+            ]
+          : [
+              "Reach the chapel",
+              "I’m Rill. I saw her running past the bell at dawn.",
+              "Press F to face the gold light. Hold W to walk.",
+            ];
+      case 1:
+        return [
+          "Find her scent",
+          "Smell the apples? She always kept one in her coat.",
+          "Press Space to reveal the trail.",
+        ];
+      case 2:
+      case 3:
+      case 4:
+        return [
+          "Track the ribbon    " + (run.step - 1) + " of 3",
+          [
+            "She tore her scarf here. Find the red cloth.",
+            "These hoofprints are too small for a stag.",
+            "Listen. Something’s caught in the thorns.",
+          ][run.step - 2],
+          close
+            ? "Press Space to read the scent."
+            : "Press F to face the prints. Follow them with W.",
+        ];
+      case 5:
+        return distance(hollow) >= 7
+          ? [
+              "Go back to the fawn",
+              "Don’t leave it caught in the thorns.",
+              "Press F and approach the last ribbon.",
+            ]
+          : [
+              "Free the fawn",
+              "I need your hands to untie that knot.",
+              "Press H to return to your body.",
+            ];
+      case 6:
+        return [
+          "Choose who hears us",
+          "Warn the village and gain more time to parry. Hide the fawn and strike harder after switching.",
+          "Choose Warn Redleaf or Hide the fawn. Your first choice carries into the campaign.",
+        ];
+      case 7:
+        if (ringing())
+          return [
+            "Sound the alarm",
+            "Take the rope. I’ll carry the fawn.",
+            "Press F and walk to the chapel. Press C at the bell.",
+          ];
+        if (distance(fawn.position) > 5)
+          return [
+            "Wait for the fawn",
+            "Give it a moment to catch up.",
+            "Stay still until the fawn reaches you.",
+          ];
+        return [
+          "Lead it to shelter",
+          "I know a hollow in the roots. The beast cannot reach it.",
+          "Press F and walk to the den. Press C with the fawn nearby.",
+        ];
+      case 8:
+        return charge > 0
+          ? [
+              "Escape the echo",
+              "That red mark is where it will strike. I can shield you here.",
+              "Hold A or D to leave the circle before it closes.",
+            ]
+          : [
+              "Draw the echo",
+              "I’ll protect you while you learn its call.",
+              "Press F. Walk within ten metres of the beast.",
+            ];
+      case 9:
+        return opening()
+          ? ["Parry now", "Gold. Answer it!", "Press C now."]
+          : [
+              "Turn its cry back",
+              "The next cry has a second note. Wait for gold.",
+              charge > 0
+                ? "Stay near the beast. Press C when the circle turns gold."
+                : "Press F and walk within ten metres.",
+            ];
+      case 10:
+        return [
+          "Break the shell    " + run.scars + " of 2",
+          "The echo is stunned. Its voice belongs to your sister.",
+          distance(crown.position) < 6
+            ? hold > 0
+              ? "Let your breath return."
+              : "Press Space to strike."
+            : "Press F and approach within six metres.",
+        ];
+      default:
+        return [
+          "Take the clapper",
+          "Nima keeps the ledger of missing children. Take this to her.",
+          "Press F and walk to the fawn. Press C to leave for Redleaf.",
+        ];
+    }
+  }
+  function rehearse(dt) {
+    const d = distance(crown.position);
+    crown.rotation.y = Math.atan2(
+      p.x - crown.position.x,
+      p.z - crown.position.z,
+    );
+    if (run.step === 10) {
+      crown.position.y = floor(crown.position.x, crown.position.z) - 0.7;
+    } else if (charge > 0) {
+      const before = opening();
+      charge = max(0, charge - dt);
+      if (!before && opening()) note(24);
+      if (charge === 0) {
+        delay = 0.95;
+        if (run.step === 8 && distance(flood.position) > 3.6) beat(9);
+        else {
+          note(5);
+          tell(
+            run.step === 8
+              ? "Safe here. Move out of the next red circle."
+              : "Safe here. Press C when gold flashes.",
+          );
+        }
+      }
+    } else if ((delay -= dt) <= 0 && d <= 10) {
+      charge = 2.65;
+      flood.position.copy(at(p.x, p.z, 0.26));
+      inner.position.copy(flood.position);
+      note(4);
+    }
+    flood.visible = inner.visible = charge > 0;
+    inner.scale.setScalar(charge / 2.65);
+    flood.material.color.setHex(opening() ? 0xffdf54 : 0xff4727);
+    const danger = charge ? 1 - charge / 2.65 : 0;
+    spirit.tick(t, danger, min(1, relief * 2));
+    bossPulse("The borrowed voice", 1 - run.scars / 2, danger);
+  }
+  function tick(dt, id, transfer) {
+    t += dt;
+    body = id;
+    stroke = max(0, stroke - dt);
+    hold = max(0, hold - dt);
+    relief = max(0, relief - dt);
+    bell.rotation.z = sin(5.2 * t) * (run.step === 0 ? 0.29 : stroke * 0.2);
+    rill.tick(t, false);
+    rill.wave(t, run.step === 0);
+    rill.rotation.y = Math.atan2(rill.position.x - p.x, rill.position.z - p.z);
+    knot.visible = run.step <= 5;
+    clapper.visible = run.step === 11;
+    clapper.position
+      .copy(fawn.position)
+      .add(V(-0.8, 1.1 + 0.13 * sin(t * 3), 0.2));
+    clapper.rotation.y = t * 2;
+    tether.visible = run.step === 0 && !!fox?.model;
+    if (tether.visible) {
+      const grip = bell.localToWorld(V(0, -3.86, 0));
+      const tip = fox.model.position.clone().add(V(0, 0.71, 0));
+      tether.position.lerpVectors(grip, tip, 0.5);
+      tether.scale.y = grip.distanceTo(tip);
+      tether.quaternion.setFromUnitVectors(up, tip.sub(grip).normalize());
+    }
+    if (!transfer && !film) {
+      if (tracks() && body === 1) fox = null;
+      if (needFox() && !fox) placeFox();
+      if (run.step === 5 && body === 0 && distance(hollow) < 7) beat(6);
+      if (run.step === 7) {
+        const v = ringing() ? refuge() : p;
+        const q = fawn.position;
+        const d = Math.hypot(v.x - q.x, v.z - q.z);
+        if (d > 2) {
+          const u = min(1, (dt * (ringing() ? 15 : 7.6)) / d);
+          q.x = mix(q.x, v.x, u);
+          q.z = mix(q.z, v.z, u);
+          q.y = floor(q.x, q.z);
+          fawn.rotation.y = Math.atan2(q.x - v.x, q.z - v.z);
+        }
+      }
+    }
+    fawn.tick(t, run.step === 7);
+    if (run.step >= 8 && ringing()) {
+      fawn.position.copy(at(chapel.x + 1, chapel.z - 1));
+    }
+    crown.visible = inFight();
+    if (inFight() && !transfer) rehearse(dt);
+    else flood.visible = inner.visible = false;
+    const target = aimAt();
+    guide.position.copy(target);
+    guide.visible = targetTag.enabled =
+      !needFox() && !inFight() && run.step !== 6;
+    targetTag.el.textContent =
+      run.step === 0
+        ? "Chapel"
+        : tracks()
+          ? "Ribbon"
+          : run.step === 7
+            ? ringing()
+              ? "Chapel"
+              : "Den"
+            : "Fawn";
+    if (run.step === 1) guide.visible = targetTag.enabled = false;
+    fire.rotation.y = t * 1.4;
+    for (const [i, ribbon] of sign.entries())
+      ribbon.rotation.z = 0.42 + 0.23 * sin(t * 3 + i);
+    const trace = tracks() && run.step > 1 && body === 1;
+    prints.forEach((foot, i) => {
+      foot.visible = trace;
+      if (!trace) return;
+      const u = (i + 0.33) / prints.length;
+      const from = run.step === 2 ? chapel : steps[run.step - 3];
+      const x = mix(from.x, target.x, u) + (i % 2 ? 0.17 : -0.17);
+      const z = mix(from.z, target.z, u);
+      foot.position.copy(at(x, z, 0.13));
+      foot.rotation.y = Math.atan2(target.x - from.x, target.z - from.z);
+      foot.scale.y = 0.075 + 0.045 * sin(t * 4 - i * 0.6);
+    });
+    const [task, line, key] = coach();
+    goal(task);
+    info(headingTo(target));
+    meter(wildlife[id]);
+    mentor("Rill", line, key);
+    $("#chapter").textContent = "The Hollow Bell";
+    ringAlarm.hidden = quiet.hidden = run.step !== 6;
+    recall.hidden = !needFox();
+    use.hidden = ![0, 7, 9, 11].includes(run.step);
+    use.textContent =
+      run.step === 0
+        ? "Listen"
+        : run.step === 7
+          ? ringing()
+            ? "Ring bell"
+            : "Shelter"
+          : run.step === 9
+            ? "Parry"
+            : "Depart";
+    btn.hidden = !((tracks() && body === 1) || run.step === 10);
+    btn.textContent = run.step === 10 ? "Strike" : "Read scent";
+  }
+  journal = () =>
+    "<h3>The Hollow Bell</h3><p>" +
+    coach().join(". ") +
+    "</p><p>F faces the next stop. Click a fox to borrow its body. Space reads scent. H returns you to human form. C interacts or parries.</p>";
+  if (needFox()) placeFox();
+  face();
+  return {
+    tick,
+    face,
+    call,
+    skill,
+    get species() {
+      return needFox() ? 1 : 0;
+    },
+    get rivalRange() {
+      return inFight() ? distance(crown.position) : Infinity;
+    },
+  };
 }

@@ -9,6 +9,7 @@ if (typeof window !== "undefined") {
 }
 function start(i) {
   resetClash();
+  lessonSetup(i);
   const duel = bossRequested && sagaActive();
   bossRequested = false;
   document.body.classList.remove("vista");
@@ -42,6 +43,7 @@ function start(i) {
     ? "Original story"
     : features[i][0];
   storyStart(i);
+  applyOrigin(i);
   if (duel && i === 2) book.huntIndex ??= 0;
   document.body.classList.toggle("board", !!expedition && i !== 2);
   document.body.classList.toggle("helm", !!expedition && i === 1);
@@ -99,7 +101,7 @@ function start(i) {
     launchStory(i);
     directBoss = false;
   }
-  if (sagaActive())
+  if (sagaActive() && !learning)
     $("#keys").textContent +=
       "    Z   Hold during a boss fight to slow time. Release to recharge.";
   if (sagaActive() && i === 2)
@@ -134,23 +136,25 @@ function start(i) {
       save();
     }
   } else missionIntro();
-  const query = duel
-    ? "?chapter=boss"
-    : sagaActive()
-      ? "?chapter=saga"
-      : featureActive()
-        ? encore
-          ? "?chapter=encore"
-          : "?chapter=feature"
-        : skyChapter
-          ? "?chapter=sky"
-          : onCoast()
-            ? ""
-            : mode === 4 && chambersMode && !expedition
-              ? "?chapter=chambers"
-              : expedition
-                ? "?route=" + expedition
-                : "";
+  const query = learning
+    ? "?chapter=learn"
+    : duel
+      ? "?chapter=boss"
+      : sagaActive()
+        ? "?chapter=saga"
+        : featureActive()
+          ? encore
+            ? "?chapter=encore"
+            : "?chapter=feature"
+          : skyChapter
+            ? "?chapter=sky"
+            : onCoast()
+              ? ""
+              : mode === 4 && chambersMode && !expedition
+                ? "?chapter=chambers"
+                : expedition
+                  ? "?route=" + expedition
+                  : "";
   try {
     if (location.protocol === "file:")
       history.replaceState(
@@ -184,7 +188,11 @@ names.forEach((name, i) => {
   };
   $("nav").append(b);
 });
-$("#reset").onclick = () => start(mode);
+function restartCurrent() {
+  lessonRequested = learning;
+  start(mode);
+}
+$("#reset").onclick = restartCurrent;
 onkeydown = (e) => {
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   if (film) {
@@ -283,7 +291,7 @@ onkeydown = (e) => {
     e.preventDefault();
     act?.();
   }
-  if (e.code === "KeyR") start(mode);
+  if (e.code === "KeyR") restartCurrent();
   if (/^[1-5]$/.test(e.key)) {
     expedition = 0;
     start(+e.key - 1);
@@ -291,6 +299,7 @@ onkeydown = (e) => {
 };
 onkeyup = (e) => (keys[e.code] = false);
 onblur = () => {
+  releaseLessonInput();
   Object.keys(keys).forEach((k) => (keys[k] = false));
   joy = [0, 0];
   holdingRadio = false;
@@ -433,7 +442,10 @@ function frame(now) {
 expedition = Number(new URLSearchParams(location.search).get("route"));
 encore = new URLSearchParams(location.search).get("chapter") === "encore";
 bossRequested = new URLSearchParams(location.search).get("chapter") === "boss";
+lessonRequested =
+  new URLSearchParams(location.search).get("chapter") === "learn";
 sagaRequested =
+  lessonRequested ||
   bossRequested ||
   new URLSearchParams(location.search).get("chapter") === "saga";
 featureRequested =
