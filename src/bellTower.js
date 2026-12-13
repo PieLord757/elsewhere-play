@@ -214,7 +214,7 @@ function bellTower(state, ages) {
       z = 27 - j * 13;
     deck(0, y, z, 9, 5.9, null, j, -1);
     if (j === 0) continue;
-    const keeper = ranger(j % 2 === 0);
+    const keeper = riverPilot(j - 1);
     keeper.position.set(3.12, y, z);
     keeper.rotation.y = 1.5;
     keepers.push(keeper);

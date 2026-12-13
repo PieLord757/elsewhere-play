@@ -7,6 +7,10 @@ let source = [
   "riverVista",
   "riverMotor",
   "bellTower",
+  "riverPilot",
+  "tidePort",
+  "rescueSkiff",
+  "floodline",
   "ferryman",
   "coast",
   "encounters",
@@ -100,6 +104,7 @@ const result = require("esbuild").buildSync({
       (endurance !== -1
         ? enduranceSuite()
         : process.argv.includes("--motor") ? read("riverMotor.test.js")
+        : process.argv.includes("--flood") ? read("floodline.test.js")
         : process.argv.includes("--bell") ? read("bellTower.test.js")
         : process.argv.includes("--collision") ? read("collision.test.js")
         : process.argv.includes("--boss")

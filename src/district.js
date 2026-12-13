@@ -7,6 +7,12 @@ function clockDistrict(city, ground) {
     clocks = group(temple, 0, 6.55, -10.8);
   city.name = "SunCity";
   temple.name = "ClockTemple";
+  // Move the clock out of the fairway and build both streets on the new banks.
+  const waterfront = floodRequested ? group(scene,0,7.5,9) : city;
+  if (floodRequested) {
+    temple.position.set(0,3,-26);
+    ruin.visible=false;
+  }
   const trim = 0xf3cd98,
     amber = 0xd59139,
     verdigris = 0x216068,
@@ -352,8 +358,8 @@ function clockDistrict(city, ground) {
       ],
       16,
     );
-    place(city, lanternRoof, rotundas, "bronze", 4, 1);
-    place(city, rod, clerestory, "limestone", 2, 1);
+    place(waterfront, lanternRoof, rotundas, "bronze", 4, 1);
+    place(waterfront, rod, clerestory, "limestone", 2, 1);
     joinery.push(...louvres);
     stone.push(...dentils);
   }
@@ -366,7 +372,7 @@ function clockDistrict(city, ground) {
     depth: 1,
     bevelEnabled: false,
   }).translate(0, 0, -0.5);
-  place(city, pediment, gables, "plaster", 1.8, 1);
+  place(waterfront, pediment, gables, "plaster", 1.8, 1);
   if (banners.length) {
     const cloth = new T.PlaneGeometry(1, 1, 16, 4);
     const pts = cloth.attributes.position;
@@ -376,15 +382,15 @@ function clockDistrict(city, ground) {
       pts.setXYZ(i, 0.41 * sin(29 * x) + 0.27 * cos(19 * x), y, -x);
     }
     cloth.computeVertexNormals();
-    const tapestry = place(city, cloth, banners, "cloth", 1, 1, false);
+    const tapestry = place(waterfront, cloth, banners, "cloth", 1, 1, false);
     tapestry.material.side = T.DoubleSide;
     tapestry.material.flatShading = false;
   }
-  place(city, cube, walls, "plaster", 1.8, 2.8);
-  place(city, cube, roof, "slate", 2, 3);
-  place(city, cube, joinery, "wood", 2, 1, false);
-  place(city, cube, stone, "limestone", 1.7, 1);
-  place(city, cube, shutters, "wood", 1, 1, false);
+  place(waterfront, cube, walls, "plaster", 1.8, 2.8);
+  place(waterfront, cube, roof, "slate", 2, 3);
+  place(waterfront, cube, joinery, "wood", 2, 1, false);
+  place(waterfront, cube, stone, "limestone", 1.7, 1);
+  place(waterfront, cube, shutters, "wood", 1, 1, false);
   if (foliage.length) {
     // Irregular whorls narrow to a pointed cypress crown.
     const cypress = new T.SphereGeometry(1, 9, 8),
@@ -397,9 +403,21 @@ function clockDistrict(city, ground) {
       p.setXYZ(j, p.getX(j) * taper, p.getY(j), p.getZ(j) * taper);
     }
     cypress.computeVertexNormals();
-    batch(city, cypress, foliage, true, new T.MeshStandardMaterial());
+    batch(waterfront, cypress, foliage, true, new T.MeshStandardMaterial());
   }
-  if (lamps.length) batch(city, cube, lamps, false, new T.MeshBasicMaterial());
+  if (lamps.length) batch(waterfront, cube, lamps, false, new T.MeshBasicMaterial());
+  if (floodRequested) {
+    const transform=new T.Matrix4();
+    for (const batch of waterfront.children) {
+      if(!batch.isInstancedMesh)continue;
+      for(let i=0;i<batch.count;i++){
+        batch.getMatrixAt(i,transform);
+        transform.elements[12]+=Math.sign(transform.elements[12])*20;
+        batch.setMatrixAt(i,transform);
+      }
+      batch.computeBoundingSphere();
+    }
+  }
   // A single ribbon follows the actual triangles in the 170m terrain.
   // Interpolating the same diagonal keeps the joints flush at the river bend.
   if (!software) {

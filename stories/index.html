@@ -379,6 +379,8 @@
         ></a>
         <div id="stories" role="group" aria-label="Standalone stories">
           <a id="alternate"></a>
+          <a id="flood" hidden>Floodline</a>
+          <a id="bell" hidden>The Ninth Bell</a>
           <a id="boss">Boss fight</a>
           <a id="play"></a>
           <a id="encore"></a>
@@ -397,7 +399,7 @@
           "eons",
           "Eons",
           "The River Crown",
-          "Govern eight rival provinces across four eras. Build trade routes, survive disasters and decide who inherits the river.",
+          "Rescue four pilots in Floodline. Climb the bell tower across centuries. Decide who inherits the river in eight rival provinces.",
           "The First Seed",
           "The Last Lock",
           5,
@@ -490,6 +492,11 @@
           "chapter=feature",
           "chapter=boss",
         );
+        for (const route of ["flood", "bell"]) {
+          const link = find("#" + route);
+          link.hidden = current !== 0;
+          link.href = first.href.replace("chapter=feature", "chapter=" + route);
+        }
         first.textContent = "Act I\u2003" + firstTitle;
         second.textContent = "Act II\u2003" + secondTitle;
         second.title = "Start from a preset ending with a separate save";
@@ -572,6 +579,8 @@
           document.activeElement !== find("#saga") &&
           document.activeElement !== find("#play") &&
           document.activeElement !== find("#alternate") &&
+          document.activeElement !== find("#flood") &&
+          document.activeElement !== find("#bell") &&
           document.activeElement !== find("#boss") &&
           document.activeElement !== find("#encore")
         ) {

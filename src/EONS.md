@@ -30,3 +30,11 @@ Run these commands from src after installing the project dependencies.
 * Run `node build.cjs` before browser checks. Run `CHAPTERS=bell node render.test.cjs` to verify the tower, wheel, era buttons, Q and journal in Chrome.
 
 For a human playtest, start from the first landing without hints from the developer. Watch whether the player can identify the solid span, take a running jump and recover after a fall. Record where the player stops and which input they expect. Automation cannot measure this.
+
+## Floodline
+
+The skiff owns the position and camera during this chapter. Keep the walking controller and time slider inactive. Use the horizontal plane for steering. Integrate the boat in steps of at most 1/60 s and collide with pier footprints and active wheels. The contact radius includes the hull, not the oars. Keep the waterline at 5.14 m.
+
+Board within 4.7 m of a pilot beacon. Land within 4.5 m of the arch. Stop below 2.5 m/s for either action. A freeze pauses hazards while the oars and boat still move. A wreck returns passengers to their piers. Previously delivered pilots stay safe.
+
+Run `node simulate.cjs --flood` for both pilot orders, mid-rescue reload, night replay, flood wheels and both outcomes. Use `CHAPTERS=flood node render.test.cjs` after building for the direct link. Check manual steering near the docks on both touch and desktop controls.

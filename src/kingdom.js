@@ -120,9 +120,15 @@ function kingdom(ground, lake, city, grove, ages) {
     s.serpent.active = true;
     save();
   }
+  if (floodRequested) return floodline(s, lake);
   if (bellRequested) return bellTower(s, ages);
   if (directBoss) awaken();
   if (s.serpent?.active) return riverSerpent(s, lake, city, grove, ages);
+  tool(s.flood?.ending ? "Revisit the harbor" : "Rescue the harbor", () => {
+    if (film) return;
+    floodRequested = true;
+    start(0);
+  });
   tool("Climb the bell tower", () => {
     if (film) return;
     bellRequested = true;
@@ -133,6 +139,7 @@ function kingdom(ground, lake, city, grove, ages) {
     awaken();
     start(0);
   });
+  const harborOutcome = s.flood?.ending || s.flood?.legacy;
   const id = s.province,
     realm = crownProvinces[id],
     root = id + s.year * 8;
@@ -204,6 +211,8 @@ function kingdom(ground, lake, city, grove, ages) {
         v +
         Number(k === legacyTrade) +
         Number(s.bells?.gift === k) +
+        Number(harborOutcome === "Foundry" && k === 1) +
+        Number(harborOutcome === "Gardens" && k === 2) +
         (k === scarcity && b.caches.length === 3 ? 2 : 0) +
         (s.serpent?.gifts.includes("Rain") && k === 2 ? 1 : 0),
     );
@@ -786,7 +795,7 @@ function kingdom(ground, lake, city, grove, ages) {
         true,
       );
     }
-  const speaker = ranger(true);
+  const speaker = riverPilot(id % 4);
   // Boats leave stocked harbors for the opposite bank, spreading light
   // across the channels the player has actually funded.
   const ferries = seq(3, (j) => {
@@ -801,7 +810,8 @@ function kingdom(ground, lake, city, grove, ages) {
     box(ship, tone, 0, 1.34, 0, 1.49, 1.03, 0.04);
     return ship;
   });
-  const traders = seq(3, (j) => ranger(j === 0));
+  const traders = seq(3, (j) => riverPilot(j + 1));
+  const harborLegacy = harborMemorial(s.flood, ground, lake);
 
   const whirl = seq(4, (j) => {
     const disk = group();
@@ -837,6 +847,9 @@ function kingdom(ground, lake, city, grove, ages) {
     return report;
   }
   journal = () =>
+    "<h3>Floodline</h3><p>" + (harborOutcome
+      ? harborOutcome === "Gardens" ? "The reed orchard supplies one water in each province." : "Ina’s foundry supplies one iron in each province."
+      : "Rescue four pilots and decide which bank to protect.") + "</p>" +
     (legacyTrade < 0
       ? ""
       : "<h3>The last ferry</h3><p>" +
@@ -934,6 +947,7 @@ function kingdom(ground, lake, city, grove, ages) {
     search.textContent = b.hunt ? "Resume charter" : "Trace a letter";
     // Only the new work rises. Keep occupied buildings at their authored
     // height so the market and the collision volumes stay aligned.
+    harborLegacy?.(v);
     towns.forEach((t) => t(v));
     const q = point(target);
     golden.position.copy(q);

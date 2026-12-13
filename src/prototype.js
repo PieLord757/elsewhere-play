@@ -504,6 +504,8 @@ function gem(parent, x, y, z, c = 0xffea95) {
 function eons() {
   setup(0x347fbe, 0xffdab3, 0.0074);
   const ground = (x, z) =>
+    floodRequested ? -3 + (9 + 0.8*sin(z*.3)+.7*cos(x*.81)) *
+      smooth(29,35,max(abs(x),abs(z)-6)) :
     0.45 * sin(0.18 * x + 0.1 * z) +
     0.34 * cos(0.34 * z) +
     0.21 * sin(0.55 * x) +
@@ -565,7 +567,7 @@ function eons() {
   }
   trees(
     scene,
-    pts.filter((q) => q[2] > 12),
+    pts.filter((q) => q[2] > 12 && !floodRequested),
     [0x69804a, 0x99a244, 0x748344],
   );
   trees(grove, pts, [0x648236, 0xbcab43, 0xaab83e, 0x527e47], true);
@@ -583,9 +585,17 @@ function eons() {
   slider.hidden = false;
   slider.value = 330;
   const market = quayDetails(city, ground);
-  const festival = riverFestival(city, lake);
+  const festival = !floodRequested && riverFestival(city, lake);
   const special = featureActive();
   let chron = (sagaActive()?kingdom:special ? lineage : chronicle)(ground, lake, city, grove, ages);
+  if (floodRequested) {
+    city.visible = grove.visible = false;
+    update = (dt) => {
+      vista(dt, 3);
+      chron(3, 1, dt);
+    };
+    return;
+  }
   const canal = !special && waterworks(ground, lake);
   const roots = !special && riverRoots(ground, lake, city);
   const swifts = !special && swiftHouse(ground, lake);

@@ -2,6 +2,10 @@
 
 ## Eons
 
+[Play Floodline](https://sathwik.com/elsewhere-play/eons/?chapter=flood). Take a two-seat skiff into a flooded market. Each pilot brings a different skill. Land your crew at the red arch, then lock three flood wheels and choose which bank survives. Return to River Crown to visit the orchard or foundry. Finish the rescue to unlock the night crossing.
+
+Press F to face a beacon. Use WASD to row and Space to brake. Press Space again when the boarding prompt appears. C changes the destination. Q stops the currents and wheels while you keep moving.
+
 [Play The Ninth Bell](https://sathwik.com/elsewhere-play/eons/?chapter=bell). Rescue four keepers above the city. Select an era to restore a bridge. Press F to face it. Walk forward before you press Space to jump. The wider left path gives you 12 seconds. The narrower right path gives you 17 seconds.
 
 [Continue River Crown](https://sathwik.com/elsewhere-play/eons/?chapter=saga). Press F to track a project. Choose an era by name. Jump over a current with G. The tower reward adds grain or sails to every province.

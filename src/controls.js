@@ -10,6 +10,7 @@ if (typeof window !== "undefined") {
 function start(i) {
   resetClash();
   if (i !== 0 || !sagaActive() || lessonRequested || bossRequested) bellRequested = false;
+  if (i !== 0 || !sagaActive() || lessonRequested || bossRequested || bellRequested) floodRequested = false;
   $("#epochs").hidden = true;
   document.body.classList.toggle("river", i === 0 && !expedition && !skyChapter);
   lessonSetup(i);
@@ -140,7 +141,7 @@ function start(i) {
       save();
     }
   } else missionIntro();
-  const query = bellRequested ? "?chapter=bell" : learning
+  const query = floodRequested ? "?chapter=flood" : bellRequested ? "?chapter=bell" : learning
     ? "?chapter=learn"
     : duel
       ? "?chapter=boss"
@@ -447,7 +448,9 @@ bossRequested = new URLSearchParams(location.search).get("chapter") === "boss";
 lessonRequested =
   new URLSearchParams(location.search).get("chapter") === "learn";
 bellRequested = new URLSearchParams(location.search).get("chapter") === "bell";
+floodRequested = new URLSearchParams(location.search).get("chapter") === "flood";
 sagaRequested =
+  floodRequested ||
   bellRequested ||
   lessonRequested ||
   bossRequested ||
