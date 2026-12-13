@@ -543,6 +543,8 @@ function packSaga(floor, spawn, arch, flies, seen, shifting) {
     if (duty === "herd") route.push(v.clone());
     if (duty === "duel") route = [hunting ? ground(0, -9) : orbit(1, 63)];
     if (["meet", "rest", "pact"].includes(duty)) route = [v.clone()];
+    if (!["meet", "rest", "pact"].includes(duty))
+      route = route.map(point => clearMarker(point, floor));
     guide.position.copy(v);
     guide.rotation.y = 0;
     escort = false;
@@ -643,7 +645,7 @@ function packSaga(floor, spawn, arch, flies, seen, shifting) {
   function face() {
     const v = objective();
     if (!v) return;
-    yaw = Math.atan2(p.x - v.x, p.z - v.z);
+    yaw = flies(form) ? Math.atan2(p.x - v.x, p.z - v.z) : trailBearing(v, floor);
     pitch = flies(form)
       ? clamp(Math.atan2(v.y - p.y, max(1, near(v))) - 0.12, -1, 0.85)
       : beast && current().beasts[0] > 0
@@ -722,7 +724,7 @@ function packSaga(floor, spawn, arch, flies, seen, shifting) {
         m.shell.visible = m.zone.visible = m.label.enabled = false;
         if (i === 0) beast?.hide();
         m.drop.visible = true;
-        m.drop.position.copy(m.shell.position);
+        m.drop.position.copy(clearMarker(m.shell.position, floor));
         note(19);
         tell("Pick up the amber. Walk through its light.");
       }
@@ -1230,7 +1232,9 @@ function packSaga(floor, spawn, arch, flies, seen, shifting) {
       const o = route[current().reach],
         a = runner.position;
       const phase = t * 0.83;
+      const before = a.clone();
       a.copy(ground(o.x + 11 * sin(phase), o.z + 9 * cos(phase)));
+      slideScenery(before, a);
       runner.rotation.y = phase - PI / 2;
       runner.tick(t, true);
     } else if (
@@ -1828,7 +1832,7 @@ function hollowBell(floor, spawn, arch, shifting) {
   }
   function face() {
     const v = aimAt();
-    yaw = Math.atan2(p.x - v.x, p.z - v.z);
+    yaw = inFight() || needFox() ? Math.atan2(p.x - v.x, p.z - v.z) : trailBearing(v, floor);
     pitch = inFight() ? 0.04 : -0.15;
   }
   function beat(step) {

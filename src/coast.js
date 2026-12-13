@@ -342,6 +342,8 @@ function archipelago(solids) {
     );
     finishSurface(batch(scene, cone, pine.slice(pineCount)), "slate", 3, 2);
   } else batch(scene, cone, pine);
+  if (!isSoftware) for (const row of rock) solidRock(row);
+  for (const trunk of bark) solidTrunk(trunk);
   batch(scene, rod, bark);
   groundCover(
     scene,
@@ -809,7 +811,8 @@ function coast() {
     );
     sight.origin.copy(p).y += 1.5;
     sight.direction.subVectors(cam.position, sight.origin);
-    let clear = sight.direction.length();
+    shortenView(sight.origin, cam.position);
+    let clear = sight.origin.distanceTo(cam.position);
     sight.direction.normalize();
     for (const box of obstacles) {
       if (!box.containsPoint(sight.origin) && sight.intersectBox(box, hit))
@@ -893,6 +896,7 @@ function coast() {
     speed.y = fly
       ? mix(speed.y, lift, 1 - exp(-dt * 3))
       : max(-36, speed.y - dt * 32);
+    const before = p.clone();
     p.addScaledVector(speed, dt);
     p.x = clamp(p.x, -277, 277);
     p.z = clamp(p.z, -277, 277);
@@ -921,6 +925,9 @@ function coast() {
       speed.y = max(speed.y, 0);
     }
     p.y = min(p.y, 126);
+    if (!riding) slideScenery(before, p);
+    p.x = clamp(p.x, -277, 277);
+    p.z = clamp(p.z, -277, 277);
     if (riding) {
       p.copy(rayfish.position);
       p.y += 1.32;

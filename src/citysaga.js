@@ -1122,7 +1122,9 @@ function citySaga() {
       vel.x += (p.z * wind * 1.75) / length;
       vel.z -= (p.x * wind * 1.75) / length;
     }
+    const before = p.clone();
     p.addScaledVector(vel, dt);
+    if (!w) slideEye(before, p, 2.35);
     const d = Math.hypot(p.x, p.z);
     if (d > 9.65) {
       p.x *= 9.65 / d;
@@ -2466,7 +2468,9 @@ function firstLightAtNightPost() {
         settle();
       }
     } else if (l.step !== 5 && l.step !== 7) {
+      const before = p.clone();
       p.addScaledVector(inputs(), dt * (keys.ShiftLeft ? 9 : 5.7));
+      if (!w) slideEye(before, p, 2.35);
       if (l.step === 2) {
         if (grace === 0 && p.z < 2.05 && p.z > 1.22) {
           p.z = 2.07;

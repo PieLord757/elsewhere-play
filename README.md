@@ -1,5 +1,11 @@
 # Elsewhere
 
+## Movement and solid scenery
+
+In Soulshift, press F to face the next turn around a blocked trail in The Hollow Bell or The Wild Accord. Press W to move. Approach rock piles to break them. Use the burrow ability to cross root walls.
+
+Run `node simulate.cjs --collision` from `src` to check sprinting, fast crossings, landing, camera clearance, scene changes, loot and route guidance. Run `node simulate.cjs --migration` to play through all nine territories with the guide.
+
 ## Play the prologues
 
 [Choose a world](https://sathwik.com/elsewhere-play/stories/). A new player starts with a guided story. Returning players can choose Story tutorial from the menu. The prologue has a separate save. Skip it and resume later. Your first completed choice stays with this campaign. Replay to see the other outcome.

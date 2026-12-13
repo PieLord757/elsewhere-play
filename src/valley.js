@@ -584,6 +584,8 @@ function soul(runInfo = null) {
     tops = [],
     rocks = [],
     spires = [];
+  // Reserve open ground for the ribbon trail and both fawn refuges.
+  const clearings = [[12, -24], [27, -29], [22, -47], [39, -33], [48, -38]];
   const organic = !isSoftware && typeof window !== "undefined";
   for (let j = 0; j < 13400; j++) {
     let x = r(-1000, 1000),
@@ -663,6 +665,10 @@ function soul(runInfo = null) {
     for (let v of list) {
       if (organic && list === rocks && Math.hypot(v[0], v[2] + 12) < 40)
         continue;
+      if (clearings.some(([x, z]) => Math.hypot(v[0] - x, v[2] - z) <
+        (list === rocks ? 5 + max(v[3], v[4], v[5]) : 6))) continue;
+      if (list === rocks) solidRock(v);
+      if (list === wood) solidTrunk(v);
       let key =
         Math.floor(v[0] / (isSoftware ? 88 : 220)) * 100 +
         Math.floor(v[2] / (isSoftware ? 88 : 220));
@@ -892,6 +898,8 @@ function soul(runInfo = null) {
   batch(scene, rod, columns);
   batch(scene, rod, rims, false, new T.MeshBasicMaterial());
   batch(scene, ball, ruins);
+  for (const row of ruins) solidRock(row);
+  for (const row of columns) solidTrunk(row);
   const cinders = mote(850, 0xffda68, 0.15);
   const landmarks = [],
     islands = [],
@@ -942,6 +950,7 @@ function soul(runInfo = null) {
     mark.windows.visible = false;
   }
   batch(scene, cube, houses);
+  for (const row of houses) solidRock(row, cube);
   batch(scene, cone, islands);
   let routes = new Set(book.routes || []),
     wandering = false,
@@ -990,9 +999,22 @@ function soul(runInfo = null) {
     let lift = stage === 2 ? [10, 21, 8][trailStep] : stage === 9 ? 3 : 2.3;
     return V(cx, floor(cx, cz) + lift, cz);
   }
+  // Each pile blocks only its own trial. Burrowing is an intentional passage.
+  const piles = new Map();
   function trialTick() {
     let target = trialGoal();
     trial.visible = !!target;
+    const blocked = !!target && (stage === 4 || (stage === 3 && run <= 1.3));
+    const key = stage * 3 + trailStep;
+    if (blocked && !piles.has(key)) {
+      const pile = new T.Group();
+      piles.set(key, pile);
+      for (const stone of stones) {
+        const v = stone.position.clone().add(target);
+        solidRock([v.x, v.y, v.z, ...stone.scale.toArray()], ball, pile);
+      }
+    }
+    for (const [id, pile] of piles) pile.visible = blocked && id === key;
     if (!target) return;
     trial.position.copy(target);
     trialRing.lookAt(cam.position);
@@ -1253,6 +1275,7 @@ function soul(runInfo = null) {
     if (!transfer) {
       let sprint =
         keys.ShiftLeft || (run > 0 && [4, 5, 7, 10, 11].includes(family(form)));
+      const before = p.clone();
       p.addScaledVector(v, strides[form] * dt * (sprint ? 1.65 : 1));
       p.x = clamp(p.x, -994, 994);
       p.z = clamp(p.z, -994, 994);
@@ -1265,6 +1288,9 @@ function soul(runInfo = null) {
         if (!alt) velocity = 0;
       }
       p.y = mix(p.y, floor(p.x, p.z) + alt, 1 - exp(-dt * 15));
+      slideScenery(before, p, form ? 0.54 : 0.38, flies(form) ? 0.85 : 1.8);
+      p.x = clamp(p.x, -994, 994);
+      p.z = clamp(p.z, -994, 994);
     }
     scene.userData.airborne = alt > 0.25 || !!transfer;
     pilgrimage?.tick(t, form, raid || !!transfer);
@@ -1305,6 +1331,7 @@ function soul(runInfo = null) {
         if (!b.model.visible) b.label.enabled = false;
       }
     }
+    if (!transfer) shortenView(focus, camera);
     cam.position.copy(camera);
     cam.lookAt(focus.clone().addScaledVector(dir, 6));
     sister.visible = stage >= 11;
@@ -1328,6 +1355,7 @@ function soul(runInfo = null) {
         let id = a.b?.id || 0;
         replaceBody(id);
         p.copy(a.to);
+        slideScenery(p.clone(), p, 0.54, flies(form) ? 0.85 : 1.8);
         if (id) {
           seen.add(id);
           recycle(a.b);
@@ -1520,6 +1548,7 @@ function redleafPilgrimage(land) {
       root = V(x, ground(x, z) - 0.24, z),
       knee = root.clone().add(V(-side * 0.42, 0.27 * h, 0.34)),
       fork = knee.clone().add(V(side * 0.65, h * 0.22, -0.16));
+    solidTrunk([x, root.y + h * 0.24, z, h * 0.093, h * 0.5, h * 0.093], grove);
     bough(root, knee, h * 0.093, 0x53322a);
     bough(knee, fork, h * 0.067, 0x452d29);
     for (let k = 0; k < (isSoftware ? 3 : 8); k++) {
@@ -1991,6 +2020,7 @@ function redleafPilgrimage(land) {
       lintel = y + 4.85;
     for (const s of [-1, 1]) {
       const u = x + s * 3.54;
+      solidTrunk([u, y + 2.3, z, 0.47, 6.25, 0.47], grove);
       timber.push([u, y + 2.3, z, 0.29, 6.25, 0.29, 0xac2c17, 0, 0, s * 0.041]);
       for (const [l, r, h, c] of [
         [0.18, 0.51, 0.96, 0x333338],

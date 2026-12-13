@@ -529,6 +529,7 @@ function flightLandscape(i, c) {
     );
   if (blocks.length) batch(scene, cube, blocks);
   batch(scene, ball, rocks);
+  for (const row of rocks) solidRock(row);
   const lights = batch(scene, round, lamps, false, new T.MeshBasicMaterial());
   return (t) => {
     for (let f of motion) f(t);
@@ -932,8 +933,12 @@ function makeFlight(i) {
             .normalize()
             .multiplyScalar(min(speed, delta.length() * 1.7));
       } else target.copy(dir).multiplyScalar(throttle * speed);
+      if (cruise && solidHit(p, target.clone().multiplyScalar(0.55), 1, 1.6))
+        target.y = speed;
       velocity.lerp(target, 1 - exp(-dt * 5.8));
+      const before = p.clone();
       p.addScaledVector(velocity, dt);
+      slideScenery(before, p, 1, 1.6);
       p.x = clamp(p.x, -145, 145);
       p.z = clamp(p.z, -137, 146);
       p.y = clamp(p.y, 4, 118);
@@ -949,6 +954,7 @@ function makeFlight(i) {
     let dir = V(0, 0, -1).applyEuler(new T.Euler(pitch, yaw, 0, "YXZ"));
     cam.position.copy(p).addScaledVector(dir, -12 * zoom);
     cam.position.y = max(2.2, cam.position.y + 4.7);
+    shortenView(p, cam.position);
     cam.lookAt(
       p
         .clone()

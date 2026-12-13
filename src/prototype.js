@@ -229,10 +229,14 @@ function look(pos, tilt = pitch) {
   cam.rotation.set(tilt, yaw, 0, "YXZ");
 }
 function walk(dt, ground, speed = 7, limit = 46) {
+  const before = p.clone();
   p.addScaledVector(inputs(), dt * speed * (keys.ShiftLeft ? 1.85 : 1));
   p.x = clamp(p.x, -limit, limit);
   p.z = clamp(p.z, -limit, limit);
   p.y = ground(p.x, p.z) + 2.25;
+  slideEye(before, p, 2.25);
+  p.x = clamp(p.x, -limit, limit);
+  p.z = clamp(p.z, -limit, limit);
   look(p);
 }
 function setup(top, horizon, fog = 0.012) {
@@ -432,6 +436,8 @@ function trees(parent, points, colors, growingForest = false) {
   }
   if (!isSoftware && typeof window !== "undefined" && points.length)
     return woodlandTrees(parent, points, leaves, growingForest);
+  if (parent === scene || growingForest)
+    for (const trunk of trunks) solidTrunk(trunk, parent);
   batch(parent, rod, trunks);
   // A full forest draws these crowns in the sun, camera and water passes.
   // The detailed outer leaves hide the simpler core.

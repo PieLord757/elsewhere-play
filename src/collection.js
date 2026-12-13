@@ -1,7 +1,7 @@
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 // Load once per session. Keep the gameplay graph independent of network latency.
 const specimens = new Map();
-function exhibit(parent, file, placements, fallback = null) {
+function exhibit(parent, file, placements, fallback = null, solid = false) {
   if (isSoftware || typeof window === "undefined" || !placements.length) return;
   const owner = scene;
   const load =
@@ -52,6 +52,7 @@ function exhibit(parent, file, placements, fallback = null) {
       });
       if (!out.children.length) return;
       parent.add(out);
+      if (solid) solidModel(parent, out, placements);
       canvas.dispatchEvent(new CustomEvent("modelready", { detail: out.name }));
       if (fallback) fallback.visible = false;
     })
@@ -87,7 +88,7 @@ function woodlandFloor(parent, height, trail, coast = false) {
   }
   exhibit(parent, "fern.glb", ferns);
   exhibit(parent, "sedge.glb", grass);
-  exhibit(parent, "mossrock.glb", rocks);
+  exhibit(parent, "mossrock.glb", rocks, null, true);
 }
 function clockQuay(city, height) {
   const kegs = [],
@@ -107,8 +108,8 @@ function clockQuay(city, height) {
     const x = side * 3.33 - 0.55;
     pots.push([x, height(x, 27.4) - 0.08, 27.4, 1.36, side]);
   }
-  exhibit(city, "cask.glb", kegs);
-  exhibit(city, "amphora.glb", pots);
+  exhibit(city, "cask.glb", kegs, null, true);
+  exhibit(city, "amphora.glb", pots, null, true);
 }
 function curators(archive) {
   const stone = [],
@@ -117,6 +118,7 @@ function curators(archive) {
   for (const side of [-1, 1]) {
     const x = side * 5.33,
       z = -4.39;
+    solidTrunk([x, 1.56, z, 0.58, 3.12, 0.58], archive);
     portraits.push([x, 1.57, z, 1.56, -side * 0.58]);
     stone.push([x, 0.76, z, 0.49, 1.49, 0.49, 0x38515c]);
     for (let k = 0; k < 5; k++)
@@ -168,5 +170,5 @@ function escarpment(coast, fallback = null) {
         0.26 * (random() - 0.5),
       ]);
     }
-  exhibit(scene, "cliff.glb", ledges, fallback);
+  exhibit(scene, "cliff.glb", ledges, fallback, true);
 }

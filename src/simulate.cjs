@@ -3,6 +3,7 @@ const fs = require("node:fs"),
 let source = [
   "graphics",
   "prototype",
+  "collision",
   "ferryman",
   "coast",
   "encounters",
@@ -95,6 +96,7 @@ const result = require("esbuild").buildSync({
       read("simulation-helpers.js") +
       (endurance !== -1
         ? enduranceSuite()
+        : process.argv.includes("--collision") ? read("collision.test.js")
         : process.argv.includes("--boss")
           ? read("clash.test.js") + read("lesson.test.js")
           : process.argv.includes("--night")

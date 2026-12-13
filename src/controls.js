@@ -59,6 +59,7 @@ function start(i) {
   }
   mode = i;
   scene = new T.Scene();
+  solidCells.clear();
   cam.up.set(0, 1, 0);
   cam.fov = fov();
   cam.updateProjectionMatrix();
