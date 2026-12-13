@@ -488,7 +488,7 @@ function installSky(u) {
  gl_FragColor=vec4(c,1.);`,
     );
 }
-function lakeMaterial(col) {
+function lakeMaterial(col, reflect = true) {
   if (isSoftware && !skyChapter)
     return new T.MeshLambertMaterial({
       color: col,
@@ -497,24 +497,23 @@ function lakeMaterial(col) {
       depthWrite: false,
     });
 
-  return registerWaterMirror(
-    new T.ShaderMaterial({
-      transparent: true,
-      depthWrite: false,
-      uniforms: {
-        sea: { value: C(col) },
-        clock: wind,
-        mirrorEnabled: { value: 0 },
-        mirrorMap: { value: null },
-        mirrorMatrix: { value: new T.Matrix4() },
-        lightVector: { value: sun.position },
-        fogLight: { value: scene.fog.color },
-      },
-      vertexShader: `
+  const waterShader = new T.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    uniforms: {
+      sea: { value: C(col) },
+      clock: wind,
+      mirrorEnabled: { value: 0 },
+      mirrorMap: { value: null },
+      mirrorMatrix: { value: new T.Matrix4() },
+      lightVector: { value: sun.position },
+      fogLight: { value: scene.fog.color },
+    },
+    vertexShader: `
  varying vec3 wp;
  void main(){wp=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(wp,1.);}
  `,
-      fragmentShader: `
+    fragmentShader: `
  uniform vec3 sea,fogLight;
  uniform float clock,mirrorEnabled;
  uniform vec3 lightVector;
@@ -554,8 +553,8 @@ function lakeMaterial(col) {
  gl_FragColor=vec4(c,.79+.21*fres);
  #include <colorspace_fragment>
  }`,
-    }),
-  );
+  });
+  return reflect ? registerWaterMirror(waterShader) : waterShader;
 }
 // Keep a small tessellated meadow around the active animal, even at distant springs.
 function meadow(land, region) {

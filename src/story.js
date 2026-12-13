@@ -74,6 +74,7 @@ function skip() {
     ]);
     const resources = new Set();
     film.stage.set.traverse((a) => {
+      if (a.isLight) a.shadow?.dispose();
       if (a.geometry) resources.add(a.geometry);
       if (a.material) resources.add(a.material);
       if (a.isInstancedMesh) a.dispose();
