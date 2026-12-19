@@ -1,5 +1,41 @@
 # Elsewhere
 
+## Campaign journeys
+
+These stories use your main campaign saves. Complete your current delivery before starting a journey. Press J to see the journal and active play time.
+
+### Soulshift
+
+[Play The Walking City](https://sathwik.com/elsewhere-play/soulshift/?chapter=voyage). A town rides on a giant stag. Six camps ask you to choose between passengers and supplies. Your cargo changes the settlement you see on its back.
+
+Press C to call the first fox. Click it to shift. Use F to aim and W to move. Press Space when the trail or attack cue appears.
+
+### Worlds Within
+
+[Play The Rainmaker Line](https://sathwik.com/elsewhere-play/worlds-within/?chapter=voyage). Take the train through six districts. Deliver rain to a neighborhood or fuel its foundry. Each stop changes the train or the streets you return to.
+
+Hold W to accelerate. Brake with S. Switch tracks with A and D. Press Q at a blue signal. Use Space to dock.
+
+### Afterlife
+
+[Play The Eighth Ticket](https://sathwik.com/elsewhere-play/afterlife/?chapter=voyage). Seven names appear on the manifest. Eight passengers are calling. Cut the tethers on drifting airships and choose who gets a safer passage.
+
+Press Space to fly. Use F to aim. Hold W to approach. Cut when the bead reaches gold. Press C as the red ring closes.
+
+### Eons
+
+[Play The Missing Forty](https://sathwik.com/elsewhere-play/eons/?chapter=voyage). Find forty missing passengers across eight crews. Each rescue changes who can help on the next crossing. Your votes determine what the ports produce.
+
+Press F to face the signal. Walk with W. Change era with Q. Press Space to rescue or land. Use E to repel shadows.
+
+### Falling Up
+
+[Play The Last Reservoir](https://sathwik.com/elsewhere-play/falling-up/?chapter=voyage). Tow water to six drifting habitats. Rebuild cisterns or send supplies with the convoy. The final four locks change with your choices.
+
+Hold W to intercept. Use F for manual flight. Press Q before a solar front hits. Bring the tanker into the berth with you.
+
+From `src`, run `for test in voyage riverDepth fleetDepth packDepth cityDepth tideDepth; do node simulate.cjs --$test || exit 1; done`. Run `node build.cjs`, then `CHAPTERS=voyage node render.test.cjs` and `node launcher.test.cjs`. The tests check route entry, gameplay, recovery and saved decisions.
+
 ## Five Trials
 
 Play each new act directly or reach it in the campaign. The trials have separate saves. Advance to the next game from the result screen. Your best medal and checkpoint times stay in this browser. A higher medal takes priority over a faster time.

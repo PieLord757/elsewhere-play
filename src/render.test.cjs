@@ -38,6 +38,8 @@ function probe() {
   window.addEventListener("unhandledrejection", (e) => report(e.reason));
   console.error = (...args) => report(args.join(" ").slice(0, 600));
   const models = new Set();
+  let lit = false;
+  document.addEventListener("probeready", () => (lit = true), true);
   document.addEventListener("modelready", (e) => models.add(e.detail), true);
   const images = [];
   // Three.js creates images with createElementNS. Material sheets use new Image.
@@ -62,7 +64,13 @@ function probe() {
     let frames = 0;
     function check() {
       if (++frames < 12) return requestAnimationFrame(check);
-      const expected = [3, 2, 3, chapter === "encore" ? 0 : 1, 4][
+      const expected = [
+        3,
+        2,
+        3,
+        ["encore", "voyage"].includes(chapter) ? 0 : 1,
+        4,
+      ][
         Number(
           document.body.dataset.start ||
             new URLSearchParams(location.search).get("variant"),
@@ -74,6 +82,24 @@ function probe() {
           !document.querySelector("#mission").textContent.trim()
         )
           return report("No chapter objective");
+      }
+      if (chapter === "voyage") {
+        const i =
+          Number(
+            document.body.dataset.start ||
+              new URLSearchParams(location.search).get("variant"),
+          ) - 1;
+        const book = JSON.parse(localStorage.getItem("elsewhere.saga.1." + i));
+        if (
+          ![
+            book?.kingdom?.manifest,
+            book?.fleetSaga?.rain,
+            book?.antlers,
+            book?.citySaga?.railway,
+            book?.tides?.wind,
+          ][i]?.active
+        )
+          return report("Journey did not save its opening");
       }
       if (chapter === "boss" && document.querySelector("#encounter").hidden) {
         if (document.body.classList.contains("movie"))
@@ -89,6 +115,10 @@ function probe() {
         return report(
           "Expected " + expected + " models but loaded " + models.size,
         );
+      }
+      if (!lit) {
+        if (frames < 330) return requestAnimationFrame(check);
+        return report("Missing environment lighting");
       }
       const canvas = document.querySelector("canvas"),
         gl = canvas.getContext("webgl2");
@@ -171,9 +201,14 @@ function probe() {
           !document.querySelector("#bypass").hidden
         )
           return report("Skip failed");
-      } else if (chapter==="circuit") {
+      } else if (chapter === "circuit") {
         document.querySelector("#journal").click();
-        if (!document.querySelector("#branches").hidden || !document.querySelector("#entries").textContent.includes("Five Trials"))
+        if (
+          !document.querySelector("#branches").hidden ||
+          !document
+            .querySelector("#entries")
+            .textContent.includes("Five Trials")
+        )
           return report("Trial journal or save isolation failed");
       } else if (chapter) {
         document.querySelector("#journal").click();
@@ -182,7 +217,9 @@ function probe() {
           !document
             .querySelector("#entries")
             .textContent.includes(
-              ["saga", "boss", "bell", "flood", "frontier"].includes(chapter)
+              ["saga", "boss", "bell", "flood", "frontier", "voyage"].includes(
+                chapter,
+              )
                 ? "Campaign record"
                 : "Endings found",
             )
@@ -207,21 +244,27 @@ function target() {
     routes[index] +
     "/?variant=" +
     (index + 1) +
-    (features === "circuit" ? "&chapter=circuit" : features === "frontier" ? "&chapter=frontier" : features === "flood"
-      ? "&chapter=flood"
-      : features === "bell"
-        ? "&chapter=bell"
-        : features === "learn"
-          ? "&chapter=learn"
-          : features === "boss"
-            ? "&chapter=boss"
-            : features === "saga"
-              ? "&chapter=saga"
-              : features === "encore"
-                ? "&chapter=encore"
-                : features
-                  ? "&chapter=feature"
-                  : "")
+    (features === "voyage"
+      ? "&chapter=voyage"
+      : features === "circuit"
+        ? "&chapter=circuit"
+        : features === "frontier"
+          ? "&chapter=frontier"
+          : features === "flood"
+            ? "&chapter=flood"
+            : features === "bell"
+              ? "&chapter=bell"
+              : features === "learn"
+                ? "&chapter=learn"
+                : features === "boss"
+                  ? "&chapter=boss"
+                  : features === "saga"
+                    ? "&chapter=saga"
+                    : features === "encore"
+                      ? "&chapter=encore"
+                      : features
+                        ? "&chapter=feature"
+                        : "")
   );
 }
 const server = http.createServer((req, res) => {
@@ -259,6 +302,8 @@ const server = http.createServer((req, res) => {
     [
       "/game.js",
       "/alpine.webp",
+      "/harbor.hdr",
+      "/cloud.hdr",
       "/statue.glb",
       "/gauge.glb",
       "/meteor.glb",
@@ -268,7 +313,10 @@ const server = http.createServer((req, res) => {
       "/amphora.glb",
       "/cliff.glb",
       "/sedge.glb",
-      ...fs.readdirSync("..").filter(name => /^scan_\w+\.webp$/.test(name)).map(name => "/" + name),
+      ...fs
+        .readdirSync("..")
+        .filter((name) => /^scan_\w+\.webp$/.test(name))
+        .map((name) => "/" + name),
       "/earth.webp",
       "/masonry.webp",
       "/Cinzel.ttf",

@@ -157,6 +157,19 @@ function packSaga(floor, spawn, arch, flies, seen, shifting) {
     book.huntIndex >= 0 &&
     book.huntIndex < 9;
   if (!hunting) tool("The Ember Migration", () => requestFrontier(true));
+  if (!hunting && book.antlers?.active)
+    return walkingCity(floor, spawn, arch, shifting, campaign);
+  if (!hunting)
+    voyageTool(
+      book.antlers?.ending ? "Visit the walking city" : "The Walking City",
+      () => {
+        if (film || shifting()) return;
+        book.antlers ??= { leg: 0, stage: 0, choices: [], breaks: 0 };
+        book.antlers.active = true;
+        save();
+        start(mode);
+      },
+    );
   const legacy = hunting ? null : book.migration?.gift;
   const origin = hunting ? "" : book.origin?.choice;
   const gift =
@@ -248,7 +261,11 @@ function packSaga(floor, spawn, arch, flies, seen, shifting) {
   const ground = (x, z, dy = 0) => V(x, floor(x, z) + dy, z);
   const camp = (i) => ground(territories[i][2], territories[i][3]);
   const near = (v) => Math.hypot(v.x - p.x, v.z - p.z);
-  const health = () => 6 + 2 * s.hide + (legacy === "Grove" ? 2 : 0);
+  const health = () =>
+    6 +
+    2 * s.hide +
+    (legacy === "Grove" ? 2 : 0) +
+    (!hunting && book.antlers?.ending === "Roots" ? 2 : 0);
   const settled = () => s.wilds.filter((v) => v.pledge).length;
   const color = [
     0xff6738, 0x53d6f4, 0xffbb48, 0xbbdbff, 0x76ffcb, 0xffda40, 0xbcaaff,
@@ -464,7 +481,12 @@ function packSaga(floor, spawn, arch, flies, seen, shifting) {
     guideAnimal,
     called = 0;
   const previous = new Map();
-  const power = () => 2 + s.power + (s.settlers >= 3 ? 1 : 0) + (legacy === "Village" ? 1 : 0);
+  const power = () =>
+    2 +
+    s.power +
+    (s.settlers >= 3 ? 1 : 0) +
+    (legacy === "Village" ? 1 : 0) +
+    (!hunting && book.antlers?.ending === "Road" ? 1 : 0);
   const nr = () => Math.min(7, 3 + Math.floor(s.place / 3) + s.winter);
 
   let beast = null,
@@ -547,7 +569,7 @@ function packSaga(floor, spawn, arch, flies, seen, shifting) {
     if (duty === "duel") route = [hunting ? ground(0, -9) : orbit(1, 63)];
     if (["meet", "rest", "pact"].includes(duty)) route = [v.clone()];
     if (!["meet", "rest", "pact"].includes(duty))
-      route = route.map(point => clearMarker(point, floor));
+      route = route.map((point) => clearMarker(point, floor));
     guide.position.copy(v);
     guide.rotation.y = 0;
     escort = false;
@@ -648,7 +670,9 @@ function packSaga(floor, spawn, arch, flies, seen, shifting) {
   function face() {
     const v = objective();
     if (!v) return;
-    yaw = flies(form) ? Math.atan2(p.x - v.x, p.z - v.z) : trailBearing(v, floor);
+    yaw = flies(form)
+      ? Math.atan2(p.x - v.x, p.z - v.z)
+      : trailBearing(v, floor);
     pitch = flies(form)
       ? clamp(Math.atan2(v.y - p.y, max(1, near(v))) - 0.12, -1, 0.85)
       : beast && current().beasts[0] > 0
@@ -1268,7 +1292,20 @@ function packSaga(floor, spawn, arch, flies, seen, shifting) {
     hint();
   }
   journal = () =>
-    (legacy ? "<h3>The Ember Migration</h3><p>" + (legacy === "Grove" ? "The grove adds two hearts." : "The village adds one damage per strike.") + "</p>" : "") +
+    (!hunting && book.antlers?.ending
+      ? "<h3>The Walking City</h3><p>" +
+        (book.antlers.ending === "Roots"
+          ? "The city took root. Your heart holds two more beats."
+          : "The city roams. Your strikes deal one more damage.") +
+        "</p>"
+      : "") +
+    (legacy
+      ? "<h3>The Ember Migration</h3><p>" +
+        (legacy === "Grove"
+          ? "The grove adds two hearts."
+          : "The village adds one damage per strike.") +
+        "</p>"
+      : "") +
     (gift ? "<h3>The Hollow Bell</h3><p>" + gift + "</p>" : "") +
     (hunting
       ? "<h3>Dream hunt</h3><p>Leave the hunt to resume your campaign. Hunts have their own relics. No amber or pledges cross over. The clock runs from engagement to the final blow. Defeat every rival without taking damage to earn all nine flawless crowns.</p>"
@@ -1836,7 +1873,10 @@ function hollowBell(floor, spawn, arch, shifting) {
   }
   function face() {
     const v = aimAt();
-    yaw = inFight() || needFox() ? Math.atan2(p.x - v.x, p.z - v.z) : trailBearing(v, floor);
+    yaw =
+      inFight() || needFox()
+        ? Math.atan2(p.x - v.x, p.z - v.z)
+        : trailBearing(v, floor);
     pitch = inFight() ? 0.04 : -0.15;
   }
   function beat(step) {
@@ -2248,4 +2288,849 @@ function hollowBell(floor, spawn, arch, shifting) {
       return inFight() ? distance(crown.position) : Infinity;
     },
   };
+}
+
+// The Walking City. The last cleared encounter is the camp on reload.
+// No wall clock, automatic depletion between sessions or separate save slot.
+function walkingCity(floor, spawn, arch, shifting, campaign) {
+  const s = book.antlers;
+  const chapters = [
+    [
+      "The empty school",
+      -82,
+      -95,
+      [1, 5, 7],
+      "Nima counted the children three times. Twelve empty chairs. At dusk, twelve small windows lit up between a stag’s antlers.",
+      "Children",
+      "Wheat",
+      "The children know an old guard song.",
+      "Seeds rattle inside twelve lunch tins.",
+    ],
+    [
+      "A missing tide",
+      -338,
+      -267,
+      [6, 7, 1],
+      "Iris used to read the weather from her mast. She says the next tide will come over the mountains.",
+      "Pilots",
+      "Salt",
+      "The pilots teach you to read the wind.",
+      "The salt keeps the last fish fresh.",
+    ],
+    [
+      "The hollow pines",
+      62,
+      -484,
+      [5, 1, 6],
+      "Orin felled a pine and heard a woman scream. The trees hold everyone the crown took. Their roots hurt when they walk.",
+      "Carpenters",
+      "Pine cones",
+      "The carpenters bolt a second school to the first.",
+      "The cones split open when your sister laughs.",
+    ],
+    [
+      "The bride of snow",
+      407,
+      -413,
+      [7, 6, 5],
+      "Asha has been waiting under a frozen arch for thirty years. A silver bird brings a new invitation each spring.",
+      "Wedding party",
+      "Apple trees",
+      "Asha spots her bride among the children’s teachers.",
+      "The blossom smells like Asha’s wedding cake.",
+    ],
+    [
+      "The fever garden",
+      624,
+      24,
+      [1, 7, 5],
+      "Venn saved a single hive. It can feed one village. More if a city can learn to move with the flowers.",
+      "Beekeepers",
+      "The hive",
+      "The keepers promise honey at the next stop.",
+      "The first worker draws a map on the glass.",
+    ],
+    [
+      "The borrowed orchard",
+      379,
+      405,
+      [6, 5, 1],
+      "Tali dug up her father’s orchard and found your sister’s boots underneath. A thin root still curls through the lace.",
+      "Farmers",
+      "Rootstock",
+      "The farmers remember exactly where they buried the boots.",
+      "A white shoot follows every footprint.",
+    ],
+    [
+      "The great unbinding",
+      29,
+      612,
+      [7, 5, 6],
+      "Your sister speaks from every window. The stag can carry one more promise. Give it a place to rest, or swear never to fence it in.",
+    ],
+  ];
+  const home = [119, 93];
+  const at = (x, z, h = 0) => V(x, floor(x, z) + h, z);
+  const stage = () => chapters[s.leg];
+  const end = () => s.stage === 3;
+  const kin = () => s.choices.filter(Boolean).length;
+  const stores = () => s.choices.length - kin();
+  const type = () => (end() ? 0 : stage()[3][s.stage]);
+  const station = (i, j) => {
+    if (j < 0) return i ? station(i - 1, 2) : at(...home);
+    const [x, z] = i ? chapters[i - 1].slice(1, 3) : home;
+    const u = (j + 1) / 3;
+    const bend = j === 2 ? 0 : (j ? 63 : -52) * (i % 2 ? -1 : 1);
+    return clearMarker(
+      at(
+        mix(x, chapters[i][1], u) + bend,
+        mix(z, chapters[i][2], u) - bend * 0.42,
+      ),
+      floor,
+    );
+  };
+  let anchor,
+    origin,
+    goalPoint = V(),
+    bird,
+    form = 0,
+    t = 0,
+    clock = 0,
+    beats = 0,
+    lock = 0,
+    hearts = 3,
+    engaged = false,
+    closeCall = 0,
+    following = false;
+  const gap = (v) => Math.hypot(p.x - v.x, p.z - v.z);
+  const needed = () => type() && family(form) !== type();
+  const world = group();
+  arch.visible = false;
+  const stag =
+    isSoftware || typeof window === "undefined" ? creature(2) : walkingHart();
+  world.add(stag);
+  stag.scale.setScalar(6.6);
+  const feet = stag.children.filter((o) => o.isGroup && o.position.y === 1.25);
+  // Follow the actual slope below the planted hooves. Maintain the stride
+  // arc above the surface on the swinging half of each step.
+  const hoof = V();
+  function plantHooves() {
+    stag.updateMatrixWorld(true);
+    for (const leg of feet) {
+      const lift = max(0, sin(leg.rotation.x)) * 0.88;
+      let reach = 1;
+      for (let pass = 0; pass < 2; pass++) {
+        hoof
+          .set(
+            leg.position.x,
+            0,
+            leg.position.z - 1.25 * reach * sin(leg.rotation.x),
+          )
+          .applyMatrix4(stag.matrixWorld);
+        const drop = stag.position.y + 8.25 - floor(hoof.x, hoof.z) - lift;
+        reach = clamp(drop / (8.25 * cos(leg.rotation.x)), 0.38, 1.86);
+      }
+      leg.scale.y = reach;
+    }
+  }
+  const town = group(stag, 0, 1.67, 0.19);
+  const timber = [],
+    windows = [],
+    roofs = [],
+    ribs = [];
+  // Hanging timber homes, copper chimney caps and two tiers of lit galleries.
+  for (const side of [-1, 1]) {
+    for (let i = 0; i < 8; i++) {
+      const z = i * 0.18 - 0.5,
+        x = side * (0.47 + 0.07 * cos(i)),
+        h = 0.25 + 0.11 * sin(i * 1.3);
+      timber.push(
+        [x, h / 2, z, 0.25, h, 0.17, 0x8e5237],
+        [x + 0.08 * side, 0.04, z, 0.31, 0.022, 0.19, 0x512820],
+      );
+      roofs.push([
+        x,
+        h + 0.075,
+        z,
+        0.216,
+        0.16,
+        0.149,
+        i % 2 ? 0x1b5753 : 0x954025,
+        0,
+        PI / 4,
+      ]);
+      ribs.push([x - 0.08 * side, h + 0.09, z, 0.038, 0.17, 0.032, 0xd79951]);
+      for (let j = 0; j < 2; j++)
+        windows.push([
+          x + 0.13 * side,
+          h * 0.65,
+          z - 0.045 + j * 0.09,
+          0.012,
+          0.055,
+          0.047,
+          i % 3 ? 0xffd77d : 0xff9b57,
+        ]);
+    }
+    for (let k = 0; k < 6; k++)
+      ribs.push([
+        side * 0.36,
+        -0.31,
+        k * 0.22 - 0.39,
+        0.038,
+        0.87,
+        0.04,
+        0xae7a46,
+        0,
+        0,
+        -side * 0.3,
+      ]);
+  }
+  timber.push([0, 0, 0.08, 1.4, 0.08, 1.58, 0x704534]);
+  finishSurface(batch(town, cube, timber), "wood");
+  finishSurface(batch(town, new T.ConeGeometry(1, 1, 4), roofs), "slate");
+  batch(town, cube, ribs);
+  batch(town, cube, windows, false, new T.MeshBasicMaterial());
+  const cargo = chapters.slice(0, 6).map((_, i) => {
+    const lamp = group(town, 0, 0.06, -0.51 + 0.22 * i);
+    mesh(lamp, rod, 0xad7c43, 0, 0.22, 0, 0.022, 0.44, 0.022);
+    const flame = mesh(
+      lamp,
+      round,
+      0x64ffc1,
+      0,
+      0.5,
+      0,
+      0.095,
+      0.14,
+      0.095,
+      true,
+    );
+    // Each choice has its own lamp colour. Do not recolour shared materials.
+    flame.material = flame.material.clone();
+    lamp.userData.flame = flame;
+    for (const side of [-1, 1]) {
+      const balcony = group(lamp, side * 0.67, 0.01, 0);
+      lamp.userData[side === 1 ? "crew" : "store"] = balcony;
+      if (side === 1) {
+        mesh(balcony, rod, 0xd96320, 0, 0.045, 0, 0.028, 0.09, 0.03);
+        mesh(balcony, round, 0xde9658, 0, 0.113, 0, 0.028, 0.032, 0.028);
+        mesh(balcony, rod, 0x284862, 0, 0.139, 0, 0.038, 0.017, 0.038);
+      } else {
+        mesh(balcony, rod, 0x9f6b47, 0, 0.045, 0, 0.042, 0.09, 0.042);
+        for (const y of [0.015, 0.073])
+          mesh(balcony, rod, 0x534f40, 0, y, 0, 0.044, 0.012, 0.044);
+      }
+    }
+    return lamp;
+  });
+  function markCargo(i) {
+    const { flame, crew, store } = cargo[i].userData;
+    flame.material.color.setHex(s.choices[i] ? 0xffba56 : 0x64ffc1);
+    crew.visible = !!s.choices[i];
+    store.visible = !crew.visible;
+  }
+  s.choices.forEach((_, i) => markCargo(i));
+  const roots = group(world);
+  const shoots = [],
+    blossoms = [];
+  for (let i = 0; i < 39; i++) {
+    const a = 2.4 * i,
+      d = 3 + i * 0.17,
+      h = 1 + 0.68 * cos(i * 2.77);
+    const x = sin(a) * d,
+      z = cos(a) * d;
+    shoots.push([x, h / 2, z, 0.061, h, 0.061, 0xede6b1]);
+    for (let j = 0; j < 4; j++)
+      blossoms.push([
+        x + 0.21 * cos(j * 1.57),
+        h + 0.11 * sin(i + j),
+        z + 0.21 * sin(j * 1.57),
+        0.22,
+        0.26,
+        0.21,
+        0xffd38a,
+      ]);
+  }
+  batch(roots, rod, shoots, false);
+  batch(roots, ball, blossoms, false, new T.MeshBasicMaterial());
+  roots.visible = false;
+  let bloom = s.ending === "Roots" ? 1 : 0;
+  const crew = ranger(true);
+  world.add(crew);
+  const birdModel = creature(10);
+  world.add(birdModel);
+  birdModel.scale.setScalar(3.5);
+  const signal = gem(world, 0, 0, 0, 0xffdd7e);
+  const border = ring(world, 0, 1, 0, 1, 0xff995e);
+  border.rotation.x = PI / 2;
+  const glints = seq(12, (i) =>
+    mesh(world, ball, 0xa7ffde, 0, 0, 0, 0.09, 0.13, 0.36, true),
+  );
+  const lockHouse = group(world);
+  const blocks = [];
+  for (let i = 0; i < 16; i++) {
+    const a = (i * tau) / 16;
+    blocks.push([
+      2.35 * sin(a),
+      2.6 + 2.35 * cos(a),
+      0,
+      0.89,
+      0.57,
+      0.55,
+      i % 2 ? 0x772a21 : 0x92512f,
+      0,
+      0,
+      -a,
+    ]);
+  }
+  finishSurface(batch(lockHouse, cube, blocks), "metal");
+  const dial = box(lockHouse, 0xffeeba, 0, 2.6, 0, 0.11, 3.8, 0.11, true);
+  const guard = seq(3, () => {
+    const a = creature(7);
+    world.add(a);
+    return a;
+  });
+  const guide = tag(signal, "Trail", () => face(), 1.2, 180);
+  const give = tool("", () => choose(true)),
+    carry = tool("", () => choose(false));
+  const leave = tool("Return to valley", () => {
+    if (film || shifting()) return;
+    s.active = false;
+    save();
+    start(mode);
+  });
+  const recall = tool("", call);
+  const ready = () => !film && !shifting();
+  function call() {
+    if (!ready() || !needed()) return face();
+    if (closeCall > 0 && bird && (!bird.model || gap(bird.model.position) < 28))
+      return face();
+    const q = clearMarker(at(p.x - sin(yaw) * 7, p.z - cos(yaw) * 7), floor);
+    bird = spawn(type(), q.x, q.z);
+    closeCall = 5;
+    face();
+  }
+  function face() {
+    const q = needed() && bird?.model ? bird.model.position : goalPoint;
+    yaw = trailBearing(q, floor);
+    pitch =
+      type() === 6 && !needed()
+        ? clamp(Math.atan2(q.y - p.y, max(4, gap(q))) - 0.12, -0.65, 0.61)
+        : -0.14;
+    pendingX = pendingY = 0;
+  }
+  function place() {
+    beats = clock = lock = closeCall = 0;
+    engaged = following = false;
+    hearts = 3 + Math.floor(stores() / 2);
+    bird = null;
+    anchor = station(s.leg, min(s.stage, 2));
+    origin = station(s.leg, s.stage - 1);
+    stag.position.copy(origin);
+    stag.position.x -= s.leg === 0 && s.stage === 0 ? 16 : 12;
+    stag.position.y = floor(stag.position.x, stag.position.z);
+    goalPoint.copy(anchor);
+    crew.position.copy(anchor);
+    lockHouse.position.copy(anchor);
+    if (type() === 6) goalPoint.y += 18;
+    face();
+  }
+  function choose(people) {
+    if (!ready() || !end() || s.ending || gap(anchor) > 13) return;
+    const a = stage();
+    if (s.leg === 6) {
+      s.ending = people ? "Road" : "Roots";
+      campaign.amber += kin() + stores() * 2;
+      if (!people) campaign.heart += 2;
+      save();
+      shot(
+        people ? "The moving school" : "A forest of names",
+        people
+          ? "Your sister opens the school door. A child asks how to spell home. She points to the hoofprints. Your strikes gain one damage."
+          : "The antlers push into the earth. A thousand white shoots spell the names of the missing. Your heart gains two beats.",
+        town.getWorldPosition(V()),
+        9,
+        12,
+      );
+      return;
+    }
+    s.choices.push(people);
+    markCargo(s.leg);
+    s.leg++;
+    s.stage = 0;
+    place();
+    save();
+    shot(
+      a[people ? 7 : 8],
+      stage()[4],
+      stag.position.clone().add(V(0, 11, 0)),
+      9,
+      15,
+    );
+  }
+  function advance() {
+    s.stage++;
+    save();
+    note(26);
+    place();
+    if (end())
+      shot(
+        stage()[0],
+        s.leg === 6
+          ? "She puts the key in your hand. Choose a permanent home or an open road."
+          : "One berth remains on this deck. People extend your timing window. Stores fortify your shelter and yield more amber.",
+        crew.position,
+        6,
+        5,
+      );
+  }
+  const count = () => (type() === 1 ? 4 : type() === 6 ? 3 : s.leg > 4 ? 5 : 3);
+  const interval = () =>
+    type() === 7 ? 3.7 - s.leg * 0.16 : 2.85 - s.leg * 0.13;
+  const opening = () => clock > interval() - (0.82 + 0.08 * kin());
+  function hurt() {
+    clock = 0;
+    note(1);
+    if (--hearts <= 0) {
+      s.breaks++;
+      save();
+      place();
+      tell("The city retreats. Earlier crossings are safe.");
+    }
+  }
+  function use() {
+    if (!ready() || end() || lock > 0) return false;
+    if (needed()) {
+      call();
+      return false;
+    }
+    const k = type();
+    if (gap(goalPoint) > (k === 7 ? 13 : 8)) return false;
+    if (k === 6 && abs(goalPoint.y - p.y) > 7) return false;
+    if ([7, 5].includes(k)) {
+      if (!engaged) return false;
+      if (!opening()) {
+        hurt();
+        tell("Too early. Wait for gold.");
+        return false;
+      }
+      clock = 0;
+    }
+    beats++;
+    lock = 0.42;
+    note(14 + beats);
+    if (beats >= count()) advance();
+    return false;
+  }
+  function tick(dt, id, transfer) {
+    form = id;
+    t += dt;
+    const k = type();
+    const live = !transfer && !film;
+    if (live) {
+      lock = max(0, lock - dt);
+      closeCall = max(0, closeCall - dt);
+    }
+    const distance = gap(anchor);
+    const center = stag.position;
+    const lead = gap(center);
+    following = lead > 18 && s.ending !== "Roots";
+    roots.visible = s.ending === "Roots";
+    if (roots.visible) {
+      bloom = min(1, bloom + dt * 0.34);
+      roots.position.copy(center);
+      roots.scale.setScalar(smooth(0, 1, bloom));
+    }
+    if (following && live) {
+      const u = min(1, (dt * (13 + 0.24 * lead)) / lead);
+      const before = center.clone();
+      center.x = mix(center.x, p.x, u);
+      center.z = mix(center.z, p.z, u);
+      center.y = floor(center.x, center.z);
+      slideScenery(before, center, 1.4, 6);
+      center.y = floor(center.x, center.z);
+      const turn = Math.atan2(center.x - p.x, center.z - p.z) - stag.rotation.y;
+      stag.rotation.y += Math.atan2(sin(turn), cos(turn)) * (1 - exp(-4 * dt));
+    }
+    stag.tick(t * 0.58, following);
+    plantHooves();
+    town.rotation.z = 0.025 * sin(t * 2);
+    cargo.forEach((o, i) => (o.visible = i < s.choices.length));
+    crew.visible = end();
+    if (end()) {
+      crew.tick(t, false);
+      crew.wave(t, true);
+    }
+    birdModel.visible = k === 6;
+    lockHouse.visible = k === 5;
+    if (k === 1) {
+      const u = (beats + 1) / 4;
+      const x = mix(origin.x, anchor.x, u) + sin(u * tau) * 23,
+        z = mix(origin.z, anchor.z, u);
+      goalPoint.copy(clearMarker(at(x, z), floor));
+    } else if (k === 6) {
+      const angle = t * 0.39 + beats * 2;
+      goalPoint.copy(
+        at(
+          anchor.x + sin(angle) * 18,
+          anchor.z + cos(angle) * 18,
+          19 + sin(angle * 2) * 6,
+        ),
+      );
+      birdModel.position.copy(goalPoint);
+      birdModel.rotation.y = angle - PI / 2;
+      birdModel.tick(t, true);
+    } else goalPoint.copy(anchor);
+    if ((k === 7 || k === 5) && !needed() && distance < 12 && live) {
+      engaged = true;
+      clock += dt;
+      if (clock >= interval()) hurt();
+    } else engaged = false;
+    guard.forEach((o, i) => {
+      o.visible = k === 7;
+      if (!o.visible) return;
+      const a = (i * tau) / 3 + beats * 0.85,
+        r = 3 + 13 * (1 - clock / interval());
+      o.position.copy(at(anchor.x + r * sin(a), anchor.z + r * cos(a)));
+      o.rotation.y = a;
+      o.tick(t, engaged);
+    });
+    dial.rotation.z = (tau * clock) / interval();
+    lockHouse.rotation.y = Math.atan2(p.x - anchor.x, p.z - anchor.z);
+    glints.forEach((g, i) => {
+      g.visible = k === 1 && !needed();
+      if (!g.visible) return;
+      const u = (i + 0.5) / 12;
+      g.position.copy(
+        at(
+          mix(p.x, goalPoint.x, u),
+          mix(p.z, goalPoint.z, u),
+          0.4 + 0.21 * sin(t * 4 - i),
+        ),
+      );
+      g.rotation.y = Math.atan2(p.x - goalPoint.x, p.z - goalPoint.z);
+    });
+    signal.position.copy(goalPoint).y += k === 6 ? 3 : 2;
+    signal.rotation.y = t;
+    guide.enabled = !needed() && !s.ending;
+    signal.visible = guide.enabled;
+    border.visible = engaged;
+    border.position.copy(anchor).y += 0.56;
+    border.scale.setScalar(1 + 7 * (1 - clock / interval()));
+    border.material.color.setHex(opening() ? 0xffdb35 : 0xdf5146);
+    const name = wildlife[k];
+    const close = gap(goalPoint) < (k === 7 ? 12 : 8);
+    const right = k !== 6 || abs(goalPoint.y - p.y) < 7;
+    const action =
+      k === 1
+        ? "Read scent"
+        : k === 5
+          ? "Break seal"
+          : k === 6
+            ? "Catch raven"
+            : "Howl";
+    btn.hidden = !!needed() || end();
+    btn.textContent = engaged && opening() ? "Now" : action;
+    recall.hidden = !needed();
+    recall.textContent = "Call " + name.toLowerCase();
+    give.hidden = carry.hidden = !end() || !!s.ending || distance > 13;
+    give.textContent = s.leg === 6 ? "Keep moving" : stage()[5];
+    carry.textContent = s.leg === 6 ? "Take root" : stage()[6];
+    guide.el.textContent = end() ? "Conductor" : action;
+    $("#chapter").textContent = "The Walking City";
+    meter(
+      stage()[0] +
+        "    " +
+        (s.leg + 1) +
+        " of 7    " +
+        (end()
+          ? "Camp"
+          : name + "    " + beats + " of " + count() + "    Hearts " + hearts),
+    );
+    info(
+      headingTo(goalPoint) +
+        "    F to aim    " +
+        kin() +
+        " crews    " +
+        stores() +
+        " stores",
+    );
+    goal(
+      s.ending
+        ? "The city is safe. Return to the valley."
+        : end()
+          ? distance > 13
+            ? "Find the conductor."
+            : s.leg === 6
+              ? "Take root for health or keep moving for power."
+              : "Choose your passengers or their stores."
+          : needed()
+            ? "Press C to call a " + name.toLowerCase() + ". Click it to shift."
+            : !close || !right
+              ? k === 6
+                ? "Follow the raven. F adjusts your altitude."
+                : "Follow the light. Hold Shift to sprint."
+              : k === 1 || k === 6
+                ? action + " with Space."
+                : !engaged
+                  ? "Step closer."
+                  : opening()
+                    ? "Gold! Press Space now."
+                    : "Wait for gold. " +
+                      (interval() - clock).toFixed(1) +
+                      " s to impact.",
+    );
+  }
+  journal = () =>
+    "<h3>The Walking City</h3><p>" +
+    stage()[4] +
+    "</p><p>Press C to call the required animal. Click it to borrow its body. Use F to aim. Use Space to read scent or catch a raven. As a wolf or bear wait for gold before you use Space. Each crew widens that window. Every two stores add a heart. Your cargo earns amber at the final stop.</p>" +
+    s.choices
+      .map(
+        (v, i) =>
+          "<p>" + chapters[i][0] + "    " + chapters[i][v ? 7 : 8] + "</p>",
+      )
+      .join("") +
+    "<p>Retreats    " +
+    s.breaks +
+    "</p>";
+  place();
+  p.copy(clearMarker(origin.clone(), floor));
+  tick(0, 0, null);
+  face();
+  if (!s.intro) {
+    s.intro = true;
+    yaw = PI / 2;
+    pitch = 0.5;
+    zoom = zoomTarget = 1.72;
+    save();
+    shot(
+      "The Walking City",
+      stage()[4],
+      stag.position.clone().add(V(0, 10, 0)),
+      9,
+      15,
+    );
+  }
+  return {
+    tick,
+    face,
+    call,
+    skill: use,
+    get species() {
+      return type();
+    },
+    get rivalRange() {
+      return engaged ? gap(anchor) : Infinity;
+    },
+  };
+}
+
+// Loft elliptical rings through anatomically distinct shoulders, belly, hocks
+// and muzzle. Only the animal carrying the town needs this near-camera rig.
+function walkingHart() {
+  const body = group(),
+    legs = [],
+    ears = [];
+  const coat = 0x985031,
+    tawny = 0xbe7747,
+    sock = 0x533126,
+    ivory = 0xf3d19b;
+  const sphere = new T.SphereGeometry(1, 20, 14);
+  function oval(parent, tone, x, y, z, w, h, d) {
+    const m = mesh(
+      parent,
+      sphere,
+      new T.MeshStandardMaterial({ color: tone, roughness: 0.78 }),
+      x,
+      y,
+      z,
+      w,
+      h,
+      d,
+    );
+    return m;
+  }
+  // Each row contains distance along the spine, centre height, radii and tint.
+  function shape(parent, rows, vertical = false) {
+    const g = new T.BufferGeometry(),
+      positions = [],
+      uv = [],
+      colors = [],
+      index = [];
+    const n = 24;
+    for (let i = 0; i < rows.length; i++) {
+      const [z, y, w, h, color] = rows[i];
+      for (let j = 0; j <= n; j++) {
+        const a = (tau * j) / n;
+        const light = vertical ? 0.94 : 0.92 + 0.08 * cos(a);
+        const tint = C(color).multiplyScalar(light);
+        const [u, v] = [w * sin(a), y + h * cos(a)];
+        if (vertical) positions.push(u, z, v);
+        else positions.push(u, v, z);
+        colors.push(tint.r, tint.g, tint.b);
+        uv.push(j / n, i / (rows.length - 1));
+        if (i && j) {
+          const k = i * (n + 1) + j,
+            l = k - n - 1;
+          if (vertical) index.push(l - 1, l, k, k, k - 1, l - 1);
+          else index.push(l - 1, k - 1, k, k, l, l - 1);
+        }
+      }
+    }
+    g.setIndex(index);
+    g.setAttribute("position", new T.Float32BufferAttribute(positions, 3));
+    g.setAttribute("uv", new T.Float32BufferAttribute(uv, 2));
+    g.setAttribute("color", new T.Float32BufferAttribute(colors, 3));
+    g.computeVertexNormals();
+    const m = mesh(
+      parent,
+      g,
+      new T.MeshStandardMaterial({
+        vertexColors: true,
+        roughness: 0.92,
+        side: T.DoubleSide,
+      }),
+    );
+    finishSurface(m, "leather", 3, 3);
+    return m;
+  }
+  shape(body, [
+    [-0.98, 1.46, 0.004, 0.004, sock],
+    [-0.88, 1.42, 0.23, 0.29, sock],
+    [-0.71, 1.32, 0.35, 0.428, coat],
+    [-0.45, 1.26, 0.361, 0.443, coat],
+    [-0.08, 1.25, 0.351, 0.404, tawny],
+    [0.25, 1.27, 0.322, 0.346, tawny],
+    [0.58, 1.3, 0.365, 0.395, coat],
+    [0.78, 1.34, 0.319, 0.321, coat],
+    [0.94, 1.35, 0.18, 0.246, ivory],
+    [0.99, 1.36, 0.001, 0.001, ivory],
+  ]);
+  shape(
+    body,
+    [
+      [0.98, -0.65, 0.06, 0.06, sock],
+      [1.31, -0.69, 0.335, 0.315, sock],
+      [1.55, -0.79, 0.286, 0.324, coat],
+      [1.79, -0.897, 0.215, 0.241, coat],
+      [2, -1, 0.168, 0.155, tawny],
+      [2.16, -1.04, 0.12, 0.115, tawny],
+    ],
+    true,
+  );
+  const head = group(body, 0, 2.075, -1.03);
+  shape(head, [
+    [-0.67, -0.21, 0.004, 0.004, sock],
+    [-0.609, -0.208, 0.119, 0.085, sock],
+    [-0.47, -0.17, 0.117, 0.117, ivory],
+    [-0.325, -0.09, 0.147, 0.138, tawny],
+    [-0.189, -0.024, 0.182, 0.195, coat],
+    [-0.015, 0.016, 0.18, 0.219, coat],
+    [0.113, 0.01, 0.14, 0.156, coat],
+    [0.16, 0, 0.01, 0.01, coat],
+  ]);
+  oval(head, 0x241a17, 0, -0.168, -0.618, 0.122, 0.072, 0.063);
+  const tail = oval(body, ivory, 0, 1.33, 0.964, 0.073, 0.16, 0.086);
+  const branches = [];
+  function antler(a, b, w, tone) {
+    const vec = b.clone().sub(a),
+      center = a.clone().lerp(b, 0.5);
+    const q = new T.Quaternion().setFromUnitVectors(
+      V(0, 1, 0),
+      vec.clone().normalize(),
+    );
+    const rot = new T.Euler().setFromQuaternion(q);
+    branches.push([
+      center.x,
+      center.y,
+      center.z,
+      w,
+      vec.length() * 1.16,
+      w,
+      tone,
+      rot.x,
+      rot.y,
+      rot.z,
+    ]);
+  }
+  for (const side of [-1, 1]) {
+    const ear = group(head, side * 0.13, 0.12, -0.014);
+    ear.rotation.z = -side * 0.97;
+    ears.push(ear);
+    oval(ear, coat, 0, 0.134, 0, 0.087, 0.178, 0.045);
+    oval(ear, 0xd89870, 0, 0.14, -0.017, 0.065, 0.136, 0.031);
+    oval(
+      head,
+      ivory,
+      0.153 * side,
+      0.021,
+      -0.255,
+      0.03,
+      0.068,
+      0.093,
+    ).rotation.x = 0.32;
+    oval(head, 0x241614, 0.172 * side, 0.015, -0.248, 0.029, 0.041, 0.057);
+    oval(head, 0xffe7c3, 0.199 * side, 0.029, -0.269, 0.006, 0.01, 0.011);
+    const spine = [
+      [0.1, 0.135, -0.087],
+      [0.18, 0.362, -0.065],
+      [0.36, 0.53, 0.015],
+      [0.523, 0.618, 0.211],
+      [0.606, 0.736, 0.381],
+      [0.66, 0.954, 0.499],
+      [0.615, 1.074, 0.516],
+    ].map(([x, y, z]) => V(side * x, y, z));
+    for (let j = 1; j < spine.length; j++) {
+      const v = spine[j];
+      antler(spine[j - 1], v, 0.068 - j * 0.008, j > 4 ? ivory : 0xaa7441);
+      if (j > 4) continue;
+      const elbow = v.clone().add(V(0.052 * side, 0.12, -0.148));
+      antler(v, elbow, 0.032, 0xd6a469);
+      antler(
+        elbow,
+        elbow.clone().add(V(0.026 * side, 0.145 + j * 0.017, -0.037)),
+        0.019,
+        ivory,
+      );
+    }
+    for (const direction of [-1, 1]) {
+      const leg = group(body, side * 0.217, 1.25, direction * 0.59);
+      legs.push(leg);
+      shape(
+        leg,
+        [
+          [-1.215, 0, 0.063, 0.068, sock],
+          [-1.09, -0.018, 0.054, 0.053, sock],
+          [-0.98, -0.014, 0.041, 0.041, sock],
+          [-0.696, direction * 0.09, 0.049, 0.061, coat],
+          [-0.605, direction * 0.112, 0.067, 0.085, coat],
+          [-0.506, direction * 0.101, 0.052, 0.074, tawny],
+          [-0.358, 0, 0.084, 0.117, tawny],
+          [-0.206, -direction * 0.04, 0.115, 0.166, coat],
+          [0.023, 0, 0.152, 0.238, coat],
+          [0.183, 0, 0.127, 0.18, coat],
+          [0.31, 0, 0.04, 0.06, coat],
+        ],
+        true,
+      );
+      oval(leg, 0x261f1a, 0, -1.186, -0.036, 0.081, 0.079, 0.12);
+    }
+  }
+  finishSurface(
+    batch(head, new T.CylinderGeometry(0.6, 1, 1, 9), branches),
+    "wood",
+  );
+  body.tick = (t, moving) => {
+    for (let j = 0; j < 4; j++)
+      legs[j].rotation.x = moving
+        ? 0.4 * sin(t * 7.7 + (j === 0 || j === 3 ? 0 : PI))
+        : 0;
+    head.rotation.y = 0.16 * sin(t * 1.06);
+    head.rotation.x = 0.07 * cos(t * 1.41);
+    ears[0].rotation.x = 0.25 * sin(3 * t);
+    ears[1].rotation.x = 0.28 * cos(t * 3.3);
+    tail.rotation.z = 0.24 * sin(t * 2.5);
+  };
+  return body;
 }

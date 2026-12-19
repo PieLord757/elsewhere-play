@@ -125,6 +125,16 @@ function kingdom(ground, lake, city, grove, ages) {
   if (bellRequested) return bellTower(s, ages);
   if (directBoss) awaken();
   if (s.serpent?.active) return riverSerpent(s, lake, city, grove, ages);
+  if (s.manifest?.active) return missingFleet(s, ground, lake, ages);
+  if (!s.manifest?.ending)
+    voyageTool(s.manifest ? "Resume the Forty" : "The Missing Forty", () => {
+      if (film) return;
+      s.manifest ??= { votes: [], home: [], party: [], losses: 0, aim: 0 };
+      s.manifest.active = true;
+      save();
+      start(0);
+    });
+  const lanterns = s.manifest && memorialFleet(s.manifest, ground, lake);
   tool("The Glass Orchard", () => requestFrontier(true));
   tool(s.flood?.ending ? "Revisit the harbor" : "Rescue the harbor", () => {
     if (film) return;
@@ -212,6 +222,7 @@ function kingdom(ground, lake, city, grove, ages) {
       (v, k) =>
         v +
         Number(k === legacyTrade) +
+        missingImports(s.manifest, k, scarcity) +
         Number(s.bells?.gift === k) +
         Number(s.orchard?.legacy === k) +
         Number(harborOutcome === "Foundry" && k === 1) +
@@ -850,11 +861,30 @@ function kingdom(ground, lake, city, grove, ages) {
     return report;
   }
   journal = () =>
-    (s.orchard?.legacy != null ? "<h3>The Glass Orchard</h3><p>" +
-      (s.orchard.legacy === 0 ? "The harvest gives every province an extra grain." : "The living orchard gives every province an extra water.") + "</p>" : "") +
-    "<h3>Floodline</h3><p>" + (harborOutcome
-      ? harborOutcome === "Gardens" ? "The reed orchard supplies one water in each province." : "Ina’s foundry supplies one iron in each province."
-      : "Rescue four pilots and decide which bank to protect.") + "</p>" +
+    (s.manifest
+      ? "<h3>The Missing Forty</h3><p>" +
+        (s.manifest.ending ||
+          "Crews returned    " + s.manifest.votes.length + " of 8") +
+        "</p><p>" +
+        crops
+          .map((c, k) => c + "    " + missingImports(s.manifest, k, scarcity))
+          .join("    ") +
+        "</p>"
+      : "") +
+    (s.orchard?.legacy != null
+      ? "<h3>The Glass Orchard</h3><p>" +
+        (s.orchard.legacy === 0
+          ? "The harvest gives every province an extra grain."
+          : "The living orchard gives every province an extra water.") +
+        "</p>"
+      : "") +
+    "<h3>Floodline</h3><p>" +
+    (harborOutcome
+      ? harborOutcome === "Gardens"
+        ? "The reed orchard supplies one water in each province."
+        : "Ina’s foundry supplies one iron in each province."
+      : "Rescue four pilots and decide which bank to protect.") +
+    "</p>" +
     (legacyTrade < 0
       ? ""
       : "<h3>The last ferry</h3><p>" +
@@ -936,7 +966,8 @@ function kingdom(ground, lake, city, grove, ages) {
     });
     traders.forEach((npc, j) => {
       const i = j * 4;
-      npc.visible = v > 0.64 && (i === 0 || b.lots.slice(i, i + 4).some((k) => k >= 0));
+      npc.visible =
+        v > 0.64 && (i === 0 || b.lots.slice(i, i + 4).some((k) => k >= 0));
       if (!npc.visible) return;
       const a = time * (0.32 + j * 0.04) + j,
         u = 0.5 + 0.5 * sin(a);
@@ -953,6 +984,7 @@ function kingdom(ground, lake, city, grove, ages) {
     // Only the new work rises. Keep occupied buildings at their authored
     // height so the market and the collision volumes stay aligned.
     harborLegacy?.(v);
+    lanterns?.();
     towns.forEach((t) => t(v));
     const q = point(target);
     golden.position.copy(q);
@@ -982,11 +1014,12 @@ function kingdom(ground, lake, city, grove, ages) {
     if (b.act === 2 && era === 3) {
       // Let players jump a wave. The last quay gives a short safe start
       // after a rescue, even when a current is still crossing the dock.
-      const exposed = danger && elapsed >= rescueUntil && near < 0 &&
+      const exposed =
+        danger &&
+        elapsed >= rescueUntil &&
+        near < 0 &&
         p.y - 2.25 < lake.position.y + 0.4;
-      breath = clamp(
-        breath + dt * (exposed ? -(0.4 + 0.1 * current()) : 0.48),
-      );
+      breath = clamp(breath + dt * (exposed ? -(0.4 + 0.1 * current()) : 0.48));
       if (!breath) {
         const i = b.last ?? 0;
         p.x = coord[i][0];
@@ -1017,11 +1050,7 @@ function kingdom(ground, lake, city, grove, ages) {
       pulse = Math.atan2(sin(orbit.rotation.z), cos(orbit.rotation.z));
       hand.scale.setScalar(aligned() ? 0.21 : 0.14);
       marker.enabled = golden.visible = !here;
-      alt.hidden =
-        reset.hidden =
-        preview.hidden =
-        advance.hidden =
-          true;
+      alt.hidden = reset.hidden = preview.hidden = advance.hidden = true;
       $("#chapter").textContent = letter[0];
       action(
         !here
@@ -1090,8 +1119,13 @@ function kingdom(ground, lake, city, grove, ages) {
                 ? "Found " +
                   works[project] +
                   " here or choose a different project."
-                : "Build a " + works[project].toLowerCase() + " at " +
-                  places[target] + " in " + ages[project] + ". Press F to track it.",
+                : "Build a " +
+                  works[project].toLowerCase() +
+                  " at " +
+                  places[target] +
+                  " in " +
+                  ages[project] +
+                  ". Press F to track it.",
     );
     meter(
       b.act === 4
@@ -1586,7 +1620,6 @@ function riverSerpent(kingdomState, lake, city, grove, ages) {
     flash = max(0, flash - dt * 1.7);
     scare = max(0, scare - dt * 1.85);
 
-
     const surge = running ? progress : 0,
       calm = stage === 3;
     const x = sin(clock * 0.75) * (calm ? 3 : 7);
@@ -2070,6 +2103,526 @@ function lastFerryLesson(ground, lake, ages) {
           : k === 4
             ? "Space for one extra grain. C for one extra sail."
             : "Press Space to continue.",
+    );
+  };
+}
+
+// Each crew chooses a trade independently of the province charter. Two commitments
+// keep a workshop open even when the crown changes hands.
+function missingImports(s, k, scarcity) {
+  if (!s) return 0;
+  const bonus =
+    s.ending === "The two harbors"
+      ? scarcity
+      : s.ending === "A town without a king"
+        ? 0
+        : s.ending === "The open river"
+          ? 3
+          : -1;
+  return (
+    Number(k === bonus) +
+    Math.floor(
+      s.votes.filter((right, i) => (i + Number(right)) % 4 === k).length / 2,
+    )
+  );
+}
+function memorialFleet(s, ground, lake) {
+  if (!s.votes.length) return;
+  const lamps = s.votes.map((right, i) => {
+    const g = group(scene, right ? 17 : -17, 0, 22 - 6 * i);
+    const light = right ? 0x66f3ff : 0xffc962;
+    const pieces = [],
+      glass = [];
+    for (let j = 0; j < 5; j++) {
+      const y = 1 + j * 0.7;
+      pieces.push([0, y - 0.31, 0, 1, 0.09, 1, 0x845339]);
+      glass.push([0, y, 0, 0.66, 0.52, 0.66, light]);
+    }
+    for (let a of [-1, 1])
+      for (let b of [-1, 1])
+        pieces.push([0.36 * a, 2, 0.36 * b, 0.07, 4, 0.07, 0x743518]);
+    finishSurface(batch(g, cube, pieces, false), "wood");
+    batch(g, cube, glass, false, new T.MeshBasicMaterial());
+    mesh(g, cone, 0x30505b, 0, 4.2, 0, 0.91, 0.72, 0.91);
+    return g;
+  });
+  return () =>
+    lamps.forEach(
+      ({ position: v }) => (v.y = max(lake.position.y, ground(v.x, v.z))),
+    );
+}
+function missingFleet(kingdom, ground, lake, ages) {
+  const s = kingdom.manifest;
+  const chapters = [
+    [
+      "The empty oars",
+      "Sia cut the towline before the soldiers could follow. Her five rowers woke in four different centuries.",
+      "Plant Sia’s seeds",
+      "Reforge her chain",
+      "Our first orchard grows over the prison gate.",
+      "A blacksmith makes five keys. All five fit.",
+    ],
+    [
+      "The lock maker",
+      "Tam's last key still turns in the floodgate. His son has lived alone on the other side for sixty years.",
+      "Open the cells",
+      "Fill the wells",
+      "The cells hold forty wet coats. The names in their collars are ours.",
+      "The ink runs out of the ledger. A second list appears.",
+    ],
+    [
+      "Children of salt",
+      "Mei wrote the names on the inside of each bucket. She knew the king would burn the census.",
+      "Keep the buckets",
+      "Carry the list",
+      "Every household draws its own name out of the well.",
+      "Pilots pass the names downstream in waxed envelopes.",
+    ],
+    [
+      "The false dawn",
+      "Oru saw a lantern rise before sunrise. The king signalled his own ferry to turn back.",
+      "Light the channel",
+      "Feed the pilots",
+      "No ship follows the royal lantern again.",
+      "The crews can afford to strike. No ship takes the king across.",
+    ],
+    [
+      "The dry orchard",
+      "Ara trapped a year of rain in an apricot stone. The king wants her to put it back.",
+      "Break the stone",
+      "Build a press",
+      "Seven hundred blossoms open at once.",
+      "We stamp a map into every coin. The king can no longer hide the channel.",
+    ],
+    [
+      "The copper diver",
+      "An apprentice heard a voice inside a bell. The lost crew were hammering from below.",
+      "Break the bell",
+      "Raise the lock",
+      "Forty little bells ring whenever an empty boat lands.",
+      "Fresh water takes the shape of the street before it sank.",
+    ],
+    [
+      "The paper court",
+      "A judge sent his daughters upstream with the confession folded into the lining of a sail.",
+      "Drown the seal",
+      "Raise the sail",
+      "No one can sign another sentence in the king’s name.",
+      "Every boat in the harbor wears a copy of the confession.",
+    ],
+    [
+      "The forty first name",
+      "The captain signed the drowning order to save her daughter. It is your name at the bottom of the page.",
+      "Keep the boats",
+      "Give up the crown",
+      "She teaches you to tie the rescue knot with one hand.",
+      "Your mother plants her seal and waits for a tree.",
+    ],
+  ];
+  const roster = [
+    "Iri Fen Jun Pol Kai",
+    "Tam Sol Ada Nio Rui",
+    "Mei Tor Ines Ali Nim",
+    "Oru Va Ben Isa Noor",
+    "Ara Avi Teo Lin Koa",
+    "Nil Una Po Rao Mera",
+    "Fia Ren Paz Kit Jo",
+    "Ami Iva Sen Lio Ma",
+  ];
+  const roles = ["Tender", "Diver", "Warden", "Singer", "Pilot"];
+  const skills = [
+    "Restores two hearts",
+    "Widens rescues",
+    "Repels a strike",
+    "Quickens the chime",
+    "Adds a berth",
+  ];
+  const crops = ["Grain", "Iron", "Water", "Sails"];
+  const tint = [0xffba62, 0xf47653, 0x5cffd7, 0x8db9ff];
+  const dock = V(),
+    lamp = gem(scene, 0, 0, 0),
+    bell = group(),
+    skiff = rescueSkiff();
+  const people = seq(5, (i) => riverPilot(i));
+  const cones = seq(5, (i) => gem(scene, 0, 0, 0, tint[i % 4]));
+  const shadows = seq(3, (i) => {
+    const body = group();
+    const shell = mesh(
+      body,
+      new T.OctahedronGeometry(1),
+      0x302536,
+      0,
+      0,
+      0,
+      0.9,
+      1.6,
+      0.9,
+    );
+    const eye = mesh(body, round, 0xff330a, 0, 0, 0, 0.96, 0.35, 0.96, true);
+    const wave = ring(body, 0, -1.3, 0, 1.9, 0xff693f);
+    wave.rotation.x = PI / 2;
+    return { body, shell, eye, wave, delay: i * 2 + 1 };
+  });
+  for (let i = 0; i < 3; i++)
+    ring(bell, 0, 0, 0, 1 + i * 0.15, 0x99ffff).rotation.x = PI / 2;
+  const lights = memorialFleet(s, ground, lake);
+  let sites,
+    crew,
+    chapter,
+    names,
+    required,
+    era,
+    cool = 0,
+    health = 4,
+    flash = 0,
+    ward = false;
+  const floor = (x, z) => max(ground(x, z), lake.position.y - 0.28);
+  const distance = (v) => Math.hypot(p.x - v.x, p.z - v.z);
+  const held = (i) => s.party.includes(i);
+  const has = (i) => held(i) || s.home.includes(i);
+  const count = () => s.votes.length * 5 + s.home.length;
+  const full = () => s.party.length >= (has(4) ? 3 : 2);
+  const voting = () => s.home.length === 5;
+  const target = () => (s.aim === 5 ? dock : sites[s.aim]);
+  const age = () => required[s.aim];
+  const reach = () => (has(1) ? 6 : 4.6);
+  const near = () => distance(target()) <= reach() && era === age();
+  function face() {
+    const t = target();
+    yaw = Math.atan2(p.x - t.x, p.z - t.z);
+    pitch = -0.1;
+    pendingX = pendingY = 0;
+  }
+  function cycle() {
+    if (film || voting() || full()) return;
+    do s.aim = (s.aim + 1) % 6;
+    while (has(s.aim) || (s.aim === 5 && !s.party.length));
+    face();
+    save();
+  }
+  function autoAim() {
+    s.aim = 5;
+    if (!full()) {
+      let best = Infinity;
+      sites.forEach((q, i) => {
+        if (!has(i) && distance(q) < best) {
+          best = distance(q);
+          s.aim = i;
+        }
+      });
+    }
+    face();
+    save();
+  }
+  function prepare() {
+    crew = s.votes.length;
+    chapter = chapters[crew];
+    names = roster[crew].split(" ");
+    const a = crew * 1.7;
+    sites = seq(5, (i) =>
+      V(21 * sin(a + (i * tau) / 5), 0, 21 * cos(a + (i * tau) / 5)),
+    );
+    dock.set(13 * sin(a + 0.6), 0, 13 * cos(a + 0.6));
+    required = seq(
+      6,
+      (i) => (i + crew + (s.votes.filter(Boolean).length % 2)) % 4,
+    );
+    if (crew === 0) required[0] = 1;
+    if (voting()) s.aim = 5;
+    if (!s.pos) {
+      p.x = dock.x;
+      p.z = dock.z;
+      slider.value = 333 * required[5];
+    } else {
+      p.x = s.pos[0];
+      p.z = s.pos[1];
+      slider.value = s.pos[2];
+    }
+    health = s.health ?? 4;
+    ward = held(2) && !s.spent;
+    face();
+    if (!s.met) {
+      s.met = true;
+      save();
+      shot(chapter[0], chapter[1], V(dock.x, 4, dock.z), 7, 8);
+    }
+  }
+  function checkpoint() {
+    s.pos = [p.x, p.z, +slider.value];
+    s.health = health;
+    save();
+  }
+  function leave() {
+    s.active = false;
+    checkpoint();
+    start(0);
+  }
+  function choose(right) {
+    if (!voting() || film) return;
+    const line = chapter[right ? 5 : 4];
+    s.votes.push(right);
+    s.home = [];
+    s.party = [];
+    s.pos = null;
+    s.spent = false;
+    s.health = 4;
+    s.aim = 0;
+    s.met = false;
+    if (s.votes.length === 8) {
+      const n = s.votes.filter(Boolean).length;
+      s.ending =
+        n === 4
+          ? "The two harbors"
+          : n > 4
+            ? "The open river"
+            : "A town without a king";
+      s.active = false;
+    }
+    save();
+    start(0);
+    skip();
+    shot(
+      s.ending || chapter[right ? 3 : 2],
+      line +
+        (s.ending
+          ? " Forty people light their windows tonight."
+          : " " + chapters[crew + 1][1]),
+      V(0, 3, 0),
+      9,
+      6,
+    );
+  }
+  function pulse() {
+    if (cool > 0 || film) return;
+    cool = has(3) ? 1.55 : 2.4;
+    flash = 0.62;
+    bell.position.copy(p);
+    bell.position.y -= 1.25;
+    for (const w of shadows) if (distance(w.body.position) < 9) w.delay = 3;
+    note(29);
+  }
+  function use() {
+    if (film) return;
+    if (voting()) return choose(false);
+    if (!near()) return pulse();
+    if (s.aim === 5) {
+      s.home.push(...s.party);
+      s.party = [];
+      health = 4;
+      tell("Crew ashore. " + count() + " of 40 safe.");
+    } else {
+      const i = s.aim;
+      s.party.push(i);
+      if (i === 0) health = min(4, health + 2);
+      if (i === 2) {
+        ward = true;
+        s.spent = false;
+      }
+      tell(names[i] + "    " + skills[i]);
+    }
+    note(17);
+    autoAim();
+    checkpoint();
+  }
+  prepare();
+  const change = tool("Next survivor", cycle);
+  const dockNow = tool("Head home", () => {
+    if (!film && s.party.length) {
+      s.aim = 5;
+      face();
+      checkpoint();
+    }
+  });
+  const other = tool(chapter[3], () => choose(true));
+  tool("Return to charter", () => {
+    if (!film) leave();
+  });
+  extraKey = (k) => {
+    if (k === "KeyF") face();
+    if (k === "KeyC") cycle();
+    if (k === "KeyQ") nextRiverEra();
+    if (k === "KeyE") pulse();
+  };
+  $("#keys").textContent =
+    "WASD   Walk    Shift   Run    F   Face    C   Next survivor    Q   Change era    Space   Rescue or ring    E   Chime";
+  journal = () =>
+    "<h3>The Missing Forty</h3><p>" +
+    chapter[1] +
+    "</p><p>Walk within five metres and match the gold era. Press Space to rescue or land. Press C to choose who joins you. Carry two people or recruit the pilot for a third seat. Ring the chime with E when red shadows close in. Each landing heals you. A lost party returns to its original era.</p>" +
+    names
+      .map(
+        (n, i) =>
+          "<p>" +
+          n +
+          "    " +
+          roles[i] +
+          "    " +
+          (s.home.includes(i)
+            ? "Home"
+            : held(i)
+              ? "Following"
+              : ages[required[i]]) +
+          "    " +
+          skills[i] +
+          "</p>",
+      )
+      .join("") +
+    "<p>Each pair of matching promises adds one supply to every River Crown province.</p>" +
+    s.votes.map((r, i) => "<p>" + chapters[i][r ? 5 : 4] + "</p>").join("") +
+    "<p>Most gold promises bring one extra grain. Most blue promises bring one extra sail. A tie delivers the supply threatened by each local crisis.</p><p>Blue promises    " +
+    s.votes.filter(Boolean).length +
+    "    Gold promises    " +
+    s.votes.filter((v) => !v).length +
+    "</p><p>Lost passages    " +
+    s.losses +
+    "</p>";
+  return (v, a, dt) => {
+    era = Math.round(v);
+    lights?.();
+    dock.y = floor(dock.x, dock.z);
+    skiff.position.copy(dock);
+    skiff.position.y += 0.26 + 0.08 * sin(time * 2);
+    skiff.rotation.z = 0.08 * sin(time);
+    sites.forEach((q, i) => {
+      q.y = floor(q.x, q.z);
+      const actor = people[i],
+        j = s.party.indexOf(i);
+      actor.visible = !s.home.includes(i) && (j >= 0 || era === required[i]);
+      if (j >= 0) {
+        const side = (j - 1) * 0.95;
+        actor.position.set(
+          p.x + sin(yaw) * 2 + cos(yaw) * side,
+          0,
+          p.z + cos(yaw) * 2 - sin(yaw) * side,
+        );
+        actor.position.y = floor(actor.position.x, actor.position.z);
+        actor.rotation.y = yaw;
+      } else {
+        actor.position.copy(q);
+        actor.rotation.y = Math.atan2(q.x - p.x, q.z - p.z);
+      }
+      if (actor.visible) {
+        actor.tick(time, j >= 0);
+        actor.wave(time, j < 0);
+      }
+      cones[i].visible = !has(i) && s.aim !== i;
+      cones[i].position.copy(q);
+      cones[i].position.y += 2.7;
+      cones[i].scale.setScalar(0.48);
+    });
+    const q = target();
+    lamp.position.copy(q);
+    lamp.position.y += 3.1 + 0.15 * sin(time * 4);
+    lamp.rotation.y = time;
+    cool = max(0, cool - dt);
+    flash = max(0, flash - dt);
+    bell.visible = flash > 0;
+    bell.scale.setScalar(1 + 8 * (1 - flash / 0.62));
+    shadows.forEach((w, i) => {
+      const enemy = w.body;
+      if (!s.party.length || i > Math.floor(crew / 3)) {
+        enemy.visible = false;
+        w.delay = 1.2 + i;
+        return;
+      }
+      if (w.delay > 0) {
+        w.delay -= dt;
+        enemy.visible = false;
+        if (w.delay <= 0)
+          enemy.position.set(
+            p.x + 10 * sin(time + i),
+            p.y,
+            p.z + 10 * cos(time + i),
+          );
+        return;
+      }
+      enemy.visible = true;
+      const gap = distance(enemy.position),
+        u = min(
+          1,
+          (dt * (2.75 + crew * 0.24 + s.party.length * 0.4)) / max(0.01, gap),
+        );
+      enemy.position.x = mix(enemy.position.x, p.x, u);
+      enemy.position.z = mix(enemy.position.z, p.z, u);
+      enemy.position.y =
+        floor(enemy.position.x, enemy.position.z) +
+        1.4 +
+        0.24 * sin(5 * time + i);
+      w.shell.rotation.y = time * 2;
+      w.wave.scale.setScalar(0.8 + 0.18 * sin(time * 7));
+      if (gap < 1.75 && !film) {
+        w.delay = 3;
+        if (ward) {
+          ward = false;
+          s.spent = true;
+          checkpoint();
+          return tell("The warden breaks the shadow.");
+        }
+        if (--health > 0) {
+          checkpoint();
+          return tell("Ring with E when a shadow approaches.");
+        }
+        s.party = [];
+        s.losses++;
+        health = 4;
+        p.x = dock.x;
+        p.z = dock.z;
+        slider.value = required[5] * 333;
+        autoAim();
+        checkpoint();
+        tell("The crew scattered. Everyone ashore is safe.");
+      }
+    });
+    const threat = shadows.some(
+      (w) => w.body.visible && distance(w.body.position) < 8,
+    );
+    change.hidden = full() || voting();
+    other.hidden = !voting();
+    dockNow.hidden = !s.party.length || s.aim === 5;
+    other.textContent = chapter[3] + "    Blue    " + crops[(crew + 1) % 4];
+    scene.userData.recommendedEra = voting() ? null : age();
+    $("#chapter").textContent = chapter[0] + "    Crew " + (crew + 1) + " of 8";
+    action(
+      voting()
+        ? chapter[2] + "    Gold    " + crops[crew % 4]
+        : near()
+          ? s.aim === 5
+            ? "Land crew"
+            : "Rescue " + names[s.aim]
+          : cool > 0
+            ? "Chime cooling"
+            : "Ring chime",
+      use,
+    );
+    goal(
+      voting()
+        ? "Gold favors grain. Blue favors sails. A tie relieves each province’s shortage."
+        : threat
+          ? "A shadow is closing. Press E to drive it off."
+          : (s.aim === 5
+              ? "Lead the crew home"
+              : "Find " + names[s.aim] + ". " + skills[s.aim]) +
+            ". " +
+            (era !== age()
+              ? "Change to " + ages[age()] + " with Q."
+              : "Press F to face the beacon."),
+    );
+    meter(
+      count() +
+        " of 40 safe    " +
+        s.party.length +
+        " following    " +
+        health +
+        " hearts",
+    );
+    info(
+      voting()
+        ? chapter[1]
+        : headingTo(q) +
+            "    " +
+            ages[age()] +
+            "    " +
+            (cool > 0 ? cool.toFixed(1) + " s" : "Chime ready"),
     );
   };
 }

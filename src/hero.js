@@ -1,6 +1,10 @@
 // Only the player uses the articulated traveller. Bake all of the trim for a
 // rigid segment into one mesh. The crowd keeps the inexpensive distant rig.
-function journeyRanger() {
+function courierLio() {
+  if (isSoftware || typeof window === "undefined") return ranger(true);
+  return journeyRanger(true);
+}
+function journeyRanger(courier = false) {
   const actor = group(),
     hips = group(actor, 0, 1.07, 0),
     chest = group(hips),
@@ -11,13 +15,13 @@ function journeyRanger() {
     leather = 0x62341d,
     edge = 0xb26d3d,
     lining = 0x361e18,
-    cloth = mode === 4 ? 0x2b575e : 0x215251,
+    cloth = courier ? 0xb26026 : mode === 4 ? 0x2b575e : 0x215251,
     dark = 0x162f36,
     pants = 0x302f36,
     sole = 0x241c1a,
     hair = 0x241817,
     skin = 0xb97b51,
-    red = mode === 4 ? 0xbe411c : 0xb63416;
+    red = courier ? 0x185d81 : mode === 4 ? 0xbe411c : 0xb63416;
   const sphere = new T.SphereGeometry(1, detail ? 12 : 6, detail ? 8 : 4);
   function part(
     bone,
@@ -186,6 +190,16 @@ function journeyRanger() {
   oval(head, hair, 0, 0.205, 0.042, 0.155, 0.162, 0.166);
   // Swept locks wrap round the nape, then loop through a brass hair pin.
   const bun = group(head, 0, 0.237, 0.206);
+  if (courier) {
+    bun.visible = false;
+    actor.scale.setScalar(0.94);
+    // Peaked wool cap, leather visor and brass insignia.
+    oval(head, 0x193447, 0, 0.309, 0.015, 0.203, 0.119, 0.215);
+    band(head, 0x132531, 0, 0.27, 0, 0.188, 0.072, 0.19);
+    band(head, brass, 0, 0.249, 0, 0.192, 0.012, 0.192);
+    oval(head, 0x241919, 0, 0.236, -0.145, 0.192, 0.015, 0.136);
+    oval(head, brass, 0, 0.289, -0.194, 0.028, 0.031, 0.012);
+  }
   oval(bun, hair, 0, 0.019, 0.014, 0.092, 0.093, 0.094);
   if (detail) {
     for (let i = 0; i < 14; i++) {
@@ -867,6 +881,24 @@ function journeyRanger() {
     strands.needsUpdate = true;
     silk.computeVertexNormals();
   };
+  if (courier) {
+    let blend = 0,
+      prior = 0;
+    actor.wave = (t, on) => {
+      const dt = clamp(t - prior, 0, 0.1);
+      prior = t;
+      blend = mix(
+        blend,
+        on ? smooth(0.12, 0.66, cos(t * 1.3)) : 0,
+        1 - exp(-dt * 7),
+      );
+      const { arm, elbow } = limbs[0];
+      arm.rotation.z -= blend * 1.31;
+      arm.rotation.x += blend * 0.62;
+      elbow.rotation.z -= blend * (1.3 + 0.33 * sin(t * 10));
+      elbow.rotation.x += blend * 0.24;
+    };
+  }
   actor.tick(0, false);
   return actor;
 }

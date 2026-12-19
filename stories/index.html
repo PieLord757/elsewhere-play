@@ -379,6 +379,7 @@
             <path d="M0 9h24m-8-8 8 8-8 8" /></svg
         ></a>
         <div id="stories" role="group" aria-label="Standalone stories">
+          <a id="voyage"></a>
           <a id="frontier"></a>
           <a id="trial"></a>
           <a id="alternate"></a>
@@ -470,6 +471,30 @@
         find("nav").append(tab);
         return tab;
       });
+      function showJourney(save) {
+        const progress = [save.kingdom?.manifest, save.fleetSaga?.rain,
+          save.antlers, save.citySaga?.railway, save.tides?.wind][current];
+        if (!progress) return;
+        const link = find("#voyage");
+        if (progress.ending || progress.end) {
+          link.textContent += "    Completed";
+          link.href = find("#saga").href;
+          return;
+        }
+        const count = [
+          (progress.votes?.length || 0) * 5 + (progress.home?.length || 0),
+          progress.routes?.length, progress.choices?.length,
+          progress.votes?.length, progress.rescued?.length
+        ][current] || 0;
+        if (!count && !progress.active) return;
+        const unit = ["40 survivors", "6 habitats", "6 camps", "6 stations", "8 rescues"][current];
+        const name = link.textContent;
+        if (progress.active) {
+          find("h2").textContent = name;
+          find("p").textContent = count + " of " + unit + ". Continue from your last checkpoint.";
+        }
+        link.textContent = "Resume " + name;
+      }
       function select(i, focus) {
         current = (i + tabs.length) % tabs.length;
         const [slug, game, campaign, pitch, firstTitle, secondTitle, total] =
@@ -495,6 +520,8 @@
           "chapter=feature",
           "chapter=boss",
         );
+        find("#voyage").textContent = ["The Missing Forty","The Last Reservoir","The Walking City","The Rainmaker Line","The Eighth Ticket"][current];
+        find("#voyage").href = first.href.replace("chapter=feature", "chapter=voyage");
         find("#frontier").textContent = [
           "The Glass Orchard", "The Gravity Choir", "The Ember Migration",
           "The Clockwork Republic", "The Sea of Names",
@@ -518,9 +545,11 @@
           lesson = JSON.parse(
             localStorage.getItem("elsewhere.lesson.1." + current),
           );
-          saved = !!localStorage.getItem("elsewhere.saga.1." + current);
+          const stored = localStorage.getItem("elsewhere.saga.1." + current);
+          saved = !!stored;
+          if (saved) showJourney(JSON.parse(stored));
           // Include story extensions while keeping trial time separate.
-          seconds = [3,5,6,7,8,9].reduce((total,section)=>
+          seconds = [3,5,6,7,8,9,11].reduce((total,section)=>
             total+(Number(localStorage.getItem("elsewhere.active.1."+current+"."+section))||0),0);
           const seen = JSON.parse(
             localStorage.getItem("elsewhere.special.1." + current + ".endings"),
@@ -587,6 +616,7 @@
           e.key === "Enter" &&
           document.activeElement !== find("#saga") &&
           document.activeElement !== find("#play") &&
+          document.activeElement !== find("#voyage") &&
           document.activeElement !== find("#trial") &&
           document.activeElement !== find("#frontier") &&
           document.activeElement !== find("#alternate") &&

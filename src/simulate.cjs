@@ -109,6 +109,12 @@ const result = require("esbuild").buildSync({
       read("simulation-helpers.js") +
       (endurance !== -1
         ? enduranceSuite()
+        : process.argv.includes("--voyage") ? read("voyage.test.js")
+        : process.argv.includes("--packDepth") ? read("packDepth.test.js")
+        : process.argv.includes("--riverDepth") ? read("riverDepth.test.js")
+        : process.argv.includes("--cityDepth") ? read("cityDepth.test.js")
+        : process.argv.includes("--fleetDepth") ? read("fleetDepth.test.js")
+        : process.argv.includes("--tideDepth") ? read("tideDepth.test.js")
         : process.argv.includes("--circuit") ? read("circuit.test.js")
         : process.argv.includes("--time") ? read("playtime.test.js")
         : process.argv.includes("--orchard") ? read("orchard.test.js")

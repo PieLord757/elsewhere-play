@@ -7,6 +7,40 @@ if (typeof window !== "undefined") {
     if (expedition) storeRun();
   });
 }
+// Enter through the existing campaign action. Respect a player in mid-delivery.
+let voyageEntry;
+function voyageTool(label, startQuest) {
+  return (voyageEntry = tool(label, startQuest));
+}
+function activeVoyage() {
+  if (
+    !sagaActive() ||
+    frontierRequested ||
+    bossRequested ||
+    learning ||
+    bellRequested ||
+    floodRequested
+  )
+    return false;
+  return !![
+    book.kingdom?.manifest,
+    book.fleetSaga?.rain,
+    book.antlers,
+    book.citySaga?.railway,
+    book.tides?.wind,
+  ][mode]?.active;
+}
+function enterVoyage() {
+  if (activeVoyage()) return;
+  if (voyageEntry && !voyageEntry.hidden && !voyageEntry.disabled) {
+    skip();
+    voyageEntry.onclick();
+  }
+  if (!activeVoyage())
+    tell(
+      "Finish your current assignment or check your journal for completed stories.",
+    );
+}
 let frontierRequested = false;
 function requestFrontier(open) {
   if (film) skip();
@@ -15,16 +49,34 @@ function requestFrontier(open) {
   start(mode);
 }
 function start(i) {
-  if (!sagaActive() || lessonRequested || bossRequested || bellRequested || floodRequested)
+  if (
+    !sagaActive() ||
+    lessonRequested ||
+    bossRequested ||
+    bellRequested ||
+    floodRequested
+  )
     frontierRequested = false;
   if (!frontierRequested) circuit = false;
-  $("#courseResult").hidden=true;
-  $("#splitTime").textContent="";
+  $("#courseResult").hidden = true;
+  $("#splitTime").textContent = "";
+  voyageEntry = null;
   resetClash();
-  if (i !== 0 || !sagaActive() || lessonRequested || bossRequested) bellRequested = false;
-  if (i !== 0 || !sagaActive() || lessonRequested || bossRequested || bellRequested) floodRequested = false;
+  if (i !== 0 || !sagaActive() || lessonRequested || bossRequested)
+    bellRequested = false;
+  if (
+    i !== 0 ||
+    !sagaActive() ||
+    lessonRequested ||
+    bossRequested ||
+    bellRequested
+  )
+    floodRequested = false;
   $("#epochs").hidden = true;
-  document.body.classList.toggle("river", i === 0 && !expedition && !skyChapter);
+  document.body.classList.toggle(
+    "river",
+    i === 0 && !expedition && !skyChapter,
+  );
   lessonSetup(i);
   const duel = bossRequested && sagaActive();
   bossRequested = false;
@@ -139,7 +191,7 @@ function start(i) {
       (expedition ? "\nC   Call herd" : "\nT   Lost towns\nB   Strike a shade");
   if (!isSoftware && !expedition && !skyChapter && mode === 0)
     $("#keys").textContent += "\nB   Compare bounced light in the Sun dynasty";
-  if(circuit)installCourse();
+  if (circuit) installCourse();
   atmosphere();
   stageVista();
   update(0);
@@ -154,25 +206,35 @@ function start(i) {
       save();
     }
   } else missionIntro();
-  const query = circuit ? "?chapter=circuit" : frontierRequested ? "?chapter=frontier" : floodRequested ? "?chapter=flood" : bellRequested ? "?chapter=bell" : learning
-    ? "?chapter=learn"
-    : duel
-      ? "?chapter=boss"
-      : sagaActive()
-        ? "?chapter=saga"
-        : featureActive()
-          ? encore
-            ? "?chapter=encore"
-            : "?chapter=feature"
-          : skyChapter
-            ? "?chapter=sky"
-            : onCoast()
-              ? ""
-              : mode === 4 && chambersMode && !expedition
-                ? "?chapter=chambers"
-                : expedition
-                  ? "?route=" + expedition
-                  : "";
+  const query = activeVoyage()
+    ? "?chapter=voyage"
+    : circuit
+      ? "?chapter=circuit"
+      : frontierRequested
+        ? "?chapter=frontier"
+        : floodRequested
+          ? "?chapter=flood"
+          : bellRequested
+            ? "?chapter=bell"
+            : learning
+              ? "?chapter=learn"
+              : duel
+                ? "?chapter=boss"
+                : sagaActive()
+                  ? "?chapter=saga"
+                  : featureActive()
+                    ? encore
+                      ? "?chapter=encore"
+                      : "?chapter=feature"
+                    : skyChapter
+                      ? "?chapter=sky"
+                      : onCoast()
+                        ? ""
+                        : mode === 4 && chambersMode && !expedition
+                          ? "?chapter=chambers"
+                          : expedition
+                            ? "?route=" + expedition
+                            : "";
   try {
     if (location.protocol === "file:")
       history.replaceState(
@@ -214,7 +276,7 @@ $("#reset").onclick = restartCurrent;
 onkeydown = (e) => {
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   if (!$("#courseResult").hidden) {
-    if(e.code==="Escape")$("#backStory").click();
+    if (e.code === "Escape") $("#backStory").click();
     return;
   }
   if (film) {
@@ -466,10 +528,15 @@ bossRequested = new URLSearchParams(location.search).get("chapter") === "boss";
 lessonRequested =
   new URLSearchParams(location.search).get("chapter") === "learn";
 bellRequested = new URLSearchParams(location.search).get("chapter") === "bell";
-floodRequested = new URLSearchParams(location.search).get("chapter") === "flood";
+floodRequested =
+  new URLSearchParams(location.search).get("chapter") === "flood";
 circuit = new URLSearchParams(location.search).get("chapter") === "circuit";
-frontierRequested = circuit || new URLSearchParams(location.search).get("chapter") === "frontier";
+frontierRequested =
+  circuit || new URLSearchParams(location.search).get("chapter") === "frontier";
+const voyageLink =
+  new URLSearchParams(location.search).get("chapter") === "voyage";
 sagaRequested =
+  voyageLink ||
   frontierRequested ||
   floodRequested ||
   bellRequested ||
@@ -495,4 +562,5 @@ start(
     5,
   ) - 1,
 );
+if (voyageLink) enterVoyage();
 requestAnimationFrame(frame);

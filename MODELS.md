@@ -24,3 +24,7 @@ The following Poly Haven materials provide color, OpenGL normals and packed occl
 - Rock uses [coast sand rocks 02](https://polyhaven.com/a/coast_sand_rocks_02).
 - Grass uses [grass path 2](https://polyhaven.com/a/grass_path_2).
 - Bronze uses [metal plate](https://polyhaven.com/a/metal_plate).
+
+## Environment lighting
+
+The game filters two [Poly Haven CC0](https://polyhaven.com/license) light probes at runtime. [Venice Sunset](https://polyhaven.com/a/venice_sunset) supplies harbor.hdr. [Kloofendal 48d Partly Cloudy](https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky) supplies cloud.hdr. The panoramas light surfaces and reflections. The visible sky is separate.

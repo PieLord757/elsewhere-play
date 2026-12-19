@@ -747,14 +747,14 @@ function gravity() {
     exhibit(
       scene,
       "meteor.glb",
-      debris.map(([x, y, z, w, h, d, c, a]) => [
+      debris.map(([x, y, z, w, h, d, c, a],i) => [
         x,
         y - h,
         z,
-        h * 0.94,
-        a,
-        a,
-        a * 0.45,
+        h * (.55+.14*cos(9*i)),
+        a+1.97*i,
+        w*5.7,
+        d*3.6,
       ]),
       belt,
     );

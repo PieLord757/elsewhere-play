@@ -2,7 +2,61 @@
 let cinema,
   artTick = () => {},
   quality = true;
+import { HDRLoader } from "three/examples/jsm/loaders/HDRLoader.js";
+const skyProbes = new Map();
+function lightFromSky(owner, world) {
+  if (
+    isSoftware ||
+    typeof window === "undefined" ||
+    !renderer.extensions.has("EXT_color_buffer_float")
+  )
+    return;
+  const file = world === 1 || world === 2 ? "cloud.hdr" : "harbor.hdr";
+  if (!skyProbes.has(file)) {
+    const ready = new HDRLoader()
+      .loadAsync(new URL(file, sheetBase).href)
+      .then((image) => {
+        // Normalize sky exposure. Keep glints but do not count the sun twice.
+        const data = image.image.data;
+        const from = T.DataUtils.fromHalfFloat,
+          to = T.DataUtils.toHalfFloat;
+        let power = 0,
+          weight = 0;
+        for (let i = 0; i < data.length; i += 4) {
+          const w = sin(
+            (PI * (0.5 + Math.floor(i / 4 / image.image.width))) /
+              image.image.height,
+          );
+          power +=
+            w *
+            (from(data[i]) * 0.2126 +
+              from(data[i + 1]) * 0.7152 +
+              from(data[i + 2]) * 0.0722);
+          weight += w;
+        }
+        const gain = weight / max(0.001, power);
+        for (let i = 0; i < data.length; i += 4)
+          for (let c = 0; c < 3; c++)
+            data[i + c] = to(min(12, gain * from(data[i + c])));
+        const filter = new T.PMREMGenerator(renderer);
+        const probe = filter.fromEquirectangular(image);
+        filter.dispose();
+        image.dispose();
+        return probe.texture;
+      })
+      .catch(() => null);
+    skyProbes.set(file, ready);
+  }
+  skyProbes.get(file).then((map) => {
+    if (!map || owner !== scene) return;
+    owner.environment = map;
+    owner.environmentRotation.y = [0.7, 2.3, 1.2, 0.25, -1.1][world];
+    owner.environmentIntensity = [0.21, 0.23, 0.135, 0.195, 0.16][world];
+    canvas.dispatchEvent(new CustomEvent("probeready"));
+  });
+}
 function atmosphere() {
+  lightFromSky(scene, mode);
   const u = sky.material.uniforms;
   u.realm = { value: mode };
   sky.material.fragmentShader = sky.material.fragmentShader
@@ -138,7 +192,7 @@ function atmosphere() {
             "#include <opaque_fragment>",
             `
  float grazing=pow(clamp(1.-abs(dot(normal,normalize(vViewPosition))),0.,1.),4.);
- outgoingLight+=vec3(.23,.126,.054)*grazing;
+ outgoingLight+=vec3(.068,.048,.034)*grazing;
  #include <opaque_fragment>`,
           );
       if (m.userData.polished) {
@@ -164,12 +218,15 @@ function atmosphere() {
       }
       if (m.userData.terrain) {
         prog.uniforms.landGrass = { value: surfacePair("grass")[0] };
-        prog.uniforms.turfNormal = {value:surfacePair("grass")[2]};
-        prog.uniforms.rockNormal = {value:surfacePair("rock")[2]};
+        prog.uniforms.turfNormal = { value: surfacePair("grass")[2] };
+        prog.uniforms.rockNormal = { value: surfacePair("rock")[2] };
         prog.uniforms.landRock = { value: surfacePair("rock")[0] };
         prog.fragmentShader =
           "uniform sampler2D landGrass, landRock, turfNormal, rockNormal;\n" +
-          prog.fragmentShader.replace("#include <normal_fragment_maps>", `
+          prog.fragmentShader
+            .replace(
+              "#include <normal_fragment_maps>",
+              `
  #ifdef USE_NORMALMAP_TANGENTSPACE
  vec3 groundN = mix(texture2D(normalMap,vNormalMapUv).xyz,texture2D(turfNormal,stonePos.xz*.48).xyz,green);
  groundN = mix(groundN,texture2D(rockNormal,cragUV).xyz,bluff)*2.-1.;
@@ -178,9 +235,11 @@ function atmosphere() {
  #else
  #include <normal_fragment_maps>
  #endif
- `).replace(
-            "#include <map_fragment>",
-            `
+ `,
+            )
+            .replace(
+              "#include <map_fragment>",
+              `
  vec3 face=normalize(cross(dFdx(stonePos),dFdy(stonePos)));
  float patchiness=coat(stonePos*.29)*.68+coat(stonePos*1.63)*.32;
  float bluff=smoothstep(.12,.43,1.-abs(face.y)+.18*(patchiness-.5));
@@ -191,7 +250,7 @@ function atmosphere() {
  vec3 crag=texture2D(landRock,cragUV).rgb;
  diffuseColor.rgb*=mix(mix(soil,turf,green),crag*vec3(.86,.88,1.),bluff);
 `,
-          );
+            );
       }
     };
   });
@@ -205,7 +264,8 @@ function atmosphere() {
   if (
     !skyChapter &&
     !expedition &&
-    ((mode === 4 && chambersMode) || (mode === 3 && !frontierRequested))
+    ((mode === 4 && chambersMode) ||
+      (mode === 3 && !frontierRequested && !scene.userData.rainmaker))
   ) {
     for (let side of [-1, 1])
       lamp(
@@ -393,8 +453,16 @@ vec3 rgb=texture2D(src,uv).rgb;
       blur.setSize(bloom.width, bloom.height);
       u.texel.value.set(1 / w, 1 / h);
     }
-    u.viewScale.value.set(1/cam.projectionMatrix.elements[0],1/cam.projectionMatrix.elements[5]);
-    const f = sun.position.clone().sub(sun.target.position).normalize().add(cam.position).project(cam);
+    u.viewScale.value.set(
+      1 / cam.projectionMatrix.elements[0],
+      1 / cam.projectionMatrix.elements[5],
+    );
+    const f = sun.position
+      .clone()
+      .sub(sun.target.position)
+      .normalize()
+      .add(cam.position)
+      .project(cam);
     u.flare.value.set(f.x * 0.5 + 0.5, f.y * 0.5 + 0.5, f.z < 1 ? 1 : 0);
     renderer.setRenderTarget(target);
     renderer.render(film?.establish ? scene : film?.stage?.set || scene, cam);

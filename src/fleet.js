@@ -26,6 +26,7 @@ function fleetSaga(planets, loc) {
     s.hunt.active = true;
   }
   if (s.hunt?.active) return leviathanHunt(s);
+  if (!lesson && s.rain?.active) return reservoir(s);
   const names = loc
     .map((q) => q[5])
     .concat([
@@ -615,7 +616,12 @@ function fleetSaga(planets, loc) {
     const dividends = s.ships.reduce((n, i) => n + 4 + s.ports[i] * 2, 0);
     const clean = f.seconds < 10 * f.plan.length ? 18 : 0;
     const gold = f.cup && !f.faults && f.seconds <= f.par;
-    const bonus = clean + f.salvage + (gold ? 150 : 0) + (s.choirGift === "Caravan" ? 12 : 0);
+    const bonus =
+      (s.rain?.trade || 0) +
+      clean +
+      f.salvage +
+      (gold ? 150 : 0) +
+      (s.choirGift === "Caravan" ? 12 : 0);
     const payment = wage + sale + dividends + bonus;
     if (f.cup) {
       const previous = s.cups[key];
@@ -637,7 +643,12 @@ function fleetSaga(planets, loc) {
     stalled = false;
     s.hull = min(
       100,
-      s.hull + 15 + (s.choirGift === "Jade" ? 20 : 0) + (s.choice[1] === 1 ? 15 : 0) + s.ports[s.port] * 4,
+      s.hull +
+        15 +
+        (s.rain?.repair || 0) +
+        (s.choirGift === "Jade" ? 20 : 0) +
+        (s.choice[1] === 1 ? 15 : 0) +
+        s.ports[s.port] * 4,
     );
     if (f.story) {
       s.stage++;
@@ -754,6 +765,23 @@ function fleetSaga(planets, loc) {
   rings.forEach((m) => (m.material = tint));
   const school = lesson ? firstLight() : null;
   if (school) return school.tick;
+  const rainButton = voyageTool(
+    s.rain ? "Resume reservoir" : "The Last Reservoir",
+    () => {
+      if (film || s.flight || s.council || s.rain?.ending) return;
+      s.rain ??= {
+        routes: [],
+        next: 0,
+        phase: "seek",
+        failures: 0,
+        time: 0,
+        leg: 0,
+      };
+      s.rain.active = true;
+      save();
+      start(1);
+    },
+  );
   const choir = tool("The Gravity Choir", () => {
     if (!film && !s.flight && !s.council) requestFrontier(true);
   });
@@ -814,14 +842,31 @@ function fleetSaga(planets, loc) {
   $("#keys").textContent =
     "Space   Launch or dock    W   Thrust    A D   Strafe    S   Brake    Shift   Boost    F   Toggle guidance    Q   Next contract    B   Buy cargo";
   journal = () =>
+    (s.rain
+      ? "<h3>The Last Reservoir</h3><p>" +
+        (s.rain.ending
+          ? s.rain.ending +
+            ". Every landing brings " +
+            s.rain.trade +
+            " extra credits and " +
+            s.rain.repair +
+            " extra hull."
+          : s.rain.routes.length +
+            " of six domes secured. Resume the reservoir at any dock.") +
+        "</p>"
+      : "") +
     (rescue
       ? "<h3>Night watch</h3><p>Mara’s field extends collection range by one metre.</p>"
       : post
         ? "<h3>Air mail</h3><p>Your father’s rack carries one extra crate.</p>"
         : "") +
-    (s.choirGift ? "<h3>The Gravity Choir</h3><p>" + (s.choirGift === "Jade"
-      ? "The orbital workshops restore 20 extra hull at each docking."
-      : "The refugee convoy adds 12 credits to each delivery.") + "</p>" : "") +
+    (s.choirGift
+      ? "<h3>The Gravity Choir</h3><p>" +
+        (s.choirGift === "Jade"
+          ? "The orbital workshops restore 20 extra hull at each docking."
+          : "The refugee convoy adds 12 credits to each delivery.") +
+        "</p>"
+      : "") +
     (s.hunt
       ? "<h3>Song of the giants</h3><p>" +
         s.hunt.choices.length +
@@ -913,6 +958,7 @@ function fleetSaga(planets, loc) {
   function refresh() {
     const ground = !s.flight && !s.council;
     const job = selected();
+    rainButton.hidden = !ground || shop || !!s.rain?.ending;
     hunt.hidden = choir.hidden = !ground || shop;
     shopToggle.hidden = !ground;
     label(shopToggle, shop ? "Contracts" : "Shipyard");
@@ -2412,6 +2458,616 @@ function leviathanHunt(s) {
         titan.getWorldPosition(V()),
       ];
       direct(0);
+    }
+  };
+}
+
+// The Last Reservoir. Pilots work in a shared orbital frame. The responding
+// tanker follows a damped spring and must itself reach the berth.
+function reservoir(fleet) {
+  const r = fleet.rain;
+  const people = [
+    [
+      "Silo Nine",
+      "Our divers slept in the cisterns when the walls got too hot.",
+      "They can sleep in their houses again.",
+      "They teach the youngest navigators to swim.",
+    ],
+    [
+      "Poppy Mill",
+      "I let the grain spoil to save the poppies. The infirmary needed them.",
+      "The mill grinds flour again.",
+      "A nursery takes root on the hospital roof.",
+    ],
+    [
+      "The Conservatory",
+      "We used the piano strings to mend the pump.",
+      "Mara hums along with the pipework.",
+      "The pianist plays her first concert on the engine bells.",
+    ],
+    [
+      "Grey Library",
+      "Someone checked out every map the day the rationing started.",
+      "The readers carry them back rolled in oilskin.",
+      "The library lends out routes to ships with nowhere to go.",
+    ],
+    [
+      "First Pool",
+      "My daughter was born here. It was already dry.",
+      "She dives from the highest step.",
+      "Her mother signs up to pilot a rain barge.",
+    ],
+    [
+      "Tower School",
+      "I kept the children drawing rivers. I had to use the same blue pencil for all of them.",
+      "Blue lines run down the glass. Everyone goes quiet.",
+      "The whole class gets a window on the rain deck.",
+    ],
+  ];
+  const hub = group(scene, 0, 163, -66),
+    gold = 0xffc56a,
+    ice = 0x7dffff;
+  const pos = V(),
+    vel = V(),
+    cargo = V(),
+    drift = V(),
+    target = V(),
+    relative = V(),
+    delta = V(),
+    wish = V(),
+    temp = V();
+  const populated = () => r.routes.filter((v) => v.barge).length;
+  const wells = () => r.routes.length - populated();
+  const finale = () => r.routes.length === 6;
+  const path = () => (populated() > 3 ? 1 : populated() === 3 ? 2 : 0);
+  const endings = ["The river below", "A moving country", "The rain road"];
+  const lead = () => people[r.next];
+  const available = (i) => !r.routes.some((v) => v.id === i);
+  const names = ["the cistern", "the convoy"];
+  const wild = seeded(482);
+  const rotor = group(hub, 0, -11, 0);
+  const ribs = [],
+    lights = [],
+    glass = [];
+  for (let i = 0; i < 144; i++) {
+    const a = (i * tau) / 144;
+    for (const radius of [31, 93, 138]) {
+      ribs.push([
+        radius * sin(a),
+        -5,
+        radius * cos(a),
+        radius * 0.045,
+        3,
+        6,
+        0x997361,
+        0,
+        a,
+      ]);
+      lights.push([
+        radius * sin(a),
+        -3.35,
+        radius * cos(a),
+        radius * 0.038,
+        0.12,
+        0.48,
+        i % 6 ? ice : gold,
+        0,
+        a,
+      ]);
+      if (i % 3 === 0) {
+        const height = wild(3, 8);
+        glass.push([
+          radius * sin(a),
+          -4 + height * 0.5,
+          radius * cos(a),
+          2,
+          height,
+          2.5,
+          0x375465,
+          0,
+          a,
+        ]);
+        lights.push([
+          radius * sin(a),
+          -3.94 + height,
+          radius * cos(a),
+          2.1,
+          0.12,
+          2.6,
+          gold,
+          0,
+          a,
+        ]);
+      }
+    }
+    if (i % 12 === 0)
+      ribs.push([65 * sin(a), -6, 65 * cos(a), 3, 4, 148, 0x345562, 0, a]);
+  }
+  finishSurface(batch(rotor, cube, ribs, false), "metal", 2, 1);
+  batch(rotor, cube, lights, false, new T.MeshBasicMaterial());
+  batch(rotor, cube, glass, false);
+  const torus = (g, radius, color, y) => {
+    const o = ring(g, 0, y, 0, radius, color);
+    o.rotation.x = PI / 2;
+    return o;
+  };
+  const dome = new T.SphereGeometry(1, 20, 12);
+  const clear = new T.MeshStandardMaterial({
+    color: ice,
+    transparent: true,
+    opacity: 0.31,
+    roughness: 0.16,
+    depthWrite: false,
+  });
+  const cities = people.map((row, i) => {
+    const g = group(hub);
+    finishSurface(
+      mesh(g, rod, 0x61798a, 0, -1.8, 0, 5.8, 1.5, 5.8),
+      "metal",
+      3,
+      1,
+    );
+    mesh(g, dome, clear, 0, -1, 0, 5.6, 5.2, 5.6);
+    const blocks = [],
+      lit = [];
+    for (let j = 0; j < 23; j++) {
+      const u = 2.4 * j,
+        d = Math.sqrt(j) * 0.92,
+        h = wild(1, 3.3) * (1.2 - d * 0.12);
+      blocks.push([
+        d * cos(u),
+        h * 0.5 - 1,
+        d * sin(u),
+        0.84,
+        h,
+        0.88,
+        0xb39268,
+        0,
+        u,
+      ]);
+      lit.push([
+        d * cos(u),
+        h - 1,
+        d * sin(u),
+        0.88,
+        0.1,
+        0.92,
+        i % 2 ? gold : ice,
+        0,
+        u,
+      ]);
+    }
+    batch(g, cube, blocks, false);
+    batch(g, cube, lit, false, new T.MeshBasicMaterial());
+    for (let k = 0; k < 4; k++)
+      ring(g, 0, -1, 0, 5.65, 0x718a95).rotation.y = (k * PI) / 4;
+    torus(g, 5.9, gold, -1.1);
+    return g;
+  });
+  const tanker = group(hub),
+    pilot = group(hub),
+    barge = group(hub),
+    base = group(hub);
+  ferryHull(pilot, 0x158b92);
+  pilot.rotation.y = PI / 2;
+  pilot.scale.setScalar(1.5);
+  for (let i = -1; i <= 1; i++) {
+    const vessel = group(barge, 0, -1, i * 4);
+    ferryHull(vessel, 0xf5b74c);
+    vessel.scale.setScalar(2);
+    mesh(tanker, rod, 0x85beca, i * 1.6, 0, 0, 0.8, 4, 0.8).rotation.x = PI / 2;
+    for (let z of [-1.5, 1.5]) ring(tanker, i * 1.6, 0, z, 0.84, ice);
+  }
+  const cable = box(hub, ice, 0, 0, 0, 0.13, 0.13, 1, true);
+  const dockRing = torus(hub, 7, gold, 0),
+    wave = torus(hub, 1, 0xff5138, 0);
+  const field = mesh(
+    pilot,
+    dome,
+    new T.MeshBasicMaterial({
+      color: ice,
+      wireframe: true,
+      transparent: true,
+      opacity: 0.34,
+    }),
+    0,
+    0,
+    0,
+    2.6,
+  );
+  const spark = torus(hub, 4, ice, 0);
+  const clock = group(base, 0, -4, 0);
+  for (let k = 0; k < 5; k++)
+    torus(clock, 7 - k * 0.8, k % 2 ? ice : gold, -k * 0.7);
+  const well = mesh(clock, dome, clear, 0, -1.5, 0, 7, 2.2, 7);
+  const beacon = group(hub);
+  const mark = tag(beacon, "", press, 3, 160);
+  const reservoirs = seq(6, (i) =>
+    mesh(
+      base,
+      dome,
+      0x7cffff,
+      8 * cos((i * tau) / 6),
+      -2,
+      8 * sin((i * tau) / 6),
+      1,
+      1,
+      1,
+      true,
+    ),
+  );
+  const buoys = seq(4, (i) => torus(hub, 6, ice, 0));
+  let guard = 0,
+    cool = 0,
+    front = 0,
+    health = 3,
+    contact = false,
+    assist = true,
+    t = 0,
+    flash = 0;
+  const loaded = () => r.phase === "haul" || r.phase === "run";
+  function orbit(i, time, out) {
+    const a =
+      (i * tau) / 6 + time * [0.03, -0.037, 0.044, -0.05, 0.06, -0.068][i];
+    const radius = 78 + 8 * i + sin(time * 0.15 + i) * 9;
+    return out.set(radius * sin(a), 0, radius * cos(a));
+  }
+  function locate() {
+    const a = r.time * 0.09;
+    barge.position.set(43 * sin(a), 0, 43 * cos(a));
+    barge.rotation.y = a;
+    cities.forEach((g, i) => {
+      g.visible = available(i);
+      orbit(i, r.time, g.position);
+      g.rotation.y = r.time * 0.23 + i;
+    });
+    reservoirs.forEach((b, i) => (b.visible = i < wells()));
+    buoys.forEach((b, i) => {
+      b.visible = finale() && i >= r.leg;
+      const phi = i * 1.8 + path() * 0.94 + (path() === 1 ? 0.028 * r.time : 0);
+      const d =
+        i === 3
+          ? 0
+          : 72 + i * 13 + (path() === 2 ? 16 * sin(r.time * 0.23 + i) : 0);
+      b.position.set(d * sin(phi), 0, d * cos(phi));
+    });
+    if (finale()) target.copy(buoys[r.leg].position);
+    else if (r.phase === "haul")
+      target.copy(r.barge ? barge.position : base.position);
+    else target.copy(cities[r.next].position);
+  }
+  function checkpoint() {
+    r.pos = pos.toArray();
+    r.vel = vel.toArray();
+    r.water = cargo.toArray();
+    r.drift = drift.toArray();
+    r.health = health;
+    r.front = front;
+    r.guard = guard;
+    r.cool = cool;
+    save();
+  }
+  function reset() {
+    health = 3;
+    front = guard = cool = 0;
+    if (finale() && r.leg) pos.copy(buoys[r.leg - 1].position);
+    else if (loaded() && !finale()) pos.copy(cities[r.next].position);
+    else pos.set(0, 0, 10);
+    cargo.copy(pos).z += 4;
+    vel.setScalar(0);
+    drift.setScalar(0);
+    checkpoint();
+  }
+  locate();
+  if (r.pos) {
+    pos.fromArray(r.pos);
+    vel.fromArray(r.vel);
+    cargo.fromArray(r.water);
+    drift.fromArray(r.drift);
+    health = r.health;
+    front = r.front;
+    guard = r.guard;
+    cool = r.cool;
+  } else reset();
+  function cycle() {
+    if (film || r.phase !== "seek") return;
+    do r.next = (r.next + 1) % 6;
+    while (!available(r.next));
+    locate();
+    checkpoint();
+  }
+  function dispatch(k) {
+    if (film || r.phase !== "vote") return;
+    r.barge = k;
+    r.phase = "haul";
+    cargo.copy(pos).z += 4;
+    drift.copy(vel);
+    front = 0;
+    locate();
+    checkpoint();
+  }
+  function defend() {
+    if (film || cool > 0 || r.phase === "vote") return;
+    guard = 1.85;
+    cool = 4.2;
+    note(23);
+  }
+  function leave() {
+    if (film) return;
+    r.active = false;
+    checkpoint();
+    start(1);
+  }
+  const land = tool("Feed the cistern", () => dispatch(0)),
+    air = tool("Supply convoy", () => dispatch(1));
+  const next = tool("Next dome", cycle),
+    screen = tool("Shield", defend);
+  const exit = tool("Return to port", leave);
+  const fly = tool("Manual flight", () => (assist = !assist));
+  extraKey = (k) => {
+    if (k === "KeyC") cycle();
+    if (k === "KeyQ") defend();
+    if (k === "KeyF") fly.onclick();
+  };
+  function press() {
+    if (film || !contact || r.phase === "vote") return;
+    contact = false;
+    if (r.phase === "seek") {
+      r.phase = "vote";
+      vel.setScalar(0);
+      checkpoint();
+      shot(
+        lead()[0],
+        lead()[1] + " Where should our water go?",
+        cities[r.next].getWorldPosition(V()),
+        6,
+        8,
+      );
+    } else if (r.phase === "haul") {
+      const story = lead();
+      r.routes.push({ id: r.next, barge: r.barge });
+      fleet.credits += 20;
+      health = 3;
+      front = 0;
+      if (finale()) {
+        r.phase = "run";
+        shot(
+          endings[path()],
+          [
+            "The cistern is full. Carry the last valve to three intake locks and back to the well.",
+            "The fleet is leaving. Follow its rotating course to send the last tank home.",
+            "The pumps cycle between the convoy and the ground. Follow the shifting links to the well.",
+          ][path()],
+          base.getWorldPosition(V()),
+          8,
+          20,
+        );
+      } else {
+        r.next = cities.findIndex((_, i) => available(i));
+        r.phase = "seek";
+        shot(
+          story[0],
+          story[2 + r.barge],
+          hub.localToWorld(target.clone()),
+          5,
+          6,
+        );
+      }
+      locate();
+      checkpoint();
+    } else if (r.phase === "run") {
+      if (++r.leg === 4) {
+        r.ending = endings[path()];
+        r.active = false;
+        r.phase = "done";
+        r.trade = populated() * 3;
+        r.repair = wells() * 3;
+        if (path() === 2) {
+          r.trade += 3;
+          r.repair += 3;
+        }
+        save();
+        start(1);
+        shot(
+          r.ending,
+          [
+            "Rain falls on the school roof for the first time in a generation.",
+            "A small cloud now follows every ship home.",
+            "The convoy and the ground sign a treaty. Neither can sell the rain.",
+          ][path()] +
+            " Every docking brings " +
+            r.trade +
+            " extra credits and repairs " +
+            r.repair +
+            " more hull.",
+          p.clone(),
+          8,
+          6,
+        );
+        return;
+      }
+      health = 3;
+      front = 0;
+      locate();
+      checkpoint();
+      note(32);
+    }
+  }
+  $("#keys").textContent =
+    "W   Pursue    S   Brake    A D   Slide    Q   Shield    C   Select dome    F   Manual thrust    Space   Transfer";
+  journal = () =>
+    "<h3>The Last Reservoir</h3><p>Chase a dome with W. Guidance slows you as you close. For manual flight, toggle F and use WASD. Brake near your destination. Your tanker has to enter the berth too. Use Q before the red wave touches you. Three hits reset the current leg. Restored cisterns increase the strength of the tow. Convoys increase speed. Each delivery pays 20 credits. Each cistern repairs three more hull per future landing. Each convoy adds three credits. An even split grants an extra three of both.</p>" +
+    r.routes
+      .map(
+        (v) =>
+          "<p>" + people[v.id][0] + "    " + people[v.id][2 + v.barge] + "</p>",
+      )
+      .join("");
+  const dist = () =>
+    loaded()
+      ? max(pos.distanceTo(target), cargo.distanceTo(target))
+      : pos.distanceTo(target);
+  const radius = () => (loaded() ? 8 : 6);
+  const period = () => (finale() ? 6 : 8);
+  const waveDistance = () => front * 28;
+  let intro = !r.seen;
+  function move(dt) {
+    const prev = pos.length() - waveDistance();
+    guard = max(0, guard - dt);
+    cool = max(0, cool - dt);
+    flash = max(0, flash - dt);
+    front += dt;
+    r.time += dt;
+    locate();
+    const dx = Number(!!keys.KeyD) - Number(!!keys.KeyA) + joy[0],
+      dz = Number(!!keys.KeyW) - Number(!!keys.KeyS) - joy[1];
+    const rate = loaded() ? 12 + populated() : 17;
+    delta.copy(target).sub(pos);
+    if (assist) {
+      wish
+        .copy(delta)
+        .multiplyScalar(1.45)
+        .clampLength(0, rate)
+        .multiplyScalar(max(0, dz));
+      if (r.phase === "seek" && dz > 0)
+        wish.addScaledVector(
+          orbit(r.next, r.time + 0.01, temp).sub(target),
+          100,
+        );
+      wish.x += dx * rate;
+    } else wish.set(dx, 0, -dz).clampLength(0, 1).multiplyScalar(rate);
+    vel.lerp(wish, 1 - exp(-dt * (loaded() ? 2.3 : 3.8)));
+    pos.addScaledVector(vel, dt).clampLength(0, 155);
+    if (loaded()) {
+      delta.copy(pos).sub(cargo);
+      drift
+        .addScaledVector(delta, (9 + wells() * 2) * dt)
+        .multiplyScalar(exp(-dt * 4));
+      cargo.addScaledVector(drift, dt);
+    }
+    if (prev > 0 && pos.length() <= waveDistance() && !guard) {
+      flash = 0.55;
+      if (--health <= 0) {
+        r.failures++;
+        reset();
+        tell("Rescue tug returned you to the last berth.");
+        return;
+      }
+      vel.addScaledVector(temp.copy(pos).normalize(), 13);
+      note(0);
+    }
+    if (front >= period()) front = 0;
+  }
+  return (dt) => {
+    t += dt;
+    const vote = r.phase === "vote";
+    if (!vote && !film) {
+      const parts = max(1, Math.ceil(dt * 60));
+      for (let j = 0; j < parts; j++) move(dt / parts);
+    }
+    if (vote) {
+      pos.copy(target);
+      vel.setScalar(0);
+    }
+    contact = !vote && dist() < radius() && vel.length() < 10;
+    const eta = (pos.length() - waveDistance()) / 28;
+    const urgent = eta >= 0 && eta < 1.25 && !guard && !cool;
+    rotor.rotation.y = t * 0.032;
+    pilot.position.copy(pos);
+    pilot.position.y = 1.2;
+    if (vel.length() > 0.1) pilot.rotation.y = Math.atan2(-vel.z, vel.x);
+    pilot.rotation.z = sin(t * 3) * 0.06 + flash;
+    field.visible = guard > 0;
+    well.rotation.y = t;
+    tanker.visible = cable.visible = loaded();
+    if (loaded()) {
+      tanker.position.copy(cargo);
+      cable.position.copy(pos).lerp(cargo, 0.5);
+      cable.scale.z = pos.distanceTo(cargo);
+      cable.lookAt(tanker.getWorldPosition(temp));
+    }
+    wave.scale.setScalar(max(0.01, waveDistance()));
+    wave.visible = front < 5.7;
+    dockRing.position.copy(target);
+    spark.position.copy(pos);
+    mark.enabled = !vote;
+    beacon.position.copy(target);
+    const name = finale()
+      ? r.leg === 3
+        ? "Mother well"
+        : "Lock " + (r.leg + 1)
+      : loaded()
+        ? names[r.barge]
+        : lead()[0];
+    mark.el.textContent = name;
+    pilot.getWorldPosition(p);
+    cam.up.set(0, 1, 0);
+    const focus = p.clone().lerp(hub.localToWorld(target.clone()), 0.32);
+    const zoom = 20 + pos.distanceTo(target) * 0.65;
+    cam.position.copy(focus).add(V(0, zoom, 0.56 * zoom));
+    cam.lookAt(focus);
+    scene.userData.airborne = true;
+    air.hidden = land.hidden = !vote;
+    next.hidden = r.phase !== "seek" || r.routes.length === 5;
+    screen.hidden = fly.hidden = vote;
+    fly.textContent = assist ? "Manual flight" : "Guide flight";
+    screen.textContent = guard
+      ? "Protected"
+      : cool
+        ? "Charging " + Math.ceil(cool)
+        : "Shield";
+    action(
+      vote ? "" : contact ? (loaded() ? "Transfer" : "Link dome") : "",
+      press,
+    );
+    goal(
+      vote
+        ? "Cisterns strengthen the tow. Convoys increase speed."
+        : urgent
+          ? "Shield now with Q"
+          : contact
+            ? "Press Space to link with " + name
+            : assist
+              ? "Hold W to reach " +
+                name +
+                ". Press Q before the red wave arrives."
+              : "Steer with WASD to " + name,
+    );
+    meter(
+      vote
+        ? lead()[1]
+        : "Hull " +
+            health +
+            "    " +
+            Math.ceil(dist()) +
+            " m    " +
+            (guard
+              ? "Shield active"
+              : eta >= 0
+                ? "Front in " + eta.toFixed(1) + " s"
+                : "Front passed"),
+    );
+    info(
+      "Cisterns " +
+        wells() +
+        "    Convoys " +
+        populated() +
+        "    " +
+        (finale()
+          ? "Locks " + r.leg + " of 4"
+          : "Domes " + r.routes.length + " of 6"),
+    );
+    if (intro && !film) {
+      intro = false;
+      r.seen = true;
+      checkpoint();
+      shot(
+        "The Last Reservoir",
+        "Six communities drift beyond the rain pumps. Bring their water back to the ground or send it after the fleet. Press Q when the red wave reaches your ship.",
+        cities[r.next].getWorldPosition(V()),
+        7,
+        15,
+      );
     }
   };
 }

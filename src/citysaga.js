@@ -3,6 +3,12 @@
 function citySaga() {
   if (learning) return firstLightAtNightPost();
   if (frontierRequested) return clockworkRepublic();
+  if (
+    book.citySaga?.railway?.active &&
+    !directBoss &&
+    !book.citySaga.wyrm?.active
+  )
+    return rainmakerLine(book.citySaga);
   const { rooms, titles, hues, lows, sparks, portals, districts } =
     glassStage();
   const archive = meridianWorkshop(rooms);
@@ -345,7 +351,7 @@ function citySaga() {
   const population = () =>
     s.homes.reduce((a, n) => a + (n > 0 ? n * 7 : abs(n) * 4), 0);
 
-  const postman = ranger(true);
+  const postman = courierLio();
   rooms[0].add(postman);
   postman.position.set(0, 0, 1.6);
   const parcel = group(rooms[0], 0, 1.1, 1.85);
@@ -620,7 +626,10 @@ function citySaga() {
     const { item, key } = job;
     const credits =
       1 + (s.rush ? 2 : 0) + (!s.bruises ? 1 : 0) + (!publicWorks ? 1 : 0);
-    s.coins += credits + (s.wyrm.wins >= 3 ? 1 : 0);
+    s.coins +=
+      credits +
+      (s.railway?.ending === "The common roof" ? 1 : 0) +
+      (s.wyrm.wins >= 3 ? 1 : 0);
     s.homes[key] = (publicWorks ? 1 : -1) * min(6, grades(key) + 1);
     const line = item[publicWorks ? 6 : 7];
     s.log.push([item[2], item[publicWorks ? 4 : 5], line]);
@@ -689,6 +698,7 @@ function citySaga() {
     invulnerable =
       1.4 +
       (refuge ? 0.6 : 0) +
+      (s.railway?.ending === "The traveling rain" ? 1 : 0) +
       (book.watch?.legacy === "Common hour" ? 0.85 : 0) +
       (s.wyrm.wins >= 2 ? 0.64 : 0) +
       0.24 * s.kits[2];
@@ -719,9 +729,15 @@ function citySaga() {
       )
       .join("");
     return (
-      (book.watch?.legacy ? "<h3>The Clockwork Republic</h3><p>" +
-        (book.watch.legacy === "Common hour" ? "The shared bell adds 0.85 seconds to shelter." : "Four independent clocks extend your stamp reach by 42 cm.") + "</p>" : "") +
+      (book.watch?.legacy
+        ? "<h3>The Clockwork Republic</h3><p>" +
+          (book.watch.legacy === "Common hour"
+            ? "The shared bell adds 0.85 seconds to shelter."
+            : "Four independent clocks extend your stamp reach by 42 cm.") +
+          "</p>"
+        : "") +
       (originNote ? "<h3>First light</h3><p>" + originNote + "</p>" : "") +
+      rainmakerLog(s.railway) +
       encounter.log() +
       "<h3>" +
       arcs[Math.floor(phase() / 4)] +
@@ -1241,12 +1257,39 @@ function citySaga() {
     }
   }
   const republic = tool("The Clockwork Republic", () => requestFrontier(true));
+  const railway = voyageTool(
+    s.railway ? "Resume the Rainmaker Line" : "The Rainmaker Line",
+    () => {
+      if (
+        film ||
+        s.taken ||
+        world ||
+        transit ||
+        s.wyrm.active ||
+        s.railway?.ending
+      )
+        return;
+      s.railway ??= {
+        leg: 0,
+        stage: "drive",
+        votes: [],
+        checkpoint: 0,
+        hits: 0,
+        breaks: 0,
+        work: 0,
+      };
+      s.railway.active = true;
+      save();
+      start(3);
+    },
+  );
   const encounter = nightPostWyrm(s, rooms, settle);
   update = (dt) => {
     if (s.wyrm.active) {
       shield.visible = false;
       return encounter.tick(dt);
     }
+    railway.hidden = !!world || !!s.taken || !!transit || !!s.railway?.ending;
     republic.hidden = !!world || !!s.taken || !!transit;
     encounter.challenge.hidden = !!world || !!s.taken || !!transit;
     clock += dt;
@@ -2670,4 +2713,787 @@ function firstLightAtNightPost() {
       use,
     );
   };
+}
+
+// Six rail districts share a reservoir. Every vote changes the physical journey
+// and the terminal vote decides what survives in the dispatch campaign.
+const rainStations = [
+  [
+    "The dry viaduct",
+    "Aster",
+    "The train used to carry rain. Now every drop goes straight to the capital. I need you to fetch the old driver before she sells her key.",
+    "Wake the driver",
+    "Open the cab",
+    "Aster shares the first shower with the orchard.",
+    "Aster melts the gate into a second brake.",
+  ],
+  [
+    "Salt spire",
+    "Ilya",
+    "My children can name a hundred kinds of snow. They have never felt one melt. Find their kites before the searchlight does.",
+    "Untangle kite",
+    "Release kite",
+    "The school opens a garden on its roof.",
+    "The children build a condenser from the kite frames.",
+  ],
+  [
+    "The drowned mill",
+    "Perrin",
+    "The water in the tanks has names. My father engraved every family that paid for a share. Bring me the plates.",
+    "Take plate",
+    "Fit plate",
+    "Perrin restores the names on the public well.",
+    "Perrin plates the boiler. The engine can withstand another collision.",
+  ],
+  [
+    "Loom Street",
+    "Tess",
+    "We are weaving a sky for the people below. The thread must cross between the looms while it is still wet.",
+    "Take thread",
+    "Tie thread",
+    "Tess sends the sky down to the lower town.",
+    "The copper thread carries power to the line.",
+  ],
+  [
+    "The borrowed sea",
+    "Ash",
+    "The governor drained the harbor into a glass globe. Release the tide bells before he notices us.",
+    "Prime bell",
+    "Ring bell",
+    "The fishing fleet sets out for the first time in years.",
+    "Ash sets the turbine turning. Its current reaches the last station.",
+  ],
+  [
+    "Last reservoir",
+    "Lio",
+    "I put a lock on this place when my little girl was dying of thirst. She is the driver now. Let her open it.",
+    "Find the key",
+    "Free the lock",
+    "The last gate swings open. Aster lets her father hold the key.",
+    "The gate feeds a new aqueduct. Lio signs the deed to the towns.",
+  ],
+];
+function rainmakerLog(r) {
+  return (
+    "<h3>The Rainmaker Line</h3><p>" +
+    (r?.ending
+      ? r.ending === "The common roof"
+        ? "The common roof pays one extra coin per letter."
+        : "The traveling rain extends shelter by one second."
+      : "Meet Aster at Lio’s desk before taking a letter. Drive the last rain train through six cities.") +
+    "</p>" +
+    (r?.votes || [])
+      .map(
+        (v, i) =>
+          "<p>" +
+          rainStations[i][0] +
+          ". " +
+          rainStations[i][v ? 5 : 6] +
+          "</p>",
+      )
+      .join("")
+  );
+}
+function rainmakerLine(s) {
+  scene.userData.rainmaker = true;
+  const r = s.railway;
+  const row = rainStations[r.leg];
+  const green = r.votes.filter(Boolean).length,
+    forge = r.votes.length - green;
+  const skyColors = [
+    0x183645, 0x435886, 0x16494c, 0x5f2344, 0x162154, 0x554472,
+  ];
+  const mist = [0xe8aa74, 0xd3f6ff, 0x84c6b3, 0xff8e74, 0x9dd6dc, 0xffdcb2];
+  setup(skyColors[r.leg], mist[r.leg], 0.007);
+  sky.material.uniforms.night.value = [0.5, 0.22, 0.79, 0.5, 0.95, 0.1][r.leg];
+  const rand = seeded(1044 + r.leg),
+    brass = 0xb67b38,
+    ink = 0x192e3c,
+    ivory = 0xffe7a6,
+    cyan = 0x72f8f4;
+  const drive = () => r.stage === "drive";
+  const L = 1040 + 120 * r.leg;
+  const gap = 80 - r.leg * 4;
+  const events = Array.from({ length: Math.floor((L - 120) / gap) }, (_, i) => {
+    const roll = rand();
+    return {
+      at: gap * (i + 1),
+      kind:
+        i === 0
+          ? "right"
+          : i === 1
+            ? "slow"
+            : roll < 0.21
+              ? "slow"
+              : roll < 0.38
+                ? "call"
+                : roll < 0.69
+                  ? "right"
+                  : "left",
+    };
+  });
+  const train = group(),
+    rails = group(),
+    view = group(),
+    yard = group();
+  const sleepers = [],
+    wires = [],
+    lamps = [],
+    towers = [],
+    roofs = [],
+    windows = [];
+  for (const side of [-1, 1]) {
+    for (const gauge of [-1, 1])
+      wires.push([side * 2.75 + gauge, 0.16, -88, 0.13, 0.2, 312, brass]);
+    for (let j = 0; j < 156; j++)
+      sleepers.push([side * 2.75, 0, 60 - 2 * j, 4, 0.22, 0.36, 0x71513e]);
+    for (let j = 0; j < 15; j++) {
+      const z = 54 - j * 20;
+      wires.push(
+        [side * 5.5, -9, z, 0.67, 29, 0.71, ink],
+        [side * 5.5, 5, z, 0.6, 0.65, 0.61, brass],
+        [side * 5.5, 1.25, z - 10, 0.12, 0.15, 20, ink],
+      );
+      lamps.push([side * 5.5, 4.38, z, 0.31, 0.72, 0.32, ivory]);
+    }
+    for (let j = 0; j < 108; j++) {
+      // Tile the same skyline every 64 metres. At the wrap the near towers stay aligned.
+      const block = j % 24;
+      const z = 90 - (j * 64) / 24,
+        x = side * (32 + 67 * (0.5 + 0.49 * sin(31 * block + side + r.leg))),
+        h = 16 + 62 * (0.5 + 0.49 * sin(17 * block + side + r.leg));
+      towers.push([x, h * 0.5 - 38, z, 7, h, 6, 0x415362]);
+      roofs.push([x, h - 33, z, 5, 10, 5, r.leg % 2 ? brass : 0x215064]);
+      for (let k = 0; k < 6; k++)
+        windows.push([
+          x - side * 3.54,
+          h - 40 - k * 3,
+          z,
+          0.12,
+          0.92,
+          2.9,
+          sin(block + side + k) > 0.35 ? ivory : cyan,
+        ]);
+    }
+  }
+  // Keep the suspension cables periodic over one moving span.
+  const cables = [],
+    spandrels = [];
+  for (const side of [-1, 1]) {
+    const x = side * 5.5;
+    for (let span = 0; span < 14; span++) {
+      const z = 54 - span * 20;
+      for (let k = 0; k < 12; k++) {
+        const a = k / 12,
+          b = (k + 1) / 12;
+        const height = (u) => 5.2 - 8 * u * (1 - u);
+        const rise = height(b) - height(a);
+        const length = Math.hypot(20 / 12, rise);
+        cables.push([
+          x,
+          (height(a) + height(b)) * 0.5,
+          z - 10 * (a + b),
+          0.087,
+          0.087,
+          length,
+          0x633a27,
+          Math.atan2(rise, 20 / 12),
+        ]);
+        cables.push([
+          x,
+          height(a) / 2 + 0.61,
+          z - a * 20,
+          0.043,
+          height(a) - 1.22,
+          0.043,
+          0x936738,
+        ]);
+      }
+      for (let j = 0; j < 10; j++) {
+        const zz = z - j * 2;
+        wires.push(
+          [x, 0.56, zz, 0.085, 1.4, 0.085, brass],
+          [x, 0.8, zz - 1, 0.06, 0.061, 2, brass],
+        );
+        for (let gauge of [-1, 1]) {
+          const gx = side * 2.75 + gauge;
+          sleepers.push([gx, 0.14, zz, 0.47, 0.07, 0.24, 0x393638]);
+        }
+      }
+      wires.push(
+        [x, 4.83, z, 1.15, 0.17, 1.2, brass],
+        [x, 3.94, z, 0.95, 0.18, 0.91, brass],
+        [x, 1, z, 0.91, 2, 0.97, ink],
+      );
+      lamps.push([x - side * 0.38, 4.39, z, 0.33, 0.71, 0.44, ivory]);
+    }
+  }
+  // Setbacks and balconies follow the existing 64 metre skyline cycle.
+  for (const [x, y, z, w, h] of towers) {
+    const side = Math.sign(x),
+      top = y + h / 2;
+    spandrels.push(
+      [x, top, z, 7.57, 0.48, 6.65, brass],
+      [x, top + 5, z, 0.27, 14, 0.27, brass],
+    );
+    for (const sign of [-1, 1])
+      spandrels.push([
+        x - side * 3.5,
+        y,
+        z + sign * 2.49,
+        0.54,
+        h,
+        0.51,
+        0x94785b,
+      ]);
+    for (let k = 0; k < 6; k++) {
+      const deck = top - 2.69 - 3 * k;
+      spandrels.push(
+        [x - side * 3.87, deck, z, 1.73, 0.19, 4.1, 0xb28654],
+        [x - side * 4.67, deck + 0.74, z, 0.09, 0.09, 4, brass],
+        [x - side * 3.62, deck + 0.7, z, 0.12, 1.3, 0.19, ink],
+      );
+      for (const dz of [-1.92, 1.92])
+        spandrels.push([
+          x - side * 4.67,
+          deck + 0.38,
+          z + dz,
+          0.11,
+          0.81,
+          0.11,
+          brass,
+        ]);
+    }
+  }
+  finishSurface(batch(view, cube, spandrels, false), "bronze");
+  finishSurface(batch(rails, cube, cables, false), "metal");
+  finishSurface(batch(rails, cube, sleepers, false), "wood");
+  finishSurface(batch(rails, cube, wires, false), "metal");
+  batch(rails, cube, lamps, false, new T.MeshBasicMaterial());
+  finishSurface(batch(view, cube, towers, false), "limestone", 2, 7);
+  batch(view, cone, roofs, false);
+  batch(view, cube, windows, false, new T.MeshBasicMaterial());
+  box(scene, ink, 0, -0.55, -89, 12, 0.7, 316);
+  const carriage = [],
+    trim = [],
+    glass = [],
+    wheels = [];
+  for (let i = 0; i < 3; i++) {
+    const z = i * 6.8;
+    carriage.push(
+      [0, 1.3, z, 2.65, 1.12, 6.36, 0x743225],
+      [0, 3.32, z, 2.98, 0.27, 6.42, ink],
+      [0, 0.69, z, 2.88, 0.27, 6.5, brass],
+    );
+    for (let a = 0; a < 7; a++)
+      trim.push([0, 2.4, z - 3 + a, 0.22 + 2.57, 1.8, 0.1, brass]);
+    glass.push([0, 2.48, z, 2.62, 1.41, 6.05, ivory]);
+    for (const side of [-1, 1])
+      for (const d of [-2, 2]) {
+        const wheel = group(train, side * 1.18, 0.77, z + d);
+        mesh(wheel, rod, ink, 0, 0, 0, 0.53, 0.21, 0.53).rotation.z = PI / 2;
+        box(wheel, brass, side * 0.12, 0, 0, 0.06, 0.82, 0.075);
+        wheels.push(wheel);
+      }
+  }
+  // Glazed clerestories illuminate each car. Brass seams catch the sun on curves.
+  for (let car = 0; car < 3; car++) {
+    const z = 6.8 * car;
+    carriage.push([0, 3.67, z, 1.52, 0.12, 5.58, 0x223845]);
+    glass.push([0, 3.54, z, 1.34, 0.22, 5.37, 0xffaa3c]);
+    for (const side of [-1, 1]) {
+      trim.push(
+        [side * 1.43, 3.48, z, 0.075, 0.1, 6.4, brass],
+        [side * 1.34, 1.79, z, 0.082, 0.085, 6.3, brass],
+      );
+      for (let i = 0; i < 10; i++)
+        trim.push(
+          [side * 0.69, 3.56, z - 2.7 + 0.6 * i, 0.066, 0.26, 0.056, brass],
+          [side * 1.08, 3.47, z - 2.7 + 0.6 * i, 0.69, 0.043, 0.037, 0x876747],
+        );
+    }
+  }
+  finishSurface(batch(train, cube, carriage), "wood", 2, 2);
+  finishSurface(batch(train, cube, trim), "bronze");
+  batch(train, cube, glass, false, new T.MeshBasicMaterial());
+  mesh(train, rod, ink, 0, 3.76, -2, 0.36, 1.1, 0.36);
+  const plumes = Array.from({ length: 14 }, () =>
+    mesh(
+      train,
+      round,
+      new T.MeshBasicMaterial({
+        color: 0xd3d8e2,
+        transparent: true,
+        depthWrite: false,
+      }),
+      0,
+      0,
+      0,
+      1,
+    ),
+  );
+  const gate = group(),
+    signs = [-1, 1].map((side) => {
+      const g = group(gate, side * 2.75);
+      const hoop = ring(g, 0, 3.7, 0, 3.12);
+      const lamp = box(g, cyan, 0, 7.2, 0, 3, 0.42, 0.45, true);
+      box(g, ink, 0, 7.2, 0, 5.5, 0.64, 0.31);
+      hoop.material = lamp.material = new T.MeshBasicMaterial({ color: cyan });
+      return { hoop, lamp };
+    });
+  const station = group();
+  const stones = [],
+    beams = [],
+    bulbs = [];
+  stones.push([0, 0, 0, 34, 0.6, 62, 0x77716c]);
+  for (const side of [-1, 1]) {
+    for (let i = -4; i <= 4; i++) {
+      const z = i * 7;
+      beams.push(
+        [side * 15, 5, z, 0.8, 11, 0.8, ink],
+        [side * 8, 11, z, 17, 0.45, 0.66, brass, 0, 0, -side * 0.18],
+      );
+      bulbs.push([side * 14.45, 4.5, z, 0.45, 2, 0.45, ivory]);
+      stones.push([side * 16, 1, z, 1, 2, 7, 0xad8d58]);
+    }
+  }
+  finishSurface(batch(station, cube, stones), "paving", 4, 12);
+  finishSurface(batch(station, cube, beams), "metal");
+  batch(station, cube, bulbs, false, new T.MeshBasicMaterial());
+  const dome = mesh(
+    station,
+    new T.CylinderGeometry(16, 16, 60, 36, 1, true, PI * 1.5, PI),
+    new T.MeshStandardMaterial({
+      color: cyan,
+      transparent: true,
+      opacity: 0.12,
+      side: T.DoubleSide,
+      depthWrite: false,
+    }),
+    0,
+    8.5,
+    0,
+  );
+  dome.rotation.x = PI / 2;
+  const crew = courierLio();
+  yard.add(crew);
+  const target = group(yard);
+  const seal = group(target);
+  // A different station keepsake rides inside each beacon.
+  const token = group(seal);
+  if (r.leg === 0 || r.leg === 5) {
+    ring(token, 0, 0.47, 0, 0.31, ivory);
+    box(token, brass, 0, -0.34, 0, 0.15, 1.18, 0.15);
+    for (const y of [-0.84, -0.54])
+      box(token, ivory, 0.13, y, 0, 0.36, 0.13, 0.14);
+  } else if (r.leg === 1) {
+    mesh(
+      token,
+      new T.OctahedronGeometry(1),
+      0xe84529,
+      0,
+      0.15,
+      0,
+      0.54,
+      0.76,
+      0.14,
+    );
+    for (let j = 0; j < 4; j++)
+      box(
+        token,
+        ivory,
+        0.12 * sin(j * 2),
+        -0.65 - j * 0.15,
+        0,
+        0.22,
+        0.08,
+        0.1,
+      );
+  } else if (r.leg === 2) {
+    box(token, 0x7c4234, 0, 0, 0, 1.16, 0.93, 0.18);
+    for (let j = -1; j <= 1; j++)
+      box(token, ivory, 0, j * 0.21, 0.11, 0.72, 0.065, 0.025, true);
+  } else if (r.leg === 3) {
+    mesh(token, rod, 0xbd3347, 0, 0, 0, 0.42, 1.05, 0.42);
+    for (let j = -1; j <= 1; j += 2)
+      mesh(token, rod, brass, 0, 0.59 * j, 0, 0.53, 0.16, 0.53);
+  } else {
+    mesh(
+      token,
+      new T.CylinderGeometry(0.17, 0.54, 0.98, 16),
+      brass,
+      0,
+      0.08,
+      0,
+    );
+    mesh(token, round, ivory, 0, -0.42, 0, 0.21);
+    ring(token, 0, 0.66, 0, 0.16);
+  }
+  ring(target, 0, 0, 0, 1, cyan);
+  const sweep = group(yard);
+  const beam = box(sweep, 0xff402d, 0, 0.57, 0, 42, 0.17, 0.3, true);
+  const shield = ring(yard, 0, 0, 0, 1.35, cyan);
+  shield.rotation.x = PI / 2;
+  const fan = group(yard, 0, 1, -21);
+  for (let i = 0; i < 9; i++) {
+    const a = group(fan);
+    a.rotation.z = (tau * i) / 9;
+    box(a, brass, 0, 3, 0, 0.6, 4.6, 0.27);
+  }
+  ring(fan, 0, 0, 0, 5.6);
+  const hp = () => 3 + Math.floor(forge / 2);
+  let timeOnLine = 0,
+    speed = 0,
+    position = r.checkpoint,
+    lane = -1,
+    x = -2.75,
+    cruise = false,
+    bell = 0,
+    cooldown = 0,
+    health = hp(),
+    flash = 0;
+  let index = events.findIndex((e) => e.at > position);
+  if (index < 0) index = events.length;
+  const dock = () => L - position;
+  const dir = () => events[index]?.kind;
+  const remaining = () =>
+    events[index] ? events[index].at - position : dock();
+  const maxStop = () => 6 + forge;
+  const distance = (loc) => Math.hypot(p.x - loc.x, p.z - loc.z);
+  const exit = () => {
+    if (film) return;
+    r.active = false;
+    save();
+    start(3);
+  };
+  const checkpoint = () => {
+    save();
+    note(19);
+  };
+  const objective = () =>
+    r.work >= jobs()
+      ? V(-7, 1.9, 20)
+      : r.work % 2 === 0
+        ? V(
+            (r.work % 4 === 0 ? 1 : -1) * (9 + 1.6 * sin(timeOnLine * 0.58)),
+            2,
+            -13 + r.leg * 2 + 4 * cos(timeOnLine * 0.52),
+          )
+        : V((r.work % 4 === 1 ? -1 : 1) * 9, 2, 10 - r.leg * 2);
+  const jobs = () => 4 + 2 * Math.floor(r.leg / 2);
+  function face() {
+    const q = objective();
+    yaw = Math.atan2(p.x - q.x, p.z - q.z);
+    pitch = -0.11;
+  }
+  function focus() {
+    if (cooldown > 0 || film) return;
+    bell = drive() ? 1.9 : 1.85 + green * 0.22;
+    cooldown = drive() ? 2.85 : 3.8;
+    note(26);
+  }
+  function beginYard() {
+    r.stage = "yard";
+    p.set(-6, 2.4, 20);
+    face();
+    save();
+    veil = 1;
+  }
+  function arrival() {
+    if (dock() > 16) return;
+    if (speed > maxStop()) return;
+    beginYard();
+    sceneTick(0);
+    shot(row[0], row[1] + ". " + row[2], V(0, 3, -14), 7, 9);
+  }
+  function interact() {
+    if (film) return;
+    if (drive()) {
+      if (dock() <= 16 && speed <= maxStop()) arrival();
+      else cruise = !cruise;
+      return;
+    }
+    if (r.stage === "ballot") return;
+    if (distance(objective()) > 2.45) return face();
+    if (r.work === jobs()) {
+      r.stage = "ballot";
+      checkpoint();
+      shot(
+        row[1],
+        "Open the roof and let the district keep the rain, or feed the foundry to improve the line? Every town gets one vote.",
+        crew.position,
+        5,
+        3,
+      );
+    } else {
+      r.work++;
+      checkpoint();
+      face();
+    }
+  }
+  function decide(publicWater) {
+    if (film || r.stage !== "ballot") return;
+    r.votes.push(publicWater);
+    const id = (r.leg * 7 + 3) % 20;
+    if (!s.homes[id]) s.homes[id] = publicWater ? 1 : -1;
+    else s.homes[id] = Math.sign(s.homes[id]) * min(6, abs(s.homes[id]) + 1);
+    s.coins += publicWater ? 2 : 4;
+    const final = r.leg === 5;
+    if (final) {
+      r.stage = "end";
+      r.ending =
+        green + Number(publicWater) > 3 ||
+        (green + Number(publicWater) === 3 && r.votes[0])
+          ? "The traveling rain"
+          : "The common roof";
+    } else {
+      r.leg++;
+      r.checkpoint = r.work = 0;
+      r.stage = "drive";
+    }
+    save();
+    start(3);
+    if (!final) shot(row[0], row[publicWater ? 5 : 6], V(0, 4, -15), 5, 6);
+  }
+
+  const left = tool("Left track", () => (lane = -1)),
+    right = tool("Right track", () => (lane = 1));
+  const chime = tool("Whistle", focus);
+  const publicVote = tool("Share rain", () => decide(true)),
+    foundryVote = tool("Feed foundry", () => decide(false));
+  const leave = tool("Back to Lio", exit);
+  extraKey = (k) => {
+    if (k === "KeyB") exit();
+    if (k === "KeyQ") focus();
+    if (k === "KeyF" && !drive()) face();
+    if (drive() && k === "KeyA") lane = -1;
+    if (drive() && k === "KeyD") lane = 1;
+  };
+  journal = () =>
+    rainmakerLog(r) +
+    "<p>Each roof extends the station shield. Each foundry raises the safe speed. Three votes each gives the first town the final word. Every vote upgrades a street. B returns to the desk. You can resume at the last saved signal.</p><p>" +
+    r.breaks +
+    " unscheduled stops.</p>";
+  function setback() {
+    r.breaks++;
+    health = hp();
+    position = r.checkpoint;
+    speed = 0;
+    cruise = false;
+    index = events.findIndex((e) => e.at > position);
+    if (index < 0) index = events.length;
+    save();
+    veil = 0.78;
+    tell("The engineer brought you back to the last signal.");
+  }
+  function engine(dt) {
+    if (keys.KeyA) lane = -1;
+    if (keys.KeyD) lane = 1;
+    if (keys.KeyS) cruise = false;
+    const targetSpeed = keys.KeyS ? 0 : keys.KeyW || cruise ? 24 : 0;
+    speed = mix(speed, targetSpeed, 1 - exp(-(targetSpeed ? 0.82 : 2.65) * dt));
+    position += speed * dt;
+    x = mix(x, 2.75 * lane, 1 - exp(-5 * dt));
+    if (dock() < 0) setback();
+    if (events[index] && remaining() <= 0) {
+      const k = dir();
+      const safe =
+        k === "left"
+          ? x < -1.7
+          : k === "right"
+            ? x > 1.7
+            : k === "call"
+              ? bell > 0
+              : speed <= maxStop() + 3;
+      index++;
+      if (!safe) {
+        r.hits++;
+        health--;
+        flash = 0.4;
+        if (!health) setback();
+        else tell("A coupling broke. Watch the next signal.");
+      } else if (index % 3 === 0) {
+        r.checkpoint = events[index - 1].at;
+        checkpoint();
+      }
+    }
+    train.position.set(x, 0, 0);
+    for (const wheel of wheels) wheel.rotation.x = -position / 0.53;
+    rails.position.z = position % 20;
+    view.position.z = position % 64;
+    station.position.z = -dock() - 20;
+    gate.visible = !!events[index];
+    gate.position.z = -remaining();
+    signs.forEach(({ hoop, lamp }, i) => {
+      const c =
+        dir() === "call"
+          ? cyan
+          : dir() === "slow"
+            ? 0xffa128
+            : (i === 1) === (dir() === "right")
+              ? 0x69fcb2
+              : 0xff3e28;
+      hoop.material.color.set(c);
+      lamp.material.color.set(c);
+    });
+    plumes.forEach((v, i) => {
+      const u = (timeOnLine * 0.49 + i / plumes.length) % 1;
+      v.position.set(0.4 * sin(i + u), 4.3 + u * 3, -2 + u * (2 + speed * 0.7));
+      v.scale.setScalar(0.33 + u * 0.86);
+      v.material.opacity = 0.37 * (1 - u);
+    });
+    p.set(x * 0.35, 7.7, 15);
+    cam.position.copy(p);
+    cam.lookAt(x * 0.24, 1.8, -13);
+    const ready = dock() <= 16 && speed <= maxStop();
+    const next =
+      {
+        right: "Switch right with D",
+        left: "Switch left with A",
+        slow: "Brake to " + (maxStop() + 3) + " with S",
+        call: "Sound Q within 28 m",
+      }[dir()] ||
+      "Brake with S. Dock within 16 m at " + maxStop() + " or slower.";
+    goal(next);
+    meter(
+      "Speed " +
+        speed.toFixed(1) +
+        "    Hull " +
+        health +
+        "    Station " +
+        Math.ceil(dock()) +
+        " m",
+    );
+    info(
+      "Signal " +
+        Math.ceil(remaining()) +
+        " m    " +
+        (lane < 0 ? "Left" : "Right") +
+        " track",
+    );
+    action(ready ? "Dock" : cruise ? "Brake" : "Cruise", interact);
+  }
+  function platform(dt) {
+    const goalPos = objective();
+    const n = inputs().multiplyScalar(dt * (keys.ShiftLeft ? 8.4 : 5.9));
+    p.add(n);
+    p.x = clamp(p.x, -13, 13);
+    p.z = clamp(p.z, -18, 24);
+    look(p);
+    const ballot = r.stage === "ballot",
+      done = r.stage === "end";
+    const handoff = r.work === jobs();
+    target.visible = !ballot && !done;
+    target.position.copy(goalPos);
+    target.rotation.y = timeOnLine * 2;
+    seal.position.y = 0.21 * sin(timeOnLine * 3);
+    fan.rotation.z = timeOnLine * 0.65;
+    crew.position.set(-7, 0.35, 20);
+    crew.rotation.y = Math.atan2(-7 - p.x, 20 - p.z);
+    crew.tick(timeOnLine, false);
+    crew.wave(timeOnLine, handoff);
+    sweep.rotation.y = timeOnLine * (0.42 + r.leg * 0.13);
+    sweep.visible = !handoff && !ballot && !done;
+    shield.visible = bell > 0;
+    shield.position.copy(p);
+    shield.position.y = 0.63;
+    if (
+      sweep.visible &&
+      r.work % 2 &&
+      dt > 0 &&
+      bell === 0 &&
+      flash === 0 &&
+      abs(p.x * sin(sweep.rotation.y) + p.z * cos(sweep.rotation.y)) < 0.34
+    ) {
+      flash = 2.1;
+      r.work--;
+      r.hits++;
+      save();
+      face();
+      tell("The searchlight caught you. Use Q to shield your cargo.");
+    }
+    const close = distance(goalPos) < 2.45;
+    // Keep the spinning blade and dropped cargo visible from shallow camera angles.
+    token.rotation.z = 0.15 * sin(2 * timeOnLine);
+    const label = handoff ? "Speak to " + row[1] : row[r.work % 2 ? 4 : 3];
+    goal(
+      done
+        ? r.ending
+        : ballot
+          ? "Choose who receives the water."
+          : label + ". Walk with W. Shield the cargo with Q.",
+    );
+    meter(
+      done
+        ? "Return to Lio"
+        : r.work +
+            " of " +
+            jobs() +
+            " tasks    " +
+            (bell ? "Shielded" : "Shield ready in " + cooldown.toFixed(1)),
+    );
+    info(
+      done
+        ? "Six stations restored"
+        : ballot
+          ? "Share rain for shelter. Feed foundry for better brakes."
+          : headingTo(goalPos),
+    );
+    action(
+      done ? "Return to Lio" : ballot ? "" : close ? label : "Face target",
+      done ? exit : interact,
+    );
+  }
+  function sceneTick(dt) {
+    if (!film) timeOnLine += dt;
+    else dt = 0;
+    bell = max(0, bell - dt);
+    cooldown = max(0, cooldown - dt);
+    flash = max(0, flash - dt);
+    const driving = drive(),
+      select = r.stage === "ballot",
+      finished = r.stage === "end";
+    train.visible = rails.visible = driving;
+    yard.visible = !driving;
+    if (!driving) station.position.z = 0;
+    left.hidden = right.hidden = !driving;
+    publicVote.hidden = foundryVote.hidden = !select;
+
+    chime.hidden = select || finished;
+    chime.textContent = driving ? "Whistle" : "Shield";
+    leave.hidden = finished;
+    $("#chapter").textContent =
+      "Rainmaker Line    " + (r.leg + 1) + " of 6    " + row[0];
+    if (driving) engine(dt);
+    else platform(dt);
+  }
+  $("#keys").textContent =
+    "W   Throttle    S   Brake    A and D   Switch tracks    Space   Cruise or dock    F   Face task    Q   Whistle or shield    B   Return to Lio";
+  if (!drive()) {
+    p.set(-6, 2.4, r.stage === "end" || r.stage === "ballot" ? 15 : 20);
+    face();
+  }
+  update = sceneTick;
+  sceneTick(0);
+  if (r.stage === "end") {
+    shot(
+      r.ending,
+      r.ending === "The common roof"
+        ? "The six engines lift a roof over the tracks. Every letter now pays an extra coin."
+        : "Aster leads the first rain train under its own cloud. Your shelter lasts one extra second.",
+      V(0, 3, -10),
+      8,
+      6,
+    );
+  } else if (drive())
+    shot(
+      row[0],
+      "Aster opens the throttle. " +
+        (r.leg === 0
+          ? "Switch tracks before each signal. Brake for amber. Sound the whistle for blue. Slow to a crawl at the station."
+          : "Next stop, " + row[0] + "."),
+      V(0, 3, -8),
+      6,
+      6,
+    );
 }

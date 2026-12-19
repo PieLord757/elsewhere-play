@@ -12,6 +12,7 @@ const localClock = (() => {
     "Floodline",
     "The Ninth Bell",
     "Five Trials",
+    "Campaign journeys",
   ];
   const acts = [
     ["The Glass Orchard", "The Return Current"],
@@ -22,6 +23,7 @@ const localClock = (() => {
   ];
   function chapter() {
     if (circuit) return 10;
+    if (activeVoyage()) return 11;
     if (learning) return 4;
     if (!sagaActive()) return skyChapter ? 1 : expedition ? 2 : 0;
     if (bossRequested) return 7;

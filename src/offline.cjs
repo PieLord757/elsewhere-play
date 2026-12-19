@@ -10,9 +10,16 @@ const read = (name) => fs.readFileSync(path.join(root, name), "utf8");
 const encode = (file) =>
   fs.readFileSync(path.join(root, file)).toString("base64");
 const write = (name, value) => fs.writeFileSync(path.join(dest, name), value);
-const mime = { png: "image/png", webp: "image/webp", glb: "model/gltf-binary" };
+const mime = {
+  hdr: "application/octet-stream",
+  png: "image/png",
+  webp: "image/webp",
+  glb: "model/gltf-binary",
+};
 const files = fs.readdirSync(root);
-const assets = files.filter((f) => /^[A-Za-z0-9_]+\.(?:webp|glb|png)$/.test(f));
+const assets = files.filter((f) =>
+  /^[A-Za-z0-9_]+\.(?:webp|glb|png|hdr)$/.test(f),
+);
 const pattern = new RegExp(
   "\\b(?:" + assets.map((f) => f.replace(".", "\\.")).join("|") + ")",
   "g",
