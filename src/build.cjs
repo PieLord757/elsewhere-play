@@ -96,7 +96,7 @@ for (let [i, n] of [
     .replace("data:font/ttf;base64,FONTDATA", base + "Cinzel.ttf")
     .replace(
       "<script>GAMECODE</script>",
-      '<script src="' + base + 'game.js"></script>',
+      '<script defer src="' + base + 'game.js"></script>',
     )
     .replace(
       "<canvas>",
@@ -129,6 +129,6 @@ for (let [i, n] of [
       "<style>",
       `<meta property="og:type" content="website"><meta property="og:title" content="${title}"><meta property="og:description" content="${desc}"><meta name="description" content="${desc}"><meta property="og:image" content="${image}"><meta property="og:url" content="${root + (n ? n + "/" : "")}"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:image" content="${image}"><meta name="twitter:title" content="${title}"><meta name="twitter:description" content="${desc}"><style>`,
     )
-    .replace('game.js"', 'game.js?v=48"');
+    .replace('game.js"', 'game.js?v=49"');
   fs.writeFileSync(path + "index.html", html);
 }

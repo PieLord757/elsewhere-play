@@ -2281,12 +2281,60 @@ function missingFleet(kingdom, ground, lake, ages) {
   const held = (i) => s.party.includes(i);
   const has = (i) => held(i) || s.home.includes(i);
   const count = () => s.votes.length * 5 + s.home.length;
-  const full = () => s.party.length >= (has(4) ? 3 : 2);
+  // Each crew gets one turn of the water clock. A berth won while time
+  // stands still survives expiry, but the next trip uses normal capacity.
+  const stopped = () => s.still > 0;
+  const full = () => s.party.length >= (has(4) ? 3 : 2) + Number(stopped());
   const voting = () => s.home.length === 5;
   const target = () => (s.aim === 5 ? dock : sites[s.aim]);
   const age = () => required[s.aim];
   const reach = () => (has(1) ? 6 : 4.6);
-  const near = () => distance(target()) <= reach() && era === age();
+  const aligned = () => stopped() || era === age();
+  const near = () => distance(target()) <= reach() && aligned();
+  const dial = group();
+  dial.name = "The borrowed hour";
+  const ticks = seq(60, (i) => {
+    const angle = tau * i / 60;
+    return [1.72 * sin(angle), 1.72 * cos(angle), 0, 0.036,
+      i % 5 ? 0.12 : 0.32, 0.08, i % 5 ? 0xe7b567 : 0xfff7dc, 0, 0, -angle];
+  });
+  batch(dial, cube, ticks, false, new T.MeshBasicMaterial());
+  ring(dial, 0, 0, 0, 1.94, 0xffc578);
+  ring(dial, 0, 0, 0, 1.47, 0xffe2ad);
+  const hand = group(dial);
+  box(hand, 0x9bfff8, 0, 0.56, 0, 0.064, 1.71, 0.064, true);
+  const frost = ring(scene, 0, 0, 0, 1, 0x8bfff5);
+  frost.rotation.x = PI / 2;
+  const seals = shadows.map(({body}) => {
+    const seal = ring(body, 0, 0, 0, 1.76, 0x7ef4ff);
+    seal.rotation.x = PI / 2;
+    return seal;
+  });
+  function borrow(recall) {
+    if (film || voting() || s.hour || !s.party.length) return;
+    if (recall) {
+      s.hour = "Return";
+      flash = 0.62;
+      bell.position.copy(dock);
+      bell.position.y += 1.5;
+      p.x = dock.x;
+      p.z = dock.z;
+      slider.value = 333 * required[5];
+      s.aim = 5;
+      for (const w of shadows) {
+        w.delay = 3;
+        w.body.visible = false;
+      }
+      tell("The river runs backward. Land your crew with Space.");
+    } else {
+      s.hour = "Stillness";
+      s.still = 8;
+      if (s.aim === 5 && s.home.length + s.party.length < 5) autoAim();
+      tell("All eras overlap for eight seconds. One extra seat is open.");
+    }
+    note(recall ? 12 : 32);
+    checkpoint();
+  }
   function face() {
     const t = target();
     yaw = Math.atan2(p.x - t.x, p.z - t.z);
@@ -2361,6 +2409,9 @@ function missingFleet(kingdom, ground, lake, ages) {
     if (!voting() || film) return;
     const line = chapter[right ? 5 : 4];
     s.votes.push(right);
+    (s.hours ??= [])[crew] = s.hour || "Unspent";
+    s.hour = null;
+    s.still = 0;
     s.home = [];
     s.party = [];
     s.pos = null;
@@ -2418,7 +2469,9 @@ function missingFleet(kingdom, ground, lake, ages) {
         ward = true;
         s.spent = false;
       }
-      tell(names[i] + "    " + skills[i]);
+      tell(!s.hour && !s.home.length && s.party.length === 1
+        ? names[i] + " brings one hour. Stop time or rewind to the dock."
+        : names[i] + "    " + skills[i]);
     }
     note(17);
     autoAim();
@@ -2433,6 +2486,8 @@ function missingFleet(kingdom, ground, lake, ages) {
       checkpoint();
     }
   });
+  const freeze = tool("T   Stop time", () => borrow(false));
+  const recall = tool("H   Recall crew", () => borrow(true));
   const other = tool(chapter[3], () => choose(true));
   tool("Return to charter", () => {
     if (!film) leave();
@@ -2440,6 +2495,8 @@ function missingFleet(kingdom, ground, lake, ages) {
   extraKey = (k) => {
     if (k === "KeyF") face();
     if (k === "KeyC") cycle();
+    if (k === "KeyT") borrow(false);
+    if (k === "KeyH") borrow(true);
     if (k === "KeyQ") nextRiverEra();
     if (k === "KeyE") pulse();
   };
@@ -2449,6 +2506,9 @@ function missingFleet(kingdom, ground, lake, ages) {
     "<h3>The Missing Forty</h3><p>" +
     chapter[1] +
     "</p><p>Walk within five metres and match the gold era. Press Space to rescue or land. Press C to choose who joins you. Carry two people or recruit the pilot for a third seat. Ring the chime with E when red shadows close in. Each landing heals you. A lost party returns to its original era.</p>" +
+    "<h3>The borrowed hour</h3><p>Each crew carries one hour in a bottle. Rescue someone first. Press T to freeze shadows, reach across all eras and open an extra seat for eight seconds. Keep anyone you pick up before the clock restarts. Or press H to take everyone following you straight back to the dock. Press Space to land.</p><p>" +
+    (s.hour ? "Hour spent on " + s.hour.toLowerCase() : "One hour remains") +
+    "</p>" +
     names
       .map(
         (n, i) =>
@@ -2468,7 +2528,10 @@ function missingFleet(kingdom, ground, lake, ages) {
       )
       .join("") +
     "<p>Each pair of matching promises adds one supply to every River Crown province.</p>" +
-    s.votes.map((r, i) => "<p>" + chapters[i][r ? 5 : 4] + "</p>").join("") +
+    s.votes.map((r, i) => {
+      const memory = s.hours?.[i];
+      return "<p>" + chapters[i][r ? 5 : 4] + (memory ? "    " + memory : "") + "</p>";
+    }).join("") +
     "<p>Most gold promises bring one extra grain. Most blue promises bring one extra sail. A tie delivers the supply threatened by each local crisis.</p><p>Blue promises    " +
     s.votes.filter(Boolean).length +
     "    Gold promises    " +
@@ -2480,6 +2543,29 @@ function missingFleet(kingdom, ground, lake, ages) {
     era = Math.round(v);
     lights?.();
     dock.y = floor(dock.x, dock.z);
+    if (stopped()) {
+      s.still = max(0, s.still - dt);
+      if (!stopped()) {
+        if (full()) {
+          s.aim = 5;
+          face();
+        }
+        checkpoint();
+        tell("Time moves again. Watch for shadows.");
+      }
+    }
+    dial.visible = !s.hour || stopped();
+    dial.position.copy(dock);
+    dial.position.y += 5.4;
+    dial.rotation.y = Math.atan2(p.x - dock.x, p.z - dock.z);
+    hand.rotation.z = stopped() ? tau * s.still / 8 : -time * 0.6;
+    frost.visible = stopped() || (s.hour === "Return" && s.party.length > 0);
+    if (frost.visible) {
+      frost.position.copy(dock);
+      if (stopped()) frost.position.set(p.x, floor(p.x,p.z), p.z);
+      frost.position.y += 0.38 + 0.2 * sin(time * 6);
+      frost.scale.setScalar(stopped() ? 2 + 6 * s.still / 8 : reach());
+    }
     skiff.position.copy(dock);
     skiff.position.y += 0.26 + 0.08 * sin(time * 2);
     skiff.rotation.z = 0.08 * sin(time);
@@ -2487,7 +2573,7 @@ function missingFleet(kingdom, ground, lake, ages) {
       q.y = floor(q.x, q.z);
       const actor = people[i],
         j = s.party.indexOf(i);
-      actor.visible = !s.home.includes(i) && (j >= 0 || era === required[i]);
+      actor.visible = !s.home.includes(i) && (j >= 0 || stopped() || era === required[i]);
       if (j >= 0) {
         const side = (j - 1) * 0.95;
         actor.position.set(
@@ -2519,6 +2605,12 @@ function missingFleet(kingdom, ground, lake, ages) {
     bell.visible = flash > 0;
     bell.scale.setScalar(1 + 8 * (1 - flash / 0.62));
     shadows.forEach((w, i) => {
+      seals[i].visible = stopped();
+      if (stopped() && s.party.length) {
+        if (w.body.visible)
+          w.body.position.y = floor(w.body.position.x, w.body.position.z) + 1.4;
+        return;
+      }
       const enemy = w.body;
       if (!s.party.length || i > Math.floor(crew / 3)) {
         enemy.visible = false;
@@ -2576,11 +2668,12 @@ function missingFleet(kingdom, ground, lake, ages) {
     const threat = shadows.some(
       (w) => w.body.visible && distance(w.body.position) < 8,
     );
+    freeze.hidden = recall.hidden = !!s.hour || !s.party.length;
     change.hidden = full() || voting();
     other.hidden = !voting();
     dockNow.hidden = !s.party.length || s.aim === 5;
     other.textContent = chapter[3] + "    Blue    " + crops[(crew + 1) % 4];
-    scene.userData.recommendedEra = voting() ? null : age();
+    scene.userData.recommendedEra = voting() || stopped() ? null : age();
     $("#chapter").textContent = chapter[0] + "    Crew " + (crew + 1) + " of 8";
     action(
       voting()
@@ -2597,13 +2690,13 @@ function missingFleet(kingdom, ground, lake, ages) {
     goal(
       voting()
         ? "Gold favors grain. Blue favors sails. A tie relieves each province’s shortage."
-        : threat
+        : threat && !stopped()
           ? "A shadow is closing. Press E to drive it off."
           : (s.aim === 5
               ? "Lead the crew home"
               : "Find " + names[s.aim] + ". " + skills[s.aim]) +
             ". " +
-            (era !== age()
+            (!aligned()
               ? "Change to " + ages[age()] + " with Q."
               : "Press F to face the beacon."),
     );
@@ -2620,7 +2713,7 @@ function missingFleet(kingdom, ground, lake, ages) {
         ? chapter[1]
         : headingTo(q) +
             "    " +
-            ages[age()] +
+            (stopped() ? "All eras    " + s.still.toFixed(1) + " s" : ages[age()]) +
             "    " +
             (cool > 0 ? cool.toFixed(1) + " s" : "Chime ready"),
     );

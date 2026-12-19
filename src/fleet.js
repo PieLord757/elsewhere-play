@@ -2466,6 +2466,13 @@ function leviathanHunt(s) {
 // tanker follows a damped spring and must itself reach the berth.
 function reservoir(fleet) {
   const r = fleet.rain;
+  // One capacitor. A catch displaces the shield, and a burn cannot turn.
+  r.sail ??= 0;
+  r.charged ??= false;
+  r.burn ??= 0;
+  r.catches ??= 0;
+  r.sold ??= 0;
+  const heading = V().fromArray(r.heading || [0, 0, 0]);
   const people = [
     [
       "Silo Nine",
@@ -2675,6 +2682,23 @@ function reservoir(fleet) {
     0,
     2.6,
   );
+  // Folding photovoltaic vanes flank the ship. Draw each wing as one batch.
+  const panels = [];
+  for (let i = 0; i < 5; i++) {
+    const span = 1.95 - i * 0.24;
+    panels.push([0, 0, 0.5 + i, span, 0.07, 0.97, 0xe9a336]);
+    for (let j = -1; j <= 1; j++)
+      panels.push([span * j * 0.31, 0.05, 0.5 + i, span * 0.29, 0.025, 0.9, 0x3676a1]);
+  }
+  const vanes = [-1, 1].map((sign) => {
+    const wing = group(pilot, 0, 0.1, sign * 0.6);
+    if (sign < 0) wing.rotation.y = PI;
+    batch(wing, cube, panels, false, new T.MeshBasicMaterial());
+    return wing;
+  });
+  const thrust = mesh(pilot, dome, gold, -2, 0, 0, 1, 0.4, 0.4, true);
+  const pulse = torus(hub, 1, gold, 1);
+  let spread = 0, flare = 0;
   const spark = torus(hub, 4, ice, 0);
   const clock = group(base, 0, -4, 0);
   for (let k = 0; k < 5; k++)
@@ -2737,6 +2761,7 @@ function reservoir(fleet) {
     else target.copy(cities[r.next].position);
   }
   function checkpoint() {
+    r.heading = heading.toArray();
     r.pos = pos.toArray();
     r.vel = vel.toArray();
     r.water = cargo.toArray();
@@ -2749,7 +2774,8 @@ function reservoir(fleet) {
   }
   function reset() {
     health = 3;
-    front = guard = cool = 0;
+    front = guard = cool = r.sail = r.burn = 0;
+    r.charged = false;
     if (finale() && r.leg) pos.copy(buoys[r.leg - 1].position);
     else if (loaded() && !finale()) pos.copy(cities[r.next].position);
     else pos.set(0, 0, 10);
@@ -2792,6 +2818,34 @@ function reservoir(fleet) {
     cool = 4.2;
     note(23);
   }
+  function deploy() {
+    if (film || r.phase === "vote" || cool || r.charged) return;
+    r.sail = 0.55;
+    cool = 4.2;
+    note(18);
+  }
+  function launch() {
+    if (film || r.phase === "vote" || !r.charged) return;
+    if (assist) heading.copy(target).sub(pos);
+    else heading.copy(vel);
+    if (heading.length() < 0.1) {
+      tell("Start moving to aim the burn.");
+      return;
+    }
+    heading.normalize();
+    r.burn = 1.2;
+    r.charged = false;
+    note(36);
+  }
+  function settle() {
+    if (r.charged) {
+      r.sold++;
+      fleet.credits += 10;
+      tell("The dock bought your solar cell for 10 credits.");
+    }
+    r.charged = false;
+    r.burn = r.sail = 0;
+  }
   function leave() {
     if (film) return;
     r.active = false;
@@ -2802,9 +2856,13 @@ function reservoir(fleet) {
     air = tool("Supply convoy", () => dispatch(1));
   const next = tool("Next dome", cycle),
     screen = tool("Shield", defend);
+  const sail = tool("Open sail", deploy);
+  const burn = tool("Burn cell", launch);
   const exit = tool("Return to port", leave);
   const fly = tool("Manual flight", () => (assist = !assist));
   extraKey = (k) => {
+    if (k === "KeyB") deploy();
+    if (k === "KeyG") launch();
     if (k === "KeyC") cycle();
     if (k === "KeyQ") defend();
     if (k === "KeyF") fly.onclick();
@@ -2812,6 +2870,7 @@ function reservoir(fleet) {
   function press() {
     if (film || !contact || r.phase === "vote") return;
     contact = false;
+    settle();
     if (r.phase === "seek") {
       r.phase = "vote";
       vel.setScalar(0);
@@ -2894,9 +2953,11 @@ function reservoir(fleet) {
     }
   }
   $("#keys").textContent =
-    "W   Pursue    S   Brake    A D   Slide    Q   Shield    C   Select dome    F   Manual thrust    Space   Transfer";
+    "W   Pursue    S   Brake    A D   Slide    Q   Shield    B   Sail    G   Burn    C   Select dome    F   Manual thrust    Space   Transfer";
   journal = () =>
     "<h3>The Last Reservoir</h3><p>Chase a dome with W. Guidance slows you as you close. For manual flight, toggle F and use WASD. Brake near your destination. Your tanker has to enter the berth too. Use Q before the red wave touches you. Three hits reset the current leg. Restored cisterns increase the strength of the tow. Convoys increase speed. Each delivery pays 20 credits. Each cistern repairs three more hull per future landing. Each convoy adds three credits. An even split grants an extra three of both.</p>" +
+    "<h3>Solar sailing</h3><p>Open the sail with B in the last half second before impact. The sail and shield share a charger. Open early and you risk a hull hit. Dock with a charged cell to sell it for 10 credits, or press G for a straight burn. Guidance aims at the berth. In manual flight, aim with your velocity. Brake with S to cut the burn. The tanker will swing wide.</p><p>Fronts caught " +
+    r.catches + "    Solar income " + r.sold * 10 + " credits</p>" +
     r.routes
       .map(
         (v) =>
@@ -2936,6 +2997,13 @@ function reservoir(fleet) {
         );
       wish.x += dx * rate;
     } else wish.set(dx, 0, -dz).clampLength(0, 1).multiplyScalar(rate);
+    if (r.burn > 0) {
+      if (dz < -0.1) r.burn = 0;
+      else {
+        wish.addScaledVector(heading, 28 * Math.min(1, r.burn * 3));
+        r.burn = max(0, r.burn - dt);
+      }
+    }
     vel.lerp(wish, 1 - exp(-dt * (loaded() ? 2.3 : 3.8)));
     pos.addScaledVector(vel, dt).clampLength(0, 155);
     if (loaded()) {
@@ -2945,7 +3013,15 @@ function reservoir(fleet) {
         .multiplyScalar(exp(-dt * 4));
       cargo.addScaledVector(drift, dt);
     }
-    if (prev > 0 && pos.length() <= waveDistance() && !guard) {
+    const impact = prev > 0 && pos.length() <= waveDistance();
+    if (impact && r.sail > 0) {
+      r.charged = true;
+      r.catches++;
+      r.sail = 0;
+      flare = 0.6;
+      note(34);
+      tell("Solar cell charged. Dock for 10 credits or burn with G.");
+    } else if (impact && !guard) {
       flash = 0.55;
       if (--health <= 0) {
         r.failures++;
@@ -2956,6 +3032,7 @@ function reservoir(fleet) {
       vel.addScaledVector(temp.copy(pos).normalize(), 13);
       note(0);
     }
+    r.sail = max(0, r.sail - dt);
     if (front >= period()) front = 0;
   }
   return (dt) => {
@@ -2970,7 +3047,10 @@ function reservoir(fleet) {
       vel.setScalar(0);
     }
     contact = !vote && dist() < radius() && vel.length() < 10;
-    const eta = (pos.length() - waveDistance()) / 28;
+    // Project relative radial motion for the sail cue. The actual hit uses
+    // the swept crossing above, even on a curved approach.
+    const closing = 28 - pos.dot(vel) / max(0.001, pos.length());
+    const eta = (pos.length() - waveDistance()) / max(1, closing);
     const urgent = eta >= 0 && eta < 1.25 && !guard && !cool;
     rotor.rotation.y = t * 0.032;
     pilot.position.copy(pos);
@@ -2978,6 +3058,21 @@ function reservoir(fleet) {
     if (vel.length() > 0.1) pilot.rotation.y = Math.atan2(-vel.z, vel.x);
     pilot.rotation.z = sin(t * 3) * 0.06 + flash;
     field.visible = guard > 0;
+    spread += ((r.sail ? 1 : r.charged ? 0.36 : 0) - spread) * (1 - exp(-dt * 18));
+    for (const wing of vanes) {
+      wing.visible = spread > 0.02;
+      wing.scale.z = max(0.01, spread);
+      wing.rotation.x = -0.82 * (1 - spread) + 0.08 * sin(t * 13);
+    }
+    thrust.visible = r.burn > 0;
+    thrust.scale.x = 2.7 + 0.35 * sin(t * 40);
+    thrust.position.x = -1.9 - thrust.scale.x;
+    flare = max(0, flare - dt);
+    // The gold sight contracts to the fixed cyan ring at the sail cue.
+    const sight = urgent && !r.charged && eta >= 0.5;
+    pulse.visible = flare > 0 || sight;
+    pulse.position.copy(pos).y = 1;
+    pulse.scale.setScalar(sight ? 4 + (eta - 0.5) * 17 : 2 + (0.6 - flare) * 24);
     well.rotation.y = t;
     tanker.visible = cable.visible = loaded();
     if (loaded()) {
@@ -3010,6 +3105,8 @@ function reservoir(fleet) {
     air.hidden = land.hidden = !vote;
     next.hidden = r.phase !== "seek" || r.routes.length === 5;
     screen.hidden = fly.hidden = vote;
+    sail.hidden = vote || r.charged || cool > 0;
+    burn.hidden = vote || !r.charged;
     fly.textContent = assist ? "Manual flight" : "Guide flight";
     screen.textContent = guard
       ? "Protected"
@@ -3024,7 +3121,13 @@ function reservoir(fleet) {
       vote
         ? "Cisterns strengthen the tow. Convoys increase speed."
         : urgent
-          ? "Shield now with Q"
+          ? r.charged
+            ? "Shield now with Q"
+            : eta <= 0.5
+              ? "Shield now with Q or catch with B"
+              : "Shield now with Q or press B when the rings meet"
+          : r.sail > 0 ? "Sail open"
+          : r.burn > 0 ? "Burn active. Brake with S."
           : contact
             ? "Press Space to link with " + name
             : assist
@@ -3041,6 +3144,7 @@ function reservoir(fleet) {
             "    " +
             Math.ceil(dist()) +
             " m    " +
+            (r.charged ? "G to burn or dock for 10 credits    " : "") +
             (guard
               ? "Shield active"
               : eta >= 0
@@ -3063,7 +3167,7 @@ function reservoir(fleet) {
       checkpoint();
       shot(
         "The Last Reservoir",
-        "Six communities drift beyond the rain pumps. Bring their water back to the ground or send it after the fleet. Press Q when the red wave reaches your ship.",
+        "Six communities drift beyond the rain pumps. Bring their water back to the ground or send it after the fleet. Shield with Q or catch the red wave with B in the last half second.",
         cities[r.next].getWorldPosition(V()),
         7,
         15,

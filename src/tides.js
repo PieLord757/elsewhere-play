@@ -784,6 +784,7 @@ function tideSaga(pos, brother, face) {
   const other = tool("Second", () => decide(1));
   const old = extraKey;
   extraKey = (k) => {
+    if (windward.live() && k === "KeyQ") return windward.trace();
     if (windward.live() && k === "KeyC") return windward.cycle();
     if (k === "KeyC") strait.active() ? strait.sing() : sound();
     else old?.(k);
@@ -2165,9 +2166,102 @@ function windArchive(state, face, restoreRoute) {
   rays.rotation.x = PI / 2;
   const companion = mesh(scene, round, amber, 0, 0, 0, 0.61, 1, 0.61, true);
   const wake = group();
-  const wing = [-1, 1].map((d) =>
-    mesh(wake, round, amber, d * 1.12, 0, 0, 1.4, 0.12, 0.51, true),
+  // The same courier accompanies the passenger once the ropes are cut.
+  const letters = [
+    "Mina drew two figures beneath a bunk. One had wings. She insists the other was you.",
+    "Rook saved the torn page. The ink lists eight dinners, seven fares and a coat for Ada.",
+    "A map of the stairs. Kit marked each step that creaks, so Ada could reach the kitchen unseen.",
+    "Tess left a tooth in the envelope. The date proves the captain charged her a year too soon.",
+    "A floor plan in blue thread. Linn stitched two hammocks where the captain kept his trunks.",
+    "Orla sent back her stripes. A captain ought to know how many children are aboard.",
+    "Pax drew a tune on the paper. The last four notes sound just like your brother calling you home.",
+    "Ada wrote a ticket for Ivo. The destination reads wherever my family is.",
+  ];
+  s.post ??= {};
+  const stamps = () => s.post[s.pick] || 0;
+  const tracing = () => s.stage === "hunt" && !!s.tracing;
+  const sprint = () => (s.pick + stamps()) % 2 === 0;
+  const pathAngle = () => clock * (0.38 + s.pick * 0.018) + stamps() * 2;
+  const bird = group(wake);
+  batch(
+    bird,
+    round,
+    [
+      [0, 0, 0, 0.46, 0.42, 1.38, 0xfff0cf],
+      [0, 0.24, 0.99, 0.26, 0.3, 0.68, 0xeacbaa, -0.46],
+      [0, 0.48, 1.48, 0.32, 0.31, 0.39, 0xfffcdf],
+      [0, 0.68, 1.48, 0.24, 0.14, 0.26, rust],
+      [0, 0.46, 1.97, 0.13, 0.1, 0.49, 0xffc541],
+      ...[-1, 1].flatMap((d) => [
+        [d * 0.245, 0.5, 1.61, 0.064, 0.069, 0.069, 0x251d28],
+        [d * 0.18, 0.08, -1.37, 0.27, 0.1, 0.86, 0x3e4655, 0.1, -d * 0.18],
+      ]),
+    ],
+    false,
   );
+  const wings = [-1, 1].map((d) => {
+    const root = group(bird, d * 0.24, 0.08, 0.27),
+      tip = group(root, d * 1.27, 0, 0);
+    batch(
+      root,
+      round,
+      seq(7, (i) => [
+        d * (0.12 + i * 0.18),
+        0,
+        -0.07 * i,
+        0.4,
+        0.16,
+        0.72,
+        0xfff8d7,
+      ]),
+      false,
+    );
+    batch(
+      tip,
+      round,
+      seq(8, (i) => [
+        d * (0.32 + i * 0.115),
+        0,
+        -0.86 + i * 0.146,
+        0.88,
+        0.075,
+        0.19,
+        i < 5 ? 0x354157 : 0xffe9c8,
+        0,
+        d * (0.95 - i * 0.095),
+      ]),
+      false,
+    );
+    return { root, tip, d };
+  });
+  const seal = ring(wake, 0, 0, 0, 4, aqua);
+  const letter = box(bird, 0xffae52, 0, -0.42, 0.15, 0.85, 0.47, 0.09, true);
+  function trace() {
+    if (!live() || film || s.stage !== "hunt" || s.lines || stamps() === 3)
+      return;
+    s.tracing = !s.tracing;
+    refocus();
+    saved();
+  }
+  function catchLetter() {
+    if (!tracing() || film || p.distanceTo(target) > 13) return;
+    if (!keys.KeyW || !!(keys.ShiftLeft || keys.ShiftRight) !== sprint()) {
+      tell(
+        sprint()
+          ? "Hold Shift and W to catch up."
+          : "Release Shift and keep flying with W.",
+      );
+      return;
+    }
+    s.post[s.pick] = stamps() + 1;
+    note(12 + stamps() * 4);
+    if (stamps() === 3) {
+      s.tracing = false;
+      shot(row()[0] + " sent a letter", letters[s.pick], target.clone(), 6, 6);
+    }
+    refocus();
+    saved();
+  }
   const village = () => {
     cells.forEach((n, i) => {
       const rec = s.rescued.find((a) => a.id === i);
@@ -2192,7 +2286,17 @@ function windArchive(state, face, restoreRoute) {
     } while (s.rescued.some((a) => a.id === s.pick));
   };
   function aim() {
-    if (s.stage === "hunt") {
+    if (tracing()) {
+      const [, x, y, z] = row(),
+        phase = pathAngle(),
+        side = (stamps() === 1 ? -1 : 1) * 0.29,
+        along = 0.27 + stamps() * 0.26;
+      target.set(
+        x * along - z * side + 24 * sin(phase),
+        y + (stamps() === 1 ? 16 : -13) + 9 * sin(phase * 2),
+        z * along + x * side + 24 * cos(phase),
+      );
+    } else if (s.stage === "hunt") {
       const [, x, y, z] = row();
       target.set(
         x + 24 * sin(clock * 0.34),
@@ -2234,7 +2338,7 @@ function windArchive(state, face, restoreRoute) {
     restoreRoute();
   }
   function cycle() {
-    if (!live() || film) return;
+    if (!live() || film || tracing()) return;
     if (s.stage === "hunt" && !s.lines) {
       next();
       saved();
@@ -2248,6 +2352,7 @@ function windArchive(state, face, restoreRoute) {
     if (film || s.stage !== "choose") return;
     s.safe = safe;
     s.stage = safe ? "safe" : "carry";
+    s.ward = stamps() === 3;
     s.hp = 3;
     s.pulse = 0;
     pulse = 0;
@@ -2265,7 +2370,13 @@ function windArchive(state, face, restoreRoute) {
     );
   }
   function release() {
-    if (film || !live() || s.stage !== "hunt" || p.distanceTo(target) > 18)
+    if (
+      tracing() ||
+      film ||
+      !live() ||
+      s.stage !== "hunt" ||
+      p.distanceTo(target) > 18
+    )
       return;
     if (!aligned) {
       tension = 0.42;
@@ -2293,7 +2404,10 @@ function windArchive(state, face, restoreRoute) {
     }
     if (s.stage !== "carry") return;
     const who = row();
-    s.rescued.push({ id: s.pick, safe: s.safe });
+    const bonus = s.ward ? 4 : 0;
+    state.amber += bonus;
+    s.rescued.push({ id: s.pick, safe: s.safe, bonus });
+    s.ward = false;
     state.amber += s.safe ? 3 : 6;
     s.lines = 0;
     s.armored = false;
@@ -2305,6 +2419,7 @@ function windArchive(state, face, restoreRoute) {
     shot(
       who[0] + " at the hostel",
       who[5] +
+        (bonus ? " The intact letter earns four extra amber." : "") +
         (s.stage === "vote"
           ? " The hostel is full. Do we keep it above the bay or fly it out to find more survivors?"
           : " Another airship answers."),
@@ -2331,6 +2446,7 @@ function windArchive(state, face, restoreRoute) {
   }
   const open = voyageTool("The eighth ticket", begin),
     back = tool("Pause rescue", pause),
+    post = tool("Follow courier", trace),
     select = tool("Another survivor", cycle),
     guard = tool("Veil", cycle),
     safe = tool("Seek the lens", () => choose(true)),
@@ -2342,18 +2458,20 @@ function windArchive(state, face, restoreRoute) {
     open.hidden = live() || !available || !!s.end;
     open.textContent = s.where ? "Resume rescue" : "The eighth ticket";
     back.hidden = !live();
-    select.hidden = !live() || s.stage !== "hunt" || !!s.lines;
+    post.hidden = !live() || s.stage !== "hunt" || !!s.lines || stamps() === 3;
+    post.textContent = tracing() ? "Return to ship" : "Follow courier";
+    select.hidden = !live() || s.stage !== "hunt" || !!s.lines || tracing();
     guard.hidden = !live() || s.stage !== "carry" || s.armored;
     safe.hidden = risk.hidden = !live() || s.stage !== "choose";
     keep.hidden = leave.hidden = !live() || s.stage !== "vote";
     ship.visible = halo.visible =
-      live() && ["hunt", "choose"].includes(s.stage);
+      live() && !tracing() && ["hunt", "choose"].includes(s.stage);
     lamp.copy(empty);
     if (s.end === "Voyage")
       lamp.add(V(47 * sin(elapsed * 0.13), 8, 47 * cos(elapsed * 0.13)));
     pier.position.copy(lamp);
     pier.visible = live() || !!s.rescued.length;
-    wake.visible = live() && ["carry", "safe"].includes(s.stage);
+    wake.visible = live() && (tracing() || ["carry", "safe"].includes(s.stage));
     companion.visible = live() && s.stage === "safe";
     cloud.visible = live() && s.stage === "carry" && !s.armored;
   }
@@ -2364,7 +2482,7 @@ function windArchive(state, face, restoreRoute) {
     aim();
     const distance = p.distanceTo(target),
       hunt = s.stage === "hunt",
-      near = distance < (hunt ? 18 : 15);
+      near = distance < (tracing() ? 13 : hunt ? 18 : 15);
     const voting = s.stage === "vote" || s.stage === "choose";
     const a = clock * (1.9 + s.pick * 0.12) * (s.lines ? -1 : 1);
     aligned = cos(a) > 0.92 && tension <= 0;
@@ -2380,12 +2498,25 @@ function windArchive(state, face, restoreRoute) {
     needle.position.set(4.5 * sin(a), 4.5 * cos(a), 0);
     notch.scale.y = aligned ? 1.4 : 0.65;
     companion.position.copy(target);
-    wake.position
-      .copy(p)
-      .add(V(3 * sin(yaw + PI / 2), 2, 3 * cos(yaw + PI / 2)));
-    wing.forEach(
-      (w, j) => (w.rotation.z = (j ? 1 : -1) * 0.68 * sin(11 * clock)),
-    );
+    if (tracing()) {
+      wake.position.copy(target);
+      bird.rotation.y = pathAngle() + PI / 2;
+      bird.rotation.z = 0.28;
+      seal.lookAt(cam.position);
+      seal.material.color.set(sprint() ? aqua : amber);
+    } else {
+      wake.position.set(p.x + 3.4 * cos(yaw), p.y + 2, p.z - 3.4 * sin(yaw));
+      bird.rotation.y = yaw + PI;
+      bird.rotation.z = 0.12 * sin(clock * 3);
+    }
+    seal.visible = tracing();
+    letter.visible = tracing() || !!s.ward;
+    const beat = clock * (tracing() && sprint() ? 10 : 6);
+    bird.position.y = 0.24 * sin(beat - 1);
+    wings.forEach(({ root, tip, d }) => {
+      root.rotation.z = d * (0.22 + 0.63 * sin(beat));
+      tip.rotation.z = d * (-0.23 + 0.49 * sin(beat - 0.94));
+    });
     sky.material.uniforms.night.value = 0.59;
     sun.intensity = 1.96;
     const fronts = ["Veil", "Surge", "Glide"],
@@ -2406,7 +2537,10 @@ function windArchive(state, face, restoreRoute) {
         s.pulse++;
         const fast = keys.ShiftLeft || keys.ShiftRight;
         if (![shield > 0, !!fast && !!keys.KeyW, !fast][idx]) {
-          s.hp--;
+          if (s.ward) {
+            s.ward = false;
+            tell("The courier took the hit. The letter is gone.");
+          } else s.hp--;
           note(0);
           if (!s.hp) {
             s.breaks++;
@@ -2425,11 +2559,15 @@ function windArchive(state, face, restoreRoute) {
       s.rescued.length +
         " of 8 aboard    " +
         (hunt
-          ? s.lines + " of 2 lines"
+          ? tracing()
+            ? "Letter " + (stamps() + 1) + " of 3    Q to leave"
+            : s.lines +
+              " of 2 lines" +
+              (stamps() === 3 ? "    Letter sealed" : "")
           : s.armored
             ? "Lens active"
             : s.stage === "carry"
-              ? "Strength " + s.hp
+              ? "Strength " + s.hp + (s.ward ? "    Courier guard" : "")
               : "Hostel"),
     );
     info(
@@ -2453,19 +2591,29 @@ function windArchive(state, face, restoreRoute) {
             ? "Three amber with the lens or six through the storm."
             : !fly
               ? "Spread your wings. Press F to track."
-              : hunt
-                ? near
-                  ? aligned
-                    ? "Cut now"
-                    : "Wait for the bead to reach gold."
-                  : "Intercept " + row()[0] + ". Press F and hold W."
-                : near
-                  ? "Press Space to land."
-                  : s.stage === "safe"
-                    ? "Retrieve the blue lens from the far side of the bay."
-                    : s.armored
-                      ? "Return to the floating hostel."
-                      : "Red needs C. Blue needs Shift and W. Gold needs a glide.",
+              : tracing()
+                ? (sprint() ? "Hold Shift and W." : "Hold W without Shift.") +
+                  (near
+                    ? " Press Space now."
+                    : " Press F to track the courier.")
+                : hunt
+                  ? near
+                    ? aligned
+                      ? "Cut now"
+                      : "Wait for the bead to reach gold."
+                    : "Intercept " +
+                      row()[0] +
+                      ". Press F and hold W." +
+                      (!s.lines && stamps() < 3
+                        ? " Try Q for a courier guard."
+                        : "")
+                  : near
+                    ? "Press Space to land."
+                    : s.stage === "safe"
+                      ? "Retrieve the blue lens from the far side of the bay."
+                      : s.armored
+                        ? "Return to the floating hostel."
+                        : "Red needs C. Blue needs Shift and W. Gold needs a glide.",
     );
     action(
       ride
@@ -2475,13 +2623,15 @@ function windArchive(state, face, restoreRoute) {
           : !fly
             ? "Spread wings"
             : near
-              ? hunt
-                ? aligned
-                  ? "Cut now"
-                  : "Wait"
-                : s.stage === "safe"
-                  ? "Take lens"
-                  : "Land"
+              ? tracing()
+                ? "Catch letter"
+                : hunt
+                  ? aligned
+                    ? "Cut now"
+                    : "Wait"
+                  : s.stage === "safe"
+                    ? "Take lens"
+                    : "Land"
               : "Fold wings",
       ride
         ? change
@@ -2490,9 +2640,11 @@ function windArchive(state, face, restoreRoute) {
           : !fly
             ? change
             : near
-              ? hunt
-                ? release
-                : dock
+              ? tracing()
+                ? catchLetter
+                : hunt
+                  ? release
+                  : dock
               : change,
     );
     return target;
@@ -2503,9 +2655,15 @@ function windArchive(state, face, restoreRoute) {
     restore,
     tick,
     cycle,
+    trace,
     waiting: () => s.stage === "vote" || s.stage === "choose",
     log: () =>
-      "<h3>The eighth ticket</h3><p>Press F to aim. Fly with W. Cut two lines on each airship as the bead passes gold. C selects another survivor before the first cut. A safe rescue makes future storms slower. Each fast rescue pays twice as much amber. Hold Shift and W in blue, release Shift in gold, press C when the red ring closes. Pause to return to the Union.</p>" +
+      "<h3>The eighth ticket</h3><p>Press F to aim. Fly with W. Cut two lines on each airship as the bead passes gold. C selects another survivor before the first cut. A safe rescue makes future storms slower. Each fast rescue pays twice as much amber. Hold Shift and W in blue, release Shift in gold, press C when the red ring closes. Pause to return to the Union.</p><p>Before the first cut, Q follows the courier or returns to the rescue. Catch three scraps with Space while flying. Use Shift and W in blue. Release Shift in gold. The letter absorbs one storm hit or earns four extra amber on arrival.</p>" +
+      letters
+        .map((text, i) =>
+          s.post[i] === 3 ? "<p>" + pages[i][0] + "    " + text + "</p>" : "",
+        )
+        .join("") +
       s.rescued
         .map((a) => "<p>" + pages[a.id][0] + "    " + pages[a.id][5] + "</p>")
         .join("") +

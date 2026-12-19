@@ -376,9 +376,24 @@ $("#choose").onclick = () => {
   else if (expedition) changeRun(0);
   else document.body.classList.toggle("switching");
 };
+let detailMode = 0;
+function chooseDetail(next) {
+  detailMode = isSoftware ? 2 : next;
+  graphics.select(detailMode === 2 ? 2 : 0);
+  quality = detailMode !== 2;
+  $("#quality").textContent = [
+    "Graphics auto",
+    "Graphics high",
+    "Graphics light",
+  ][detailMode];
+  resize();
+  shadowBudget();
+}
 $("#quality").onclick = () => {
-  quality = !quality;
-  $("#quality").textContent = quality ? "FX auto" : "FX off";
+  chooseDetail((detailMode + 1) % 3);
+  try {
+    localStorage.setItem("elsewhere.graphics", String(detailMode));
+  } catch {}
 };
 function missionIntro() {
   if (!expedition) {

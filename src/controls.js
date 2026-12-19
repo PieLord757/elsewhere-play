@@ -48,6 +48,8 @@ function requestFrontier(open) {
   bellRequested = floodRequested = bossRequested = lessonRequested = false;
   start(mode);
 }
+let settleUntil = 0,
+  openingFilm = null;
 function start(i) {
   if (
     !sagaActive() ||
@@ -85,6 +87,8 @@ function start(i) {
   scenery.length = 0;
   leafTiles.length = 0;
   graphics.reset();
+  settleUntil = time + 3;
+  openingFilm = null;
   localClock.flush();
   lastActivity = -Infinity;
   canvas.style.cursor = "";
@@ -361,7 +365,19 @@ onkeydown = (e) => {
     return;
   }
   if (e.code === "KeyL") return freeLook();
-  if (e.code === "KeyE" && !isBoardView() && !shifting) {
+  if (
+    e.code === "KeyE" &&
+    !isBoardView() &&
+    !shifting &&
+    !(
+      mode === 0 &&
+      sagaActive() &&
+      book.kingdom?.manifest?.active &&
+      !frontierRequested &&
+      !floodRequested &&
+      !bellRequested
+    )
+  ) {
     const hover = showTargets();
     (hover || selected)?.fn();
     return;
@@ -507,10 +523,19 @@ function frame(now) {
     beat = time + 1.8;
     note([0, 7, 12, 16, 19, 24][Math.floor(r(0, 6))], 5);
   }
+  if (openingFilm && film !== openingFilm) {
+    openingFilm = null;
+    settleUntil = max(settleUntil, time + 1);
+  }
   if (
     graphics.sample(
       time,
-      !document.hidden && $("#book").hidden && $("#options").hidden,
+      !detailMode &&
+        !openingFilm &&
+        time >= settleUntil &&
+        !document.hidden &&
+        $("#book").hidden &&
+        $("#options").hidden,
     )
   ) {
     resize();
@@ -551,6 +576,9 @@ chambersMode =
   new URLSearchParams(location.search).get("chapter") === "chambers";
 skyChapter =
   !expedition && new URLSearchParams(location.search).get("chapter") === "sky";
+const landing = $("#landing");
+const statusLine = landing.querySelector("span");
+statusLine.textContent = "Building the world";
 if (!Number.isInteger(expedition) || expedition < 1 || expedition > 144)
   expedition = 0;
 start(
@@ -563,4 +591,38 @@ start(
   ) - 1,
 );
 if (voyageLink) enterVoyage();
-requestAnimationFrame(frame);
+let preference = 0;
+try {
+  preference = Number(localStorage.getItem("elsewhere.graphics"));
+} catch {}
+if (isSoftware || preference === 1 || preference === 2)
+  chooseDetail(preference);
+else $("#quality").textContent = "Graphics auto";
+if (isSoftware) $("#quality").disabled = true;
+
+// Wait for assets together so the first camera sweep does not compile every
+// placeholder material again when the environment arrives. Bound network waits.
+statusLine.textContent = "Loading light and textures";
+const waitForAssets = Promise.allSettled([
+  ...skyProbes.values(),
+  ...specimens.values(),
+  ...openingTextures,
+]);
+let openingTimer;
+Promise.race([
+  waitForAssets,
+  new Promise((resolve) => {
+    openingTimer = setTimeout(resolve, 4500);
+  }),
+]).then(() => {
+  clearTimeout(openingTimer);
+  openingTextures.length = 0;
+  statusLine.textContent = "Preparing the first view";
+  requestAnimationFrame((now) => {
+    time = now * 0.001;
+    settleUntil = time + 3;
+    openingFilm = film;
+    frame(now);
+    requestAnimationFrame(() => landing.dismiss());
+  });
+});

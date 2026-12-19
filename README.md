@@ -2,39 +2,41 @@
 
 ## Campaign journeys
 
-These stories use your main campaign saves. Complete your current delivery before starting a journey. Press J to see the journal and active play time.
+These stories use your main campaign saves. Complete your current delivery before starting a journey. Press J to see the journal and active play time. Use Menu to select Auto, High or Light graphics. Software rendering requires Light.
 
 ### Soulshift
 
+[Inspect the 56 animated animals](https://sathwik.com/elsewhere-play/wildlife/). Run `node wildlife-view.cjs ../wildlife/index.html` from `src` to rebuild this viewer.
+
 [Play The Walking City](https://sathwik.com/elsewhere-play/soulshift/?chapter=voyage). A town rides on a giant stag. Six camps ask you to choose between passengers and supplies. Your cargo changes the settlement you see on its back.
 
-Press C to call the first fox. Click it to shift. Use F to aim and W to move. Press Space when the trail or attack cue appears.
+Press C to call the first fox. Click it to shift. Use F to aim and W to move. Press Space when the trail or attack cue appears. Select Track fox at camp. Walk close without sprinting. Offer a hand with Space. Lead the animal home for three amber or take it aboard to guard you.
 
 ### Worlds Within
 
 [Play The Rainmaker Line](https://sathwik.com/elsewhere-play/worlds-within/?chapter=voyage). Take the train through six districts. Deliver rain to a neighborhood or fuel its foundry. Each stop changes the train or the streets you return to.
 
-Hold W to accelerate. Brake with S. Switch tracks with A and D. Press Q at a blue signal. Use Space to dock.
+Hold W to accelerate. Brake with S. Switch tracks with A and D. Press Q at a blue signal. Use Space to dock. Switch onto the purple rain track. Open the scoop with C and close it before the arch. Press F to spend two tanks on repairs.
 
 ### Afterlife
 
 [Play The Eighth Ticket](https://sathwik.com/elsewhere-play/afterlife/?chapter=voyage). Seven names appear on the manifest. Eight passengers are calling. Cut the tethers on drifting airships and choose who gets a safer passage.
 
-Press Space to fly. Use F to aim. Hold W to approach. Cut when the bead reaches gold. Press C as the red ring closes.
+Press Space to fly. Use F to aim. Hold W to approach. Cut when the bead reaches gold. Press C as the red ring closes. Press Q before cutting the tethers to follow a courier. Catch three letters to earn protection or a bonus.
 
 ### Eons
 
 [Play The Missing Forty](https://sathwik.com/elsewhere-play/eons/?chapter=voyage). Find forty missing passengers across eight crews. Each rescue changes who can help on the next crossing. Your votes determine what the ports produce.
 
-Press F to face the signal. Walk with W. Change era with Q. Press Space to rescue or land. Use E to repel shadows.
+Press F to face the signal. Walk with W. Change era with Q. Press Space to rescue or land. Use E to repel shadows. Each crew can use one time power. Press T to freeze shadows for eight seconds or H to bring your crew back to the dock.
 
 ### Falling Up
 
 [Play The Last Reservoir](https://sathwik.com/elsewhere-play/falling-up/?chapter=voyage). Tow water to six drifting habitats. Rebuild cisterns or send supplies with the convoy. The final four locks change with your choices.
 
-Hold W to intercept. Use F for manual flight. Press Q before a solar front hits. Bring the tanker into the berth with you.
+Hold W to intercept. Use F for manual flight. Press Q before a solar front hits. For a riskier approach, press B during the last half second to charge a cell. Press G to boost or deliver the cell for ten credits. Brake with S.
 
-From `src`, run `for test in voyage riverDepth fleetDepth packDepth cityDepth tideDepth; do node simulate.cjs --$test || exit 1; done`. Run `node build.cjs`, then `CHAPTERS=voyage node render.test.cjs` and `node launcher.test.cjs`. The tests check route entry, gameplay, recovery and saved decisions.
+From `src`, run `for test in voyage riverDepth fleetDepth packDepth cityDepth tideDepth courier rain hour; do node simulate.cjs --$test || exit 1; done`. Run `node build.cjs`, then `CHAPTERS=voyage node render.test.cjs` and `node launcher.test.cjs`. Run `node wildlife.test.cjs` for the rigs and `COLD=stall CHAPTERS=voyage node render.test.cjs` to delay lighting and check startup graphics. The tests check route entry, gameplay, recovery and saved decisions.
 
 ## Five Trials
 

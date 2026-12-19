@@ -2601,7 +2601,171 @@ function walkingCity(floor, spawn, arch, shifting, campaign) {
   });
   const recall = tool("", call);
   const ready = () => !film && !shifting();
+  // The rescue is a detour from the first crossing of each camp. Use the
+  // campaign save for both rewards and expenditure, including mid-crossing.
+  const young = [
+    [1, "Soot", "A school ribbon trails from one ear."],
+    [2, "Reed", "A loop of fishing line cuts into his ankle."],
+    [5, "Bramble", "She keeps calling into the stump of a pine."],
+    [4, "Pip", "A wedding ring lies in the snow by his feet."],
+    [7, "Clover", "She has honey on her muzzle and a swollen nose."],
+    [11, "Ash", "He sleeps in the hollow of a muddy boot."],
+  ];
+  s.rescues ??= {};
+  s.wards ??= 0;
+  const canTrack = () => !s.stage && s.leg < young.length && !s.rescues[s.leg];
+  let cub,
+    nest,
+    trust = 0,
+    scare = 0;
+  const rescue = tool("", () => {
+    if (!ready() || !canTrack()) return;
+    if (s.tracking) {
+      s.tracking = null;
+      cub.visible = false;
+      place();
+      face();
+    } else {
+      s.tracking = "search";
+      beginTrail();
+    }
+    save();
+  });
+  const adopt = tool("Take aboard", () => finishTrail(true));
+  const escort = tool("Lead home", () => {
+    if (!ready() || s.tracking !== "trust" || !nearCub()) return;
+    s.tracking = "lead";
+    save();
+    face();
+  });
+  function beginTrail() {
+    const angle = s.leg * 2.4 + 0.85;
+    const point = (a, r) =>
+      clearMarker(at(origin.x + r * sin(a), origin.z + r * cos(a)), floor);
+    nest = point(angle + 1.8, 72);
+    if (!cub || cub.userData.camp !== s.leg) {
+      if (cub) world.remove(cub);
+      cub = creature(young[s.leg][0]);
+      cub.userData.camp = s.leg;
+      cub.scale.multiplyScalar(0.78);
+      world.add(cub);
+    }
+    cub.visible = true;
+    cub.position.copy(point(angle, 47));
+    trust = scare = 0;
+    engaged = false;
+    face();
+  }
+  const nearCub = () => p.distanceTo(cub.position) <= 7;
+  function finishTrail(aboard) {
+    if (!ready() || !canTrack() || !nearCub()) return;
+    if (
+      aboard ? s.tracking !== "trust" : s.tracking !== "lead" || gap(nest) > 7
+    )
+      return;
+    const name = young[s.leg][1];
+    s.rescues[s.leg] = aboard ? "city" : "den";
+    if (aboard) s.wards++;
+    else campaign.amber += 3;
+    s.tracking = null;
+    save();
+    cub.visible = false;
+    place();
+    shot(
+      name,
+      aboard
+        ? name + " takes the night watch. The next missed guard costs no heart."
+        : "Two bright eyes appear at the den. " +
+            name +
+            " runs to meet them. You find three pieces of amber in the bedding.",
+      aboard ? town.getWorldPosition(V()) : nest.clone(),
+      6,
+      aboard ? 12 : 5,
+    );
+  }
+  function rescueTick(dt) {
+    const [species, name, story] = young[s.leg];
+    const d = p.distanceTo(cub.position);
+    const leading = s.tracking === "lead";
+    const choosing = s.tracking === "trust";
+    const active = dt > 0 && !film;
+    const rushed = keys.ShiftLeft && inputs().length() > 0.1;
+    let moving = false;
+    if (active && !leading && !choosing) {
+      scare = max(0, scare - dt);
+      if (rushed && d < 17) {
+        if (!scare) note(1);
+        scare = 3;
+      }
+      trust = scare || d > 7 ? 0 : min(1, trust + dt / 2);
+    }
+    if (leading && active && d > 2.2 && d <= 18) {
+      const q = cub.position;
+      const old = q.clone();
+      q.lerp(p, min(1, (dt * 8) / d));
+      q.y = floor(q.x, q.z);
+      slideScenery(old, q, 0.4, 1);
+      q.y = floor(q.x, q.z);
+      moving = true;
+    }
+    cub.rotation.y = Math.atan2(cub.position.x - p.x, cub.position.z - p.z);
+    cub.tick(t, moving);
+    goalPoint.copy(leading && d <= 18 ? nest : cub.position);
+    signal.position.copy(goalPoint).y += 2.2;
+    signal.rotation.y = t;
+    signal.visible = guide.enabled = true;
+    guide.el.textContent = leading && d <= 18 ? "Den" : name;
+    border.position.copy(cub.position).y += 0.24;
+    border.visible = !leading;
+    border.scale.setScalar(1 + 4 * (1 - trust));
+    border.material.color.setHex(scare ? 0xdf5146 : 0x9affdc);
+    birdModel.visible = lockHouse.visible = false;
+    for (const item of guard) item.visible = false;
+    for (const item of glints) item.visible = false;
+    recall.hidden = true;
+    adopt.hidden = escort.hidden = !choosing || !nearCub();
+    const home = leading && gap(nest) <= 7 && nearCub();
+    btn.hidden = !(home || (!choosing && !leading && trust >= 1));
+    btn.textContent = leading ? "Release" : "Befriend";
+    $("#chapter").textContent = "The Walking City";
+    meter(
+      name +
+        "    " +
+        wildlife[species] +
+        "    " +
+        (leading
+          ? "Gap " + Math.round(d) + " m"
+          : choosing
+            ? story
+            : "Trust " + Math.round(trust * 100) + "%"),
+    );
+    info(headingTo(goalPoint) + "    F to aim    Shields " + s.wards);
+    goal(
+      leading
+        ? home
+          ? "Press Space to reunite the family."
+          : d > 18
+            ? "Go back. " + name + " lost sight of you."
+            : d > 10
+              ? "Slow down. Let " + name + " catch up."
+              : "Walk to the den. Keep " + name + " within 18 m."
+        : choosing
+          ? nearCub()
+            ? "Take aboard for one shield or lead home for three amber."
+            : "Return to " + name + "."
+          : scare
+            ? "Stop sprinting. " + name + " needs a moment."
+            : d > 7
+              ? "Walk to " +
+                name +
+                ". Do not sprint. H returns you to human form."
+              : trust >= 1
+                ? "Press Space to offer your hand."
+                : "Stay close to earn trust.",
+    );
+  }
   function call() {
+    if (s.tracking) return face();
     if (!ready() || !needed()) return face();
     if (closeCall > 0 && bird && (!bird.model || gap(bird.model.position) < 28))
       return face();
@@ -2611,10 +2775,17 @@ function walkingCity(floor, spawn, arch, shifting, campaign) {
     face();
   }
   function face() {
-    const q = needed() && bird?.model ? bird.model.position : goalPoint;
+    const q =
+      s.tracking && cub
+        ? s.tracking === "lead" && p.distanceTo(cub.position) <= 18
+          ? nest
+          : cub.position
+        : needed() && bird?.model
+          ? bird.model.position
+          : goalPoint;
     yaw = trailBearing(q, floor);
     pitch =
-      type() === 6 && !needed()
+      !s.tracking && type() === 6 && !needed()
         ? clamp(Math.atan2(q.y - p.y, max(4, gap(q))) - 0.12, -0.65, 0.61)
         : -0.14;
     pendingX = pendingY = 0;
@@ -2691,6 +2862,12 @@ function walkingCity(floor, spawn, arch, shifting, campaign) {
   function hurt() {
     clock = 0;
     note(1);
+    if (s.wards > 0) {
+      s.wards--;
+      save();
+      tell("A warning cry saves a heart.");
+      return;
+    }
     if (--hearts <= 0) {
       s.breaks++;
       save();
@@ -2700,6 +2877,15 @@ function walkingCity(floor, spawn, arch, shifting, campaign) {
   }
   function use() {
     if (!ready() || end() || lock > 0) return false;
+    if (s.tracking) {
+      if (s.tracking === "lead") finishTrail(false);
+      else if (s.tracking === "search" && trust >= 1 && nearCub()) {
+        s.tracking = "trust";
+        save();
+        note(23);
+      }
+      return false;
+    }
     if (needed()) {
       call();
       return false;
@@ -2761,6 +2947,13 @@ function walkingCity(floor, spawn, arch, shifting, campaign) {
       crew.tick(t, false);
       crew.wave(t, true);
     }
+    adopt.hidden = escort.hidden = true;
+    rescue.hidden = !canTrack();
+    if (canTrack())
+      rescue.textContent = s.tracking
+        ? "Leave trail"
+        : "Track " + wildlife[young[s.leg][0]].toLowerCase();
+    if (s.tracking) return rescueTick(live ? dt : 0);
     birdModel.visible = k === 6;
     lockHouse.visible = k === 5;
     if (k === 1) {
@@ -2853,7 +3046,8 @@ function walkingCity(floor, spawn, arch, shifting, campaign) {
         kin() +
         " crews    " +
         stores() +
-        " stores",
+        " stores" +
+        (s.wards ? "    Shields " + s.wards : ""),
     );
     goal(
       s.ending
@@ -2884,6 +3078,18 @@ function walkingCity(floor, spawn, arch, shifting, campaign) {
   journal = () =>
     "<h3>The Walking City</h3><p>" +
     stage()[4] +
+    "</p><p>Before the first crossing at each of six camps, track a lost animal. Walk close and gain trust. A night watch saves a heart on a missed guard. Escort the animal home instead for three amber. Leave trail abandons the current attempt.</p><p>Shields " +
+    s.wards +
+    Object.entries(s.rescues)
+      .map(
+        ([id, fate]) =>
+          "</p><p>" +
+          young[id][1] +
+          (fate === "city"
+            ? " joined the night watch."
+            : " returned to the den."),
+      )
+      .join("") +
     "</p><p>Press C to call the required animal. Click it to borrow its body. Use F to aim. Use Space to read scent or catch a raven. As a wolf or bear wait for gold before you use Space. Each crew widens that window. Every two stores add a heart. Your cargo earns amber at the final stop.</p>" +
     s.choices
       .map(
@@ -2896,6 +3102,7 @@ function walkingCity(floor, spawn, arch, shifting, campaign) {
     "</p>";
   place();
   p.copy(clearMarker(origin.clone(), floor));
+  if (s.tracking) beginTrail();
   tick(0, 0, null);
   face();
   if (!s.intro) {

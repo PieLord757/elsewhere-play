@@ -1,6 +1,7 @@
 // Each tile is periodic. Relief, weathering and highlights share the same pattern.
 // Keep albedo linear and tinted by instance colors. Channels R and G in the
 // second texture hold displacement (bump) and roughness respectively.
+const openingTextures = [];
 const surfaceLibrary = new Map();
 function makeSurface(kind) {
   const size = 256,
@@ -149,37 +150,49 @@ const measuredTiles = {
     "scan_bronze_normal.webp",
   ],
 };
+// Allocate final GPU dimensions once. Generate noise only when a source fails.
+function textureSlots(kind, size, scanned) {
+  const colors = scanned
+    ? [0xffc6c6c6, 0xff00d5ff, 0xffff8080]
+    : [0xffc6c6c6, 0xff00d580];
+  const slots = colors.map((color) => {
+    const pixels = new Uint32Array(size * size).fill(color);
+    const tex = new T.DataTexture(new Uint8Array(pixels.buffer), size, size);
+    tex.wrapS = tex.wrapT = scanned
+      ? T.RepeatWrapping
+      : T.MirroredRepeatWrapping;
+    tex.magFilter = T.LinearFilter;
+    tex.minFilter = T.LinearMipmapLinearFilter;
+    tex.generateMipmaps = true;
+    tex.anisotropy = 4;
+    tex.needsUpdate = true;
+    return tex;
+  });
+  surfaceLibrary.set(kind, slots);
+  return slots;
+}
+function fallbackSurface(kind, slots) {
+  makeSurface(kind).forEach((src, i) => {
+    const tex = slots[i],
+      size = tex.image.width,
+      w = src.image.width;
+    const data = new Uint32Array(tex.image.data.buffer);
+    const original = new Uint32Array(src.image.data.buffer);
+    for (let y = 0; y < size; y++) {
+      const row = Math.floor((y * w) / size) * w;
+      for (let x = 0; x < size; x++)
+        data[y * size + x] = original[row + Math.floor((x * w) / size)];
+    }
+    tex.needsUpdate = true;
+    src.dispose();
+  });
+}
 // Stable texture objects keep shader programs and instanced materials valid
 // while loading. Publish all maps at once, or retain the procedural fallback.
 function scannedTile(kind, urls) {
-  const [color, relief] = makeSurface(kind);
-  const normal = new T.DataTexture(new Uint8Array([128, 128, 255, 255]), 1, 1);
-  normal.wrapS = normal.wrapT = T.RepeatWrapping;
-  normal.magFilter = T.LinearFilter;
-  normal.minFilter = T.LinearMipmapLinearFilter;
-  normal.generateMipmaps = true;
-  normal.anisotropy = 4;
-  normal.needsUpdate = true;
-  const maps = [color, relief, normal];
-  surfaceLibrary.set(kind, maps);
   const size = 640;
-  // Three requires fixed dimensions after first use. Expand the placeholder.
-  for (const tex of maps) {
-    const { data, width } = tex.image;
-    const initial = new Uint32Array(data.buffer),
-      full = new Uint32Array(size * size);
-    for (let y = 0; y < size; y++) {
-      let row = Math.floor((y * width) / size) * width;
-      for (let x = 0; x < size; x++)
-        full[y * size + x] = initial[row + Math.floor((x * width) / size)];
-    }
-    tex.image = {
-      data: new Uint8Array(full.buffer),
-      width: size,
-      height: size,
-    };
-  }
-  Promise.all(
+  const maps = textureSlots(kind, size, true);
+  const ready = Promise.all(
     urls.map(
       (src) =>
         new Promise((resolve) => {
@@ -190,7 +203,7 @@ function scannedTile(kind, urls) {
         }),
     ),
   ).then((images) => {
-    if (images.some((i) => !i)) return;
+    if (images.some((i) => !i)) return fallbackSurface(kind, maps);
     const c = document.createElement("canvas");
     c.width = c.height = size;
     const ctx = c.getContext("2d", { willReadFrequently: true });
@@ -218,6 +231,7 @@ function scannedTile(kind, urls) {
       maps[j].userData.loaded = true;
     });
   });
+  openingTextures.push(ready);
   return maps;
 }
 function surfacePair(kind) {
@@ -225,31 +239,21 @@ function surfacePair(kind) {
   if (measuredTiles[kind]) return scannedTile(kind, measuredTiles[kind]);
   const sheet = sheets.find((s) => s.names.includes(kind));
   const size = 512;
-  const pair = makeSurface(kind);
-  surfaceLibrary.set(kind, pair);
-  if (!sheet) return pair;
-  // Allocate the final GPU dimensions once. Keep a procedural tile if a download fails.
-  for (const tex of pair) {
-    const { data, width } = tex.image,
-      full = new Uint32Array(size * size),
-      small = new Uint32Array(data.buffer);
-    for (let i = 0; i < full.length; i++)
-      full[i] = small[(i % size >> 1) + ((i / size) >> 1) * width];
-    tex.image = {
-      width: size,
-      height: size,
-      data: new Uint8Array(full.buffer),
-    };
-    tex.wrapS = tex.wrapT = T.MirroredRepeatWrapping;
+  if (!sheet) {
+    const pair = makeSurface(kind);
+    surfaceLibrary.set(kind, pair);
+    return pair;
   }
+  const pair = textureSlots(kind, size, false);
   sheet.ready ||= new Promise((resolve) => {
     const image = new Image();
     image.onload = () => resolve(image);
     image.onerror = () => resolve(null);
     image.src = new URL(sheet.src, sheetBase).href;
   });
+  openingTextures.push(sheet.ready);
   sheet.ready.then((image) => {
-    if (!image) return;
+    if (!image) return fallbackSurface(kind, pair);
     const tile = document.createElement("canvas");
     tile.width = tile.height = size;
     const ctx = tile.getContext("2d"),

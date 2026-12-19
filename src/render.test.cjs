@@ -24,7 +24,23 @@ function finish(code) {
     process.exit(code);
   }, 900);
 }
-function probe() {
+function probe(stress) {
+  // Replay a short shader and asset warmup at 8 fps on a fast GPU.
+  if (stress) {
+    const raf = window.requestAnimationFrame.bind(window);
+    let first,
+      count = 0,
+      last;
+    window.requestAnimationFrame = (cb) =>
+      raf((t) => {
+        if (last !== t) {
+          count++;
+          last = t;
+        }
+        first ??= t;
+        cb(first + Math.min(18, count) * 125 + Math.max(0, count - 18) * 16.67);
+      });
+  }
   const report = (msg) =>
     fetch("/result", { method: "POST", body: String(msg) }).then(
       async (response) => {
@@ -52,7 +68,43 @@ function probe() {
       source.set.call(this, url);
     },
   });
-  window.addEventListener("load", () => {
+  window.addEventListener("load", function ready() {
+    const cover = document.getElementById("landing");
+    if (cover && cover.style.opacity !== "0") {
+      if (performance.now() > 12000)
+        return report("Opening stuck on " + cover.innerText);
+      return setTimeout(ready, 30);
+    }
+
+    if (stress) {
+      const canvas = document.querySelector("canvas"),
+        initial = canvas.width;
+      document.querySelector("#skip").click();
+      let n = 0;
+      return requestAnimationFrame(function observe() {
+        if (++n < 30) return requestAnimationFrame(observe);
+        if (canvas.width !== initial)
+          return report(
+            "Opening resolution dropped " + initial + " to " + canvas.width,
+          );
+        const button = document.querySelector("#quality");
+        const fresh = location.pathname === "/eons/";
+        if (button.textContent !== (fresh ? "Graphics auto" : "Graphics high"))
+          return report("Unexpected initial quality");
+        if (fresh) button.click();
+        if (
+          button.textContent !== "Graphics high" ||
+          localStorage.getItem("elsewhere.graphics") !== "1"
+        )
+          return report("High preset unavailable");
+        button.click();
+        if (canvas.width >= initial) return report("Light preset failed");
+        button.click();
+        if (canvas.width !== initial) return report("Detail did not recover");
+        button.click();
+        report("ok");
+      });
+    }
     const chapter = new URLSearchParams(location.search).get("chapter");
     if (
       chapter &&
@@ -292,7 +344,12 @@ const server = http.createServer((req, res) => {
     res.end(
       html.replace(
         "<canvas>",
-        () => "<script>(" + probe + ")()</script><canvas>",
+        () =>
+          "<script>(" +
+          probe +
+          ")(" +
+          !!process.env.COLD +
+          ")</script><canvas>",
       ),
     );
     return;
@@ -301,6 +358,10 @@ const server = http.createServer((req, res) => {
     !offline &&
     [
       "/game.js",
+      ...fs
+        .readdirSync("..")
+        .filter((f) => f.endsWith("-cover.jpg"))
+        .map((f) => "/" + f),
       "/alpine.webp",
       "/harbor.hdr",
       "/cloud.hdr",
@@ -325,6 +386,11 @@ const server = http.createServer((req, res) => {
   ) {
     if (file.endsWith(".js"))
       res.setHeader("Content-Type", "application/javascript");
+    if (process.env.COLD && file.endsWith(".hdr"))
+      return setTimeout(
+        () => res.end(fs.readFileSync(".." + file)),
+        process.env.COLD === "stall" ? 9000 : 800,
+      );
     res.end(fs.readFileSync(".." + file));
     return;
   }

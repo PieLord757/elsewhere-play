@@ -2798,6 +2798,9 @@ function rainmakerLine(s) {
   scene.userData.rainmaker = true;
   const r = s.railway;
   const row = rainStations[r.leg];
+  r.water ??= 0;
+  r.showers ??= [];
+  r.dividend ??= 0;
   const green = r.votes.filter(Boolean).length,
     forge = r.votes.length - green;
   const skyColors = [
@@ -3041,6 +3044,44 @@ function rainmakerLine(s) {
       hoop.material = lamp.material = new T.MeshBasicMaterial({ color: cyan });
       return { hoop, lamp };
     });
+  // An optional shower crosses the less convenient rail before each signal.
+  const shower = group();
+  const drizzle = seeded(534);
+  const mistBand = batch(
+    shower,
+    round,
+    Array.from({ length: 15 }, (_, i) => [
+      2.6 * sin(i * 4),
+      7 + drizzle(),
+      1.4 * cos(i),
+      1.55,
+      0.78,
+      1.3,
+      i % 2 ? 0x8e80bb : 0xc7b5eb,
+    ]),
+    false,
+  );
+  const drops = batch(
+    shower,
+    cube,
+    Array.from({ length: 96 }, () => [
+      4.3 * drizzle() - 2.15,
+      0.5 + 6.2 * drizzle(),
+      2.8 * drizzle() - 1.4,
+      0.048,
+      0.24 + drizzle() * 0.54,
+      0.048,
+      0xe6c9ff,
+    ]),
+    false,
+    new T.MeshBasicMaterial(),
+  );
+  const vanes = [-1, 1].map((side) => {
+    const hinge = group(train, side * 0.72, 3.8, 5.5);
+    box(hinge, brass, side * 0.87, 0, 0, 1.8, 0.11, 4);
+    box(hinge, 0xe6aeff, side * 1.72, 0.06, 0, 0.13, 0.16, 4, true);
+    return hinge;
+  });
   const station = group();
   const stones = [],
     beams = [],
@@ -3160,6 +3201,26 @@ function rainmakerLine(s) {
     events[index] ? events[index].at - position : dock();
   const maxStop = () => 6 + forge;
   const distance = (loc) => Math.hypot(p.x - loc.x, p.z - loc.z);
+  let scoop = false,
+    caught = false,
+    spread = 0;
+  const showerLane = () =>
+    dir() === "left" ? 1 : dir() === "right" ? -1 : index % 2 ? 1 : -1;
+  const canCatch = () => !!events[index] && !r.showers.includes(index);
+  const toggleScoop = () => {
+    if (film || !drive() || (!scoop && (!canCatch() || remaining() <= 30)))
+      return;
+    scoop = !scoop;
+    note(scoop ? 16 : 13);
+  };
+  const repair = () => {
+    if (film || !drive() || health >= hp() || r.water < 2) return;
+    r.water -= 2;
+    health++;
+    save();
+    note(22);
+    tell("Two tanks cool the forge. One coupling restored.");
+  };
   const exit = () => {
     if (film) return;
     r.active = false;
@@ -3237,7 +3298,11 @@ function rainmakerLine(s) {
     const id = (r.leg * 7 + 3) % 20;
     if (!s.homes[id]) s.homes[id] = publicWater ? 1 : -1;
     else s.homes[id] = Math.sign(s.homes[id]) * min(6, abs(s.homes[id]) + 1);
-    s.coins += publicWater ? 2 : 4;
+    const payout = Math.floor(r.water / 2);
+    r.dividend += payout;
+    s.coins += (publicWater ? 2 : 4) + payout;
+    r.water = 0;
+    r.showers = [];
     const final = r.leg === 5;
     if (final) {
       r.stage = "end";
@@ -3259,22 +3324,33 @@ function rainmakerLine(s) {
   const left = tool("Left track", () => (lane = -1)),
     right = tool("Right track", () => (lane = 1));
   const chime = tool("Whistle", focus);
+  const catchRain = tool("Open scoop", toggleScoop);
+  const mend = tool("Repair hull", repair);
   const publicVote = tool("Share rain", () => decide(true)),
     foundryVote = tool("Feed foundry", () => decide(false));
   const leave = tool("Back to Lio", exit);
   extraKey = (k) => {
     if (k === "KeyB") exit();
     if (k === "KeyQ") focus();
-    if (k === "KeyF" && !drive()) face();
+    if (k === "KeyF") drive() ? repair() : face();
+    if (k === "KeyC") toggleScoop();
     if (drive() && k === "KeyA") lane = -1;
     if (drive() && k === "KeyD") lane = 1;
   };
   journal = () =>
     rainmakerLog(r) +
+    "<p>Optional rain run. Aim for the violet shower on the indicated track. Press C to open the scoop before the rain. Press C again to fold it before the signal. Pass safely to fill a tank. An open scoop strikes the arch.</p>" +
+    "<p>F spends two tanks to repair a coupling. In the yard each tank blocks one searchlight hit. The district buys each remaining pair for one coin at the vote.</p>" +
+    "<p>Water aboard " +
+    r.water +
+    ". Coins earned from rain " +
+    r.dividend +
+    ".</p>" +
     "<p>Each roof extends the station shield. Each foundry raises the safe speed. Three votes each gives the first town the final word. Every vote upgrades a street. B returns to the desk. You can resume at the last saved signal.</p><p>" +
     r.breaks +
     " unscheduled stops.</p>";
   function setback() {
+    scoop = caught = false;
     r.breaks++;
     health = hp();
     position = r.checkpoint;
@@ -3292,8 +3368,19 @@ function rainmakerLine(s) {
     if (keys.KeyS) cruise = false;
     const targetSpeed = keys.KeyS ? 0 : keys.KeyW || cruise ? 24 : 0;
     speed = mix(speed, targetSpeed, 1 - exp(-(targetSpeed ? 0.82 : 2.65) * dt));
+    const previous = remaining();
     position += speed * dt;
     x = mix(x, 2.75 * lane, 1 - exp(-5 * dt));
+    if (
+      canCatch() &&
+      previous > 30 &&
+      remaining() <= 30 &&
+      scoop &&
+      x * showerLane() > 1.7
+    ) {
+      caught = true;
+      note(28);
+    }
     if (dock() < 0) setback();
     if (events[index] && remaining() <= 0) {
       const k = dir();
@@ -3305,18 +3392,41 @@ function rainmakerLine(s) {
             : k === "call"
               ? bell > 0
               : speed <= maxStop() + 3;
+      const clipped = scoop;
+      if (safe && !clipped && caught) {
+        r.showers.push(index);
+        r.water++;
+        save();
+        note(23);
+      }
+      caught = scoop = false;
       index++;
-      if (!safe) {
+      if (!safe || clipped) {
         r.hits++;
         health--;
         flash = 0.4;
         if (!health) setback();
-        else tell("A coupling broke. Watch the next signal.");
+        else
+          tell(
+            clipped
+              ? "The scoop hit the arch. Close it with C after the shower."
+              : "A coupling broke. Watch the next signal.",
+          );
       } else if (index % 3 === 0) {
         r.checkpoint = events[index - 1].at;
         checkpoint();
       }
     }
+    shower.visible = canCatch() && remaining() > 28;
+    shower.position.set(showerLane() * 2.75, 0, 30 - remaining());
+    drops.position.y = -((timeOnLine * 6) % 0.7);
+    mistBand.position.x = 0.23 * sin(timeOnLine * 2);
+    spread = mix(spread, scoop ? 1 : 0, 1 - exp(-11 * dt));
+    vanes.forEach((hinge, i) => {
+      hinge.visible = spread > 0.01;
+      hinge.scale.x = spread;
+      hinge.rotation.z = (i ? 1 : -1) * (1.57 - spread);
+    });
     train.position.set(x, 0, 0);
     for (const wheel of wheels) wheel.rotation.x = -position / 0.53;
     rails.position.z = position % 20;
@@ -3354,6 +3464,19 @@ function rainmakerLine(s) {
         call: "Sound Q within 28 m",
       }[dir()] ||
       "Brake with S. Dock within 16 m at " + maxStop() + " or slower.";
+    const showerHint =
+      scoop && remaining() <= 30
+        ? "Close scoop with C!"
+        : caught
+          ? "Pass safely to keep rain"
+          : canCatch() && remaining() > 30
+            ? "Rain " +
+              (showerLane() < 0 ? "A" : "D") +
+              " in " +
+              Math.ceil(remaining() - 30) +
+              " m    " +
+              (scoop ? "Scoop open" : "C opens scoop")
+            : "";
     goal(next);
     meter(
       "Speed " +
@@ -3369,7 +3492,10 @@ function rainmakerLine(s) {
         Math.ceil(remaining()) +
         " m    " +
         (lane < 0 ? "Left" : "Right") +
-        " track",
+        " track    Water " +
+        r.water +
+        "    " +
+        showerHint,
     );
     action(ready ? "Dock" : cruise ? "Brake" : "Cruise", interact);
   }
@@ -3406,11 +3532,17 @@ function rainmakerLine(s) {
       abs(p.x * sin(sweep.rotation.y) + p.z * cos(sweep.rotation.y)) < 0.34
     ) {
       flash = 2.1;
-      r.work--;
-      r.hits++;
+      if (r.water > 0) {
+        r.water--;
+        note(17);
+        tell("A curtain of rain hid the cargo. One tank spent.");
+      } else {
+        r.work--;
+        r.hits++;
+        face();
+        tell("The searchlight caught you. Use Q to shield your cargo.");
+      }
       save();
-      face();
-      tell("The searchlight caught you. Use Q to shield your cargo.");
     }
     const close = distance(goalPos) < 2.45;
     // Keep the spinning blade and dropped cargo visible from shallow camera angles.
@@ -3420,7 +3552,10 @@ function rainmakerLine(s) {
       done
         ? r.ending
         : ballot
-          ? "Choose who receives the water."
+          ? "Choose who receives the water." +
+            (r.water >= 2
+              ? " Surplus earns " + Math.floor(r.water / 2) + " extra coins."
+              : "")
           : label + ". Walk with W. Shield the cargo with Q.",
     );
     meter(
@@ -3437,7 +3572,7 @@ function rainmakerLine(s) {
         ? "Six stations restored"
         : ballot
           ? "Share rain for shelter. Feed foundry for better brakes."
-          : headingTo(goalPos),
+          : headingTo(goalPos) + (r.water ? "    Rain shields " + r.water : ""),
     );
     action(
       done ? "Return to Lio" : ballot ? "" : close ? label : "Face target",
@@ -3455,7 +3590,11 @@ function rainmakerLine(s) {
       finished = r.stage === "end";
     train.visible = rails.visible = driving;
     yard.visible = !driving;
-    if (!driving) station.position.z = 0;
+    if (!driving) {
+      station.position.z = 0;
+      shower.visible = gate.visible = false;
+    }
+
     left.hidden = right.hidden = !driving;
     publicVote.hidden = foundryVote.hidden = !select;
 
@@ -3466,9 +3605,13 @@ function rainmakerLine(s) {
       "Rainmaker Line    " + (r.leg + 1) + " of 6    " + row[0];
     if (driving) engine(dt);
     else platform(dt);
+    catchRain.hidden =
+      !driving || (!scoop && (!canCatch() || remaining() <= 30));
+    catchRain.textContent = scoop ? "Close scoop" : "Open scoop";
+    mend.hidden = !driving || health === hp() || r.water < 2;
   }
   $("#keys").textContent =
-    "W   Throttle    S   Brake    A and D   Switch tracks    Space   Cruise or dock    F   Face task    Q   Whistle or shield    B   Return to Lio";
+    "W   Throttle    S   Brake    A and D   Switch tracks    Space   Cruise or dock    C   Rain scoop    F   Repair or face task    Q   Whistle or shield    B   Return to Lio";
   if (!drive()) {
     p.set(-6, 2.4, r.stage === "end" || r.stage === "ballot" ? 15 : 20);
     face();
@@ -3490,7 +3633,7 @@ function rainmakerLine(s) {
       row[0],
       "Aster opens the throttle. " +
         (r.leg === 0
-          ? "Switch tracks before each signal. Brake for amber. Sound the whistle for blue. Slow to a crawl at the station."
+          ? "Switch tracks before each signal. Brake for amber. Sound the whistle for blue. Try the violet rain for extra shields. Open with C and close before the signal."
           : "Next stop, " + row[0] + "."),
       V(0, 3, -8),
       6,

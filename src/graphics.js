@@ -11,6 +11,11 @@ function adaptiveBudget(software = false) {
     last = null;
     seconds = frames = slow = fast = 0;
   }
+  function select(next) {
+    level = software ? 3 : next;
+    hold = 0;
+    reset();
+  }
   function sample(now, visible) {
     if (!visible) {
       reset();
@@ -29,10 +34,10 @@ function adaptiveBudget(software = false) {
     const fps = frames / seconds;
     seconds = frames = 0;
     slow = fps < [48, 36, 28, 0][level] ? slow + 1 : 0;
-    fast = fps > 55 ? fast + 1 : 0;
+    fast = fps > 54 ? fast + 1 : 0;
     if (slow >= 2) {
       level = fps < 12 ? 3 : level + 1;
-    } else if (level > (software ? 3 : 0) && fast >= 10) {
+    } else if (level > (software ? 3 : 0) && fast >= 6) {
       level--;
     } else return false;
     reset();
@@ -43,6 +48,7 @@ function adaptiveBudget(software = false) {
     get level() {
       return level;
     },
+    select,
     sample,
     reset,
   };

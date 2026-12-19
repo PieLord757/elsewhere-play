@@ -112,42 +112,7 @@ function ribbonFox() {
     milk = 0xffefcf,
     rust = 0x8e2b0c,
     red = 0xb40f1e;
-  const parts = new Map(),
-    coat = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.84 });
-  function skin(bone, rows, n = 14, upright = false) {
-    if (!parts.has(bone)) parts.set(bone, { p: [], c: [], i: [] });
-    const { p, c, i } = parts.get(bone);
-    rows.forEach(([z, x, y, w, h, color, bib], j) => {
-      const base = p.length / 3;
-      for (let k = 0; k < n; k++) {
-        const angle = (tau * k) / n,
-          dy = sin(angle),
-          a = x + w * cos(angle),
-          b = y + h * dy;
-        if (upright) p.push(a, -z, b);
-        else p.push(a, b, z);
-        const tint = C(bib && dy < -0.35 ? bib : color).multiplyScalar(
-          0.93 + 0.07 * cos(7 * angle + 2 * j),
-        );
-        c.push(tint.r, tint.g, tint.b);
-        if (j) {
-          const l = base + k,
-            r = base + ((k + 1) % n);
-          i.push(l - n, r - n, l, l, r - n, r);
-        }
-      }
-    });
-  }
-  function oval(b, x, y, z, w, h, d, col, n = 8) {
-    skin(
-      b,
-      Array.from({ length: 6 }, (_, i) => {
-        let a = (PI * i) / 5;
-        return [z - d * cos(a), x, y, w * sin(a), h * sin(a), col];
-      }),
-      n,
-    );
-  }
+  const { skin, oval, finish } = wildlifeSkin(true);
   skin(
     torso,
     [
@@ -206,6 +171,13 @@ function ribbonFox() {
     true,
   );
   for (const s of [-1, 1]) {
+    for (let j = 0; j < 4; j++) {
+      skin(head, [
+        [-0.53, s * 0.086, -0.083 + j * 0.013, 0.006, 0.005, soot],
+        [-0.48, s * 0.203, -0.063 + j * 0.014, 0.004, 0.003, milk],
+        [-0.33, s * (0.37 + j * 0.028), -0.152 + j * 0.047, 0, 0, milk],
+      ], 5);
+    }
     const ear = group(head, 0.203 * s, 0.213, 0);
     ears.push(ear);
     skin(
@@ -269,14 +241,7 @@ function ribbonFox() {
     );
   }
   oval(torso, 0.339, 1.048, -0.5, 0.073, 0.079, 0.086, red);
-  for (const [bone, { p, c, i }] of parts) {
-    const geo = new T.BufferGeometry();
-    geo.setAttribute("position", new T.Float32BufferAttribute(p, 3));
-    geo.setAttribute("color", new T.Float32BufferAttribute(c, 3));
-    geo.setIndex(i);
-    geo.computeVertexNormals();
-    mesh(bone, geo, coat);
-  }
+  finish();
   actor.tick = (t, moving) => {
     const beat = t * 12;
     legs.forEach((leg, i) => {
@@ -299,6 +264,12 @@ function ribbonFox() {
 }
 
 function creature(id) {
+  if (id > 1 && !isSoftware && typeof window !== "undefined") {
+    const base = family(id);
+    if (base === 8) return meadowMoth(id);
+    if ([1, 2, 4, 5, 7, 9, 11].includes(base)) return woodlandMammal(id);
+    if ([3, 6, 10].includes(base)) return forestBird(id);
+  }
   if (id >= 12) return localAnimal(id);
   if (!id) return journeyRanger();
   if (id === 1) {
